@@ -1,10 +1,11 @@
 /**
- * dramaxis · assets/studio.tsx · 工作室 NAS 路径重映射与跨集台词 FTS 检索面板 (P2-2)
+ * dramaxis v1.4.0 · assets/studio.tsx · 工作室 NAS 路径重映射与跨集台词 FTS 检索面板
  */
 
 import { useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
+import { Button, IconFolder, IconSearch, IconServer } from "@dramaxis/ui";
 import {
   projectIpc,
   type PathMappingRule,
@@ -15,12 +16,10 @@ import { useProject } from "@hooks/project";
 export function StudioToolsPanel() {
   const { project, currentPath, open } = useProject();
 
-  // FTS 全文检索状态
   const [ftsQuery, setFtsQuery] = useState("");
   const [ftsHits, setFtsHits] = useState<ScriptSegmentHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  // NAS 路径重映射状态
   const [fromPrefix, setFromPrefix] = useState("/Volumes/Share");
   const [toPrefix, setToPrefix] = useState("Z:\\Share");
   const [candidateRoot, setCandidateRoot] = useState("");
@@ -94,19 +93,23 @@ export function StudioToolsPanel() {
   return (
     <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
       {/* 跨工程台词 / Hook FTS 检索 */}
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-              <span>🔍</span>
-              <span>跨工程台词 & 黄金 Hook 检索</span>
-            </h3>
-            <p className="text-[11px] text-text-muted mt-0.5">
-              基于 SQLite FTS 秒级检索历史分集台词、高能钩子与情绪标记
-            </p>
+      <div className="studio-panel rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-gold/25 bg-gold-muted text-gold">
+              <IconSearch size={15} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold text-text-primary truncate">
+                跨工程台词 & 黄金 Hook 检索
+              </h3>
+              <p className="text-[11px] text-text-muted mt-0.5 truncate">
+                基于 SQLite FTS 秒级检索历史分集台词、高能钩子与情绪标记
+              </p>
+            </div>
           </div>
-          <span className="rounded bg-white/5 px-2 py-0.5 text-[10px] text-text-muted">
-            FTS
+          <span className="shrink-0 rounded-md border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+            FTS5
           </span>
         </div>
 
@@ -119,16 +122,17 @@ export function StudioToolsPanel() {
               if (e.key === "Enter") void handleFtsSearch();
             }}
             placeholder="输入台词关键词，如：退婚、龙神、首富..."
-            className="flex-1 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs text-text-primary"
+            className="flex-1 min-w-0 rounded-xl py-1.5 text-xs"
           />
-          <button
-            type="button"
-            disabled={isSearching}
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isSearching}
             onClick={() => void handleFtsSearch()}
-            className="rounded-lg bg-gold/20 hover:bg-gold/30 border border-gold/40 px-3.5 py-1.5 text-xs font-bold text-gold transition-all disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap"
           >
             {isSearching ? "检索中..." : "全文检索"}
-          </button>
+          </Button>
         </div>
 
         {ftsHits.length > 0 && (
@@ -136,20 +140,20 @@ export function StudioToolsPanel() {
             {ftsHits.map((hit) => (
               <div
                 key={`${hit.projectId}-${hit.segmentId}`}
-                className="rounded-lg border border-white/5 bg-black/25 p-2 space-y-1"
+                className="rounded-xl border border-border bg-surface-elevated/80 p-2.5 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2 text-[10px]">
-                  <span className="font-semibold text-amber-300 truncate">
+                  <span className="font-mono font-semibold text-gold truncate">
                     {hit.projectId}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {hit.isHook && (
-                      <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[9px] text-red-300">
-                        🔥 Hook
+                      <span className="rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-red-400">
+                        Hook
                       </span>
                     )}
                     {hit.emotion && (
-                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9px] text-text-muted">
+                      <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[9px] text-text-muted">
                         {hit.emotion}
                       </span>
                     )}
@@ -165,43 +169,47 @@ export function StudioToolsPanel() {
       </div>
 
       {/* 工作室 NAS 路径重映射 */}
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-              <span>🗄️</span>
-              <span>工作室 NAS 跨平台路径重映射</span>
-            </h3>
-            <p className="text-[11px] text-text-muted mt-0.5">
-              解决 macOS / Windows 多机挂载同一 NAS 时工程素材脱机问题
-            </p>
+      <div className="studio-panel rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-ai/25 bg-ai-muted text-ai">
+              <IconServer size={15} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold text-text-primary truncate">
+                工作室 NAS 跨平台路径重映射
+              </h3>
+              <p className="text-[11px] text-text-muted mt-0.5 truncate">
+                解决 macOS / Windows 多机挂载同一 NAS 时工程素材脱机问题
+              </p>
+            </div>
           </div>
-          <span className="rounded bg-white/5 px-2 py-0.5 text-[10px] text-text-muted">
+          <span className="shrink-0 rounded-md border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
             {project ? project.name : "未打开工程"}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="space-y-1">
-            <label className="text-[10px] text-text-muted">
+            <label className="text-[10.5px] font-medium text-text-muted">
               原前缀 (From Prefix)
             </label>
             <input
               type="text"
               value={fromPrefix}
               onChange={(e) => setFromPrefix(e.target.value)}
-              className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs font-mono text-text-primary"
+              className="w-full rounded-xl py-1.5 text-xs font-mono"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] text-text-muted">
+            <label className="text-[10.5px] font-medium text-text-muted">
               目标前缀 (To Prefix)
             </label>
             <input
               type="text"
               value={toPrefix}
               onChange={(e) => setToPrefix(e.target.value)}
-              className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs font-mono text-text-primary"
+              className="w-full rounded-xl py-1.5 text-xs font-mono"
             />
           </div>
         </div>
@@ -212,23 +220,27 @@ export function StudioToolsPanel() {
             value={candidateRoot}
             onChange={(e) => setCandidateRoot(e.target.value)}
             placeholder="候选自动寻址根目录 (可选)..."
-            className="flex-1 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs font-mono text-text-primary"
+            className="flex-1 min-w-0 rounded-xl py-1.5 text-xs font-mono"
           />
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<IconFolder size={13} />}
             onClick={() => void handleSelectCandidateRoot()}
-            className="rounded-lg border border-border bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-text-primary"
+            className="shrink-0 whitespace-nowrap"
           >
             选目录
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isRemapping}
             disabled={isRemapping || !project}
             onClick={() => void handleRemapNas()}
-            className="rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 px-3.5 py-1.5 text-xs font-bold text-indigo-200 transition-all disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap"
           >
             {isRemapping ? "重映射中..." : "一键重定位"}
-          </button>
+          </Button>
         </div>
       </div>
     </section>

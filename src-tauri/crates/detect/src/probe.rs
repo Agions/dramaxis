@@ -1,8 +1,12 @@
 //! 媒体探针与硬件加速识别 (Media Probe & Hardware Acceleration)
 
 use dramaxis_core::error::{DramaxisError, DramaxisResult};
+use dramaxis_core::CancelToken;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{OnceLock, RwLock};
+use std::time::UNIX_EPOCH;
 
 /// ffprobe 探针结果。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -31,9 +35,24 @@ pub enum HardwareAccelerationKind {
 /// 场景切点 (秒)。
 pub type SceneCut = f64;
 
+type ProbeCacheKey = (PathBuf, u64, u128);
+type ProbeCache = OnceLock<RwLock<HashMap<ProbeCacheKey, FfmpegProbe>>>;
+
 impl crate::ffmpeg::Ffmpeg {
     /// 探针:提取媒体元数据。
     pub async fn probe(&self, path: &Path) -> DramaxisResult<FfmpegProbe> {
+        let cancel = CancelToken::new();
+        self.probe_cancellable(path, &cancel).await
+    }
+
+    /// 可取消的媒体探针（按规范路径 + 文件大小 + 修改时间缓存，支持子进程 `kill_on_drop` 与即时中断）
+    pub async fn probe_cancellable(
+        &self,
+        path: &Path,
+        cancel: &CancelToken,
+    ) -> DramaxisResult<FfmpegProbe> {
+        static PROBE_CACHE: ProbeCache = OnceLock::new();
+
         if !path.exists() {
             return Err(DramaxisError::Ffmpeg(format!(
                 "输入文件不存在: {}",
@@ -41,19 +60,43 @@ impl crate::ffmpeg::Ffmpeg {
             )));
         }
 
-        let output = tokio::process::Command::new(&self.ffprobe_bin)
-            .args([
-                "-v",
-                "quiet",
-                "-print_format",
-                "json",
-                "-show_format",
-                "-show_streams",
-            ])
-            .arg(path)
-            .output()
+        let cache_key = path.canonicalize().ok().and_then(|canon| {
+            std::fs::metadata(&canon).ok().map(|meta| {
+                let mtime_ns = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                (canon, meta.len(), mtime_ns)
+            })
+        });
+
+        let cache = PROBE_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+        if let Some(ref key) = cache_key {
+            if let Ok(guard) = cache.read() {
+                if let Some(hit) = guard.get(key) {
+                    return Ok(hit.clone());
+                }
+            }
+        }
+
+        let mut cmd = tokio::process::Command::new(&self.ffprobe_bin);
+        cmd.args([
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
+            "-show_format",
+            "-show_streams",
+        ])
+        .arg(path);
+
+        let output = cancel
+            .run_command(&mut cmd)
             .await
-            .map_err(|e| DramaxisError::Ffmpeg(format!("ffprobe 进程启动失败: {e}")))?;
+            .map_err(|e| DramaxisError::Ffmpeg(format!("ffprobe 进程启动失败: {e}")))?
+            .ok_or_else(|| DramaxisError::Ffmpeg("ffprobe 探测已被取消".into()))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -65,7 +108,18 @@ impl crate::ffmpeg::Ffmpeg {
         }
 
         let json = String::from_utf8_lossy(&output.stdout);
-        parse_probe_json(&json)
+        let probe = parse_probe_json(&json)?;
+
+        if let Some(key) = cache_key {
+            if let Ok(mut guard) = cache.write() {
+                if guard.len() >= 512 {
+                    guard.clear();
+                }
+                guard.insert(key, probe.clone());
+            }
+        }
+
+        Ok(probe)
     }
 }
 

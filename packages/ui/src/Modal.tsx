@@ -43,13 +43,13 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/75 backdrop-blur-md transition-opacity"
         onClick={onClose}
       />
 
       {/* Dialog Window */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl transition-all`}
+        className={`relative z-10 w-full ${maxWidthClass} rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--studio-inset-highlight),0_24px_64px_-12px_rgba(0,0,0,0.65)] animate-fade-in`}
         role="dialog"
         aria-modal="true"
       >

@@ -7,13 +7,24 @@
  * - 错误统一: 异常 JSON 反序列化为 DramaxisError
  */
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { asDramaxisError, DramaxisClientError } from "./errors";
 import type {
   CommandArgs,
   CommandResultOf,
   IpcCommand,
 } from "./types.gen";
+
+/** 构造 Tauri v2 流式进度 Channel（唯一对 @tauri-apps/api/core 的封装入口） */
+export function createIpcChannel<T>(
+  onMessage?: (payload: T) => void,
+): Channel<T> {
+  const channel = new Channel<T>();
+  if (onMessage) {
+    channel.onmessage = onMessage;
+  }
+  return channel;
+}
 
 /** 强类型 callIpc,穿透到 Rust 端 command */
 export async function callIpc<C extends IpcCommand>(

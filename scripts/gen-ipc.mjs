@@ -121,6 +121,9 @@ const SKIP_TYPES = new Set([
   "UpdateError", // thiserror::Error
   "LoggingService",
   "AgentServiceState",
+  "ProjectAgentSession",
+  "CompilationState",
+  "ToolchainState",
   "AgentOrchestrator",
   "DagOrchestrator",
   "DagNode",
@@ -262,6 +265,9 @@ function mapType(rawType) {
 
   const resM = /^Result<(.+),\s*[^>]+>$/.exec(t);
   if (resM) return mapType(resM[1]);
+
+  const chanM = /^(?:tauri::ipc::)?Channel<(.+)>$/.exec(t);
+  if (chanM) return `Channel<${mapType(chanM[1])}>`;
 
   if (/^chrono::DateTime/.test(t) || /^DateTime</.test(t)) return "string";
 

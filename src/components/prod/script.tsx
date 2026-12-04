@@ -148,8 +148,8 @@ export const ScriptStudioPanel = memo(function ScriptStudioPanel({
         setModelLatency(null);
         toast.error(`连通失败: ${res.message}，请在「设置」中检查 API Key`);
       }
-    } catch (e: any) {
-      toast.error(`测试异常: ${e?.message || String(e)}`);
+    } catch (e: unknown) {
+      toast.error(`测试异常: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setTestingModel(false);
     }
@@ -336,7 +336,7 @@ export const ScriptStudioPanel = memo(function ScriptStudioPanel({
         onClick={onGenerateScript}
         disabled={isGeneratingScript}
         loading={isGeneratingScript}
-        className="w-full bg-gradient-to-r from-gold to-amber text-zinc-950 shadow-[0_0_16px_var(--color-gold-glow)]"
+        className="w-full"
       >
         {isGeneratingScript
           ? "AI 正在生成独白剧本..."

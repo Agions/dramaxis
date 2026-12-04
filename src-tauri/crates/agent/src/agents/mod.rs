@@ -10,6 +10,7 @@
 
 pub mod audio;
 pub mod audit;
+pub mod editor;
 pub mod lead;
 pub mod vision;
 pub mod voice;
@@ -17,6 +18,7 @@ pub mod writer;
 
 pub use audio::SoundEngineerAgent;
 pub use audit::QualityReviewerAgent;
+pub use editor::RoughCutEditorAgent;
 pub use lead::DirectorAgent;
 pub use vision::VisualCriticAgent;
 pub use voice::VoiceArtistAgent;

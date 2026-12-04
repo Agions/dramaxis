@@ -83,6 +83,195 @@ pub struct VoiceArtifact {
     pub provider: String,
 }
 
+/// 转场效果类型（声明式 EDL 原语）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransitionKind {
+    Cut,
+    CrossDissolve,
+    DipToBlack,
+    WhipPan,
+}
+
+/// 声明式 EDL 片段
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EdlClip {
+    pub clip_id: String,
+    pub asset_id: String,
+    pub src_in_ms: u64,
+    pub src_out_ms: u64,
+    pub dst_at_ms: u64,
+    pub speed: f32,
+    pub is_broll: bool,
+    pub transition_in: Option<TransitionKind>,
+    pub transition_duration_ms: u64,
+}
+
+/// 声明式 EDL 轨道
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EdlTrack {
+    pub track_id: String,
+    pub kind: String,
+    pub clips: Vec<EdlClip>,
+}
+
+/// 声明式剪辑操作指令（供 RoughCutEditor 产出及前端 HITL 增量 Patch 共用）
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum EdlOp {
+    InsertClip {
+        track_id: String,
+        clip: EdlClip,
+    },
+    TrimClip {
+        clip_id: String,
+        new_in_ms: u64,
+        new_out_ms: u64,
+    },
+    MoveClip {
+        clip_id: String,
+        new_dst_at_ms: u64,
+    },
+    ReplaceWithBroll {
+        target_clip_id: String,
+        broll_asset_id: String,
+        reason: String,
+    },
+    RemoveClip {
+        clip_id: String,
+    },
+}
+
+/// 声明式剪辑决策表 (Timeline IR)
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EdlArtifact {
+    pub version: u32,
+    pub target_duration_ms: u64,
+    pub tracks: Vec<EdlTrack>,
+    pub rationale: String,
+}
+
+impl EdlArtifact {
+    /// 应用增量剪辑 Patch（用于人工结构化微调或局部重算），并自增版本号
+    pub fn apply_ops(&mut self, ops: &[EdlOp]) -> usize {
+        let mut applied = 0usize;
+        for op in ops {
+            match op {
+                EdlOp::InsertClip { track_id, clip } => {
+                    if let Some(track) = self.tracks.iter_mut().find(|t| t.track_id == *track_id) {
+                        track.clips.push(clip.clone());
+                        applied += 1;
+                    } else {
+                        self.tracks.push(EdlTrack {
+                            track_id: track_id.clone(),
+                            kind: "video".to_string(),
+                            clips: vec![clip.clone()],
+                        });
+                        applied += 1;
+                    }
+                }
+                EdlOp::TrimClip {
+                    clip_id,
+                    new_in_ms,
+                    new_out_ms,
+                } => {
+                    if *new_out_ms > *new_in_ms {
+                        for track in &mut self.tracks {
+                            if let Some(c) = track.clips.iter_mut().find(|c| c.clip_id == *clip_id)
+                            {
+                                c.src_in_ms = *new_in_ms;
+                                c.src_out_ms = *new_out_ms;
+                                applied += 1;
+                            }
+                        }
+                    }
+                }
+                EdlOp::MoveClip {
+                    clip_id,
+                    new_dst_at_ms,
+                } => {
+                    for track in &mut self.tracks {
+                        if let Some(c) = track.clips.iter_mut().find(|c| c.clip_id == *clip_id) {
+                            c.dst_at_ms = *new_dst_at_ms;
+                            applied += 1;
+                        }
+                    }
+                }
+                EdlOp::ReplaceWithBroll {
+                    target_clip_id,
+                    broll_asset_id,
+                    ..
+                } => {
+                    for track in &mut self.tracks {
+                        if let Some(c) = track
+                            .clips
+                            .iter_mut()
+                            .find(|c| c.clip_id == *target_clip_id)
+                        {
+                            c.asset_id = broll_asset_id.clone();
+                            c.is_broll = true;
+                            applied += 1;
+                        }
+                    }
+                }
+                EdlOp::RemoveClip { clip_id } => {
+                    for track in &mut self.tracks {
+                        let before = track.clips.len();
+                        track.clips.retain(|c| c.clip_id != *clip_id);
+                        if track.clips.len() != before {
+                            applied += 1;
+                        }
+                    }
+                }
+            }
+        }
+        if applied > 0 {
+            self.version += 1;
+        }
+        applied
+    }
+
+    /// 渲染前无副作用预检：检测非法区间与轨道片段重叠
+    pub fn validate(&self) -> Result<(), Vec<String>> {
+        let mut errors = Vec::new();
+        for track in &self.tracks {
+            let mut sorted = track.clips.clone();
+            sorted.sort_by_key(|c| c.dst_at_ms);
+            for (idx, clip) in sorted.iter().enumerate() {
+                if clip.src_out_ms <= clip.src_in_ms {
+                    errors.push(format!(
+                        "轨道 {} 片段 {} 源区间无效 ({}..{})",
+                        track.track_id, clip.clip_id, clip.src_in_ms, clip.src_out_ms
+                    ));
+                }
+                if idx + 1 < sorted.len() {
+                    let speed = if clip.speed > 0.0 { clip.speed } else { 1.0 };
+                    let dur = ((clip.src_out_ms - clip.src_in_ms) as f32 / speed) as u64;
+                    let end_ms = clip.dst_at_ms + dur;
+                    if end_ms > sorted[idx + 1].dst_at_ms {
+                        errors.push(format!(
+                            "轨道 {} 片段 {} 与 {} 存在时间重叠 ({} > {})",
+                            track.track_id,
+                            clip.clip_id,
+                            sorted[idx + 1].clip_id,
+                            end_ms,
+                            sorted[idx + 1].dst_at_ms
+                        ));
+                    }
+                }
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelineArtifact {
@@ -119,6 +308,9 @@ pub struct Blackboard {
     pub active_script_index: usize,
     /// 48kHz 配音产物
     pub voice_artifact: Option<VoiceArtifact>,
+    /// 声明式剪辑决策表 (Timeline IR)
+    #[serde(default)]
+    pub edl_artifact: Option<EdlArtifact>,
     /// 多轨工程时间线资产产物
     pub timeline_artifact: Option<TimelineArtifact>,
     /// 质量与留存张力终审报告
@@ -135,6 +327,7 @@ impl Blackboard {
             script_versions: Vec::new(),
             active_script_index: 0,
             voice_artifact: None,
+            edl_artifact: None,
             timeline_artifact: None,
             quality_report: None,
         }
@@ -233,6 +426,18 @@ impl Blackboard {
 
     pub fn set_voice_artifact(&mut self, voice: VoiceArtifact) {
         self.voice_artifact = Some(voice);
+    }
+
+    pub fn set_edl_artifact(&mut self, edl: EdlArtifact) {
+        self.edl_artifact = Some(edl);
+    }
+
+    pub fn apply_edl_ops(&mut self, ops: &[EdlOp]) -> usize {
+        if let Some(edl) = &mut self.edl_artifact {
+            edl.apply_ops(ops)
+        } else {
+            0
+        }
     }
 
     pub fn set_timeline_artifact(&mut self, timeline: TimelineArtifact) {

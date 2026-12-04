@@ -14,12 +14,16 @@
 
 use std::path::PathBuf;
 
+use crate::path_guard::{
+    allow_asset_file, ensure_readable_dir, ensure_readable_file, ensure_writable_target,
+};
 use dramaxis_core::domain::{ExportStrategy, MediaFile, ProjectSettings, Timeline};
 use dramaxis_core::error::DramaxisError;
 pub use dramaxis_export::capcut::{CapcutDraftOptions, CapcutDraftResult};
-pub use dramaxis_export::dedup::{DedupIntensity, DedupOptions};
 pub use dramaxis_export::fcpxml::{export_fcpxml_file, FcpxmlOptions};
-pub use dramaxis_export::master::{MasterOptions, PreFlightDedupReport};
+pub use dramaxis_export::master::{
+    DedupIntensity, DedupOptions, MasterOptions, PreFlightDedupReport,
+};
 pub use dramaxis_export::pack::{export_pack_file, import_pack_file, DramaxisPack};
 pub use dramaxis_export::renderer::{
     BatchFissionParams, BatchFissionResult, FissionProgressPayload, RenderProgressPayload,
@@ -31,7 +35,7 @@ use dramaxis_export::{
     SubtitleItem,
 };
 use dramaxis_intake::{build_plans, OutputPlan, PlanOptions};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 /// 按模式生成导出计划
 #[tauri::command]
@@ -109,11 +113,25 @@ pub async fn export_evaluate_preflight(
 pub async fn export_render_video(
     app_handle: tauri::AppHandle,
     params: RenderVideoParams,
+    on_progress: tauri::ipc::Channel<RenderProgressPayload>,
 ) -> Result<RenderVideoResult, DramaxisError> {
     let preset = params.platform_preset.as_deref().unwrap_or("douyin");
+    let validated_video = ensure_readable_file(std::path::Path::new(&params.video_path))?;
+    let validated_voice = params
+        .voice_path
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| ensure_readable_file(std::path::Path::new(s)))
+        .transpose()?;
+    let validated_bgm = params
+        .bgm_path
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| ensure_readable_file(std::path::Path::new(s)))
+        .transpose()?;
 
     let output_file: PathBuf = if let Some(out) = params.output_path {
-        PathBuf::from(out)
+        ensure_writable_target(std::path::Path::new(&out))?
     } else {
         let download_dir = app_handle
             .path()
@@ -134,11 +152,11 @@ pub async fn export_render_video(
     }
 
     let enable_blur = params.enable_ambient_blur.unwrap_or(true);
-    let app_clone = app_handle.clone();
+    let ch_clone = on_progress.clone();
 
     // 动态探测素材预估真实时长，避免进度百分比在非 60 秒视频时断层失真
     let total_expected_dur = if let Ok(ff) = dramaxis_detect::Ffmpeg::discover() {
-        ff.probe(std::path::Path::new(&params.video_path))
+        ff.probe(&validated_video)
             .await
             .map(|p| p.duration_seconds)
             .unwrap_or(60.0)
@@ -147,41 +165,40 @@ pub async fn export_render_video(
         60.0
     };
 
+    let video_str = validated_video.to_string_lossy().into_owned();
+    let voice_str = validated_voice.map(|p| p.to_string_lossy().into_owned());
+    let bgm_str = validated_bgm.map(|p| p.to_string_lossy().into_owned());
+
     let (total_duration, size_bytes) = render_video_pipeline(
-        &params.video_path,
-        params.voice_path.as_deref(),
+        &video_str,
+        voice_str.as_deref(),
         &params.subtitles,
         Some(preset),
         enable_blur,
         &dedup,
         params.scene_cuts.as_deref(),
-        params.bgm_path.as_deref(),
+        bgm_str.as_deref(),
         params.bgm_volume,
         params.enable_audio_ducking.unwrap_or(true),
         params.subtitle_style.as_deref(),
         &output_file,
         Some(Box::new(move |secs: f64| {
             let pct = (secs / total_expected_dur * 100.0).clamp(0.0, 99.0);
-            let _ = app_clone.emit(
-                "export://progress",
-                RenderProgressPayload {
-                    percent: pct,
-                    time_seconds: secs,
-                    phase: "rendering".into(),
-                },
-            );
+            let _ = ch_clone.send(RenderProgressPayload {
+                percent: pct,
+                time_seconds: secs,
+                phase: "rendering".into(),
+            });
         })),
     )
     .await?;
 
-    let _ = app_handle.emit(
-        "export://progress",
-        RenderProgressPayload {
-            percent: 100.0,
-            time_seconds: total_duration,
-            phase: "completed".into(),
-        },
-    );
+    let _ = on_progress.send(RenderProgressPayload {
+        percent: 100.0,
+        time_seconds: total_duration,
+        phase: "completed".into(),
+    });
+    allow_asset_file(&app_handle, &output_file);
 
     Ok(RenderVideoResult {
         output_path: output_file.to_string_lossy().to_string(),
@@ -195,9 +212,10 @@ pub async fn export_render_video(
 pub async fn export_batch_fission(
     app_handle: tauri::AppHandle,
     params: BatchFissionParams,
+    on_progress: tauri::ipc::Channel<FissionProgressPayload>,
 ) -> Result<BatchFissionResult, DramaxisError> {
     let output_dir: PathBuf = if let Some(dir) = &params.output_dir {
-        PathBuf::from(dir)
+        ensure_writable_target(std::path::Path::new(dir))?
     } else {
         let download_dir = app_handle
             .path()
@@ -206,17 +224,13 @@ pub async fn export_batch_fission(
         download_dir.join(format!("fission_{}", chrono::Utc::now().timestamp_millis()))
     };
 
-    let app_clone = app_handle.clone();
     let res = execute_batch_fission(params, &output_dir, move |idx, total, pct, msg| {
-        let _ = app_clone.emit(
-            "export://fission_progress",
-            FissionProgressPayload {
-                current_index: idx,
-                total_count: total,
-                percent: pct,
-                message: msg,
-            },
-        );
+        let _ = on_progress.send(FissionProgressPayload {
+            current_index: idx,
+            total_count: total,
+            percent: pct,
+            message: msg,
+        });
     })
     .await?;
 
@@ -227,33 +241,39 @@ pub async fn export_batch_fission(
 #[tauri::command]
 pub async fn export_open_folder(path: String) -> Result<(), DramaxisError> {
     let p = std::path::PathBuf::from(&path);
-    if !p.exists() {
-        return Err(DramaxisError::Io(format!("目标路径不存在: {path}")));
-    }
+    let canon = if p.is_dir() {
+        ensure_readable_dir(&p)?
+    } else {
+        ensure_readable_file(&p)?
+    };
 
     #[cfg(target_os = "macos")]
     {
         tokio::process::Command::new("open")
             .arg("-R")
-            .arg(&path)
+            .arg(&canon)
             .spawn()
             .map_err(|e| DramaxisError::Io(format!("调用 open 命令失败: {e}")))?;
     }
 
     #[cfg(target_os = "windows")]
     {
+        let canon_str = canon.to_string_lossy();
+        if canon_str.contains('"') {
+            return Err(DramaxisError::InvalidInput("路径包含非法引号字符".into()));
+        }
         tokio::process::Command::new("explorer")
-            .arg(format!("/select,\"{}\"", path))
+            .arg(format!("/select,{canon_str}"))
             .spawn()
             .map_err(|e| DramaxisError::Io(format!("调用 explorer 失败: {e}")))?;
     }
 
     #[cfg(target_os = "linux")]
     {
-        let target = if p.is_dir() {
-            p
+        let target = if canon.is_dir() {
+            canon
         } else {
-            p.parent().unwrap_or(&p).to_path_buf()
+            canon.parent().unwrap_or(&canon).to_path_buf()
         };
         tokio::process::Command::new("xdg-open")
             .arg(target)
@@ -322,7 +342,7 @@ pub async fn export_fcpxml_timeline(
     options: FcpxmlOptions,
     output_path: String,
 ) -> Result<String, DramaxisError> {
-    let path = PathBuf::from(&output_path);
+    let path = ensure_writable_target(std::path::Path::new(&output_path))?;
     export_fcpxml_file(&timeline, &media_files, &options, &path)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| DramaxisError::Other(e.to_string()))
@@ -334,7 +354,7 @@ pub async fn export_template_pack(
     pack: DramaxisPack,
     output_path: String,
 ) -> Result<String, DramaxisError> {
-    let path = PathBuf::from(&output_path);
+    let path = ensure_writable_target(std::path::Path::new(&output_path))?;
     export_pack_file(&pack, &path)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| DramaxisError::Other(e.to_string()))
@@ -343,6 +363,6 @@ pub async fn export_template_pack(
 /// 导入并解析创作者资产模板包 (.dramaxis-pack)
 #[tauri::command]
 pub async fn import_template_pack(pack_path: String) -> Result<DramaxisPack, DramaxisError> {
-    let path = PathBuf::from(&pack_path);
+    let path = ensure_readable_file(std::path::Path::new(&pack_path))?;
     import_pack_file(&path).map_err(|e| DramaxisError::Other(e.to_string()))
 }

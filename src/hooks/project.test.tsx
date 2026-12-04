@@ -1,9 +1,9 @@
 /**
- * dramaxis v1.1.0 · useProject hook 单测 (renderHook)
+ * dramaxis v1.4.0 · useProject hook 单测 (renderHook)
  *
  * 测试策略:
- * - mock @ipc/commands 中的 projectIpc / pipelineIpc
- * - mock useProjectStore 为可控版本(便于注入初始状态)
+ * - mock @ipc/commands 中的 projectIpc / agentIpc
+ * - mock useProjectStore / useWorkshopStore 为可控版本
  * - 用 QueryClientProvider 包裹 renderHook(hook 内用到 useQueryClient)
  * - 覆盖:open / save / saveAs / close + 错误处理 + loading 状态
  */
@@ -18,7 +18,7 @@ const projectLoadMock = vi.fn();
 const projectSaveMock = vi.fn();
 const projectUndoMock = vi.fn();
 const projectRedoMock = vi.fn();
-const pipelineCancelMock = vi.fn();
+const agentPauseMock = vi.fn();
 
 vi.mock("@dramaxis/ipc", () => ({
   projectIpc: {
@@ -27,8 +27,8 @@ vi.mock("@dramaxis/ipc", () => ({
     undo: (...a: unknown[]) => projectUndoMock(...a),
     redo: (...a: unknown[]) => projectRedoMock(...a),
   },
-  pipelineIpc: {
-    cancel: () => pipelineCancelMock(),
+  agentIpc: {
+    pauseWorkflow: () => agentPauseMock(),
   },
 }));
 
@@ -42,9 +42,18 @@ let storeState: {
   clear: ReturnType<typeof vi.fn>;
 };
 
+const hydrateFromProjectMock = vi.fn();
+const resetProjectStateMock = vi.fn();
+
 vi.mock("@dramaxis/core", () => ({
   useProjectStore: (selector: (s: typeof storeState) => unknown) =>
     selector(storeState),
+  useWorkshopStore: {
+    getState: () => ({
+      hydrateFromProject: hydrateFromProjectMock,
+      resetProjectState: resetProjectStateMock,
+    }),
+  },
 }));
 
 // ─── helpers ───────────────────────────────────────────────────────
@@ -318,10 +327,10 @@ describe("useProject", () => {
   });
 
   describe("close", () => {
-    it("清空 store + remove 所有 query key + pipelineIpc.cancel", async () => {
+    it("清空 store + remove query key + agentIpc.pauseWorkflow", async () => {
       storeState.current = sampleProject;
       storeState.currentPath = "/tmp/x.json";
-      pipelineCancelMock.mockResolvedValueOnce(undefined);
+      agentPauseMock.mockResolvedValueOnce(true);
       const { result } = renderHook(() => useProject(), {
         wrapper: makeWrapper(),
       });
@@ -331,13 +340,14 @@ describe("useProject", () => {
       });
 
       expect(storeState.clear).toHaveBeenCalledTimes(1);
-      expect(pipelineCancelMock).toHaveBeenCalledTimes(1);
+      expect(resetProjectStateMock).toHaveBeenCalledTimes(1);
+      expect(agentPauseMock).toHaveBeenCalledTimes(1);
     });
 
-    it("pipelineIpc.cancel 失败不阻塞 close", async () => {
+    it("agentIpc.pauseWorkflow 失败不阻塞 close", async () => {
       storeState.current = sampleProject;
       storeState.currentPath = "/tmp/x.json";
-      pipelineCancelMock.mockRejectedValueOnce(new Error("无流水线在跑"));
+      agentPauseMock.mockRejectedValueOnce(new Error("无运行中工作流"));
       const { result } = renderHook(() => useProject(), {
         wrapper: makeWrapper(),
       });

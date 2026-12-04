@@ -13,6 +13,7 @@ description = "服务容器 / 统一类型 / 错误 / Tracing 初始化 — 全�
 # 异步运行时
 tokio = { workspace = true }
 async-trait = { workspace = true }
+reqwest = { workspace = true }
 # 序列化
 serde = { workspace = true }
 serde_json = { workspace = true }

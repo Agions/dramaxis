@@ -6,6 +6,7 @@
  */
 
 import { memo } from "react";
+import { IconFilm } from "@dramaxis/ui";
 
 export interface ProExportCardProps {
   isExportingFcpxml: boolean;
@@ -31,27 +32,27 @@ export const ProExportCard = memo(function ProExportCard({
   onImportPack,
 }: ProExportCardProps) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="rounded-xl border border-border bg-surface p-3 space-y-3 shadow-[var(--studio-inset-highlight)]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <h4 className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-            <span>🎞️</span>
-            <span>专业 NLE 交接 & 创作者资产包</span>
+            <IconFilm size={14} className="shrink-0 text-gold" />
+            <span className="truncate">专业 NLE 交接 & 创作者资产包</span>
           </h4>
-          <p className="text-[10px] text-text-muted mt-0.5">
+          <p className="text-[10px] text-text-muted mt-0.5 leading-snug">
             导出标准 FCPXML 1.10 至 DaVinci / Final Cut / Premiere，或复用工作室模板包
           </p>
         </div>
-        <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[9px] font-semibold text-indigo-300 border border-indigo-500/30">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-elevated px-2 py-0.5 text-[9.5px] font-mono font-semibold text-text-secondary border border-border">
           FCPXML + Pack
         </span>
       </div>
 
       {/* FCPXML 1.10 导出区 */}
-      <div className="rounded-lg border border-white/5 bg-black/25 p-2.5 space-y-2">
+      <div className="rounded-lg border border-border bg-bg/85 p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-text-primary">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold text-text-primary truncate">
               FCPXML 1.10 五轨时间线工程
             </div>
             <div className="text-[10px] text-text-muted truncate">
@@ -62,21 +63,21 @@ export const ProExportCard = memo(function ProExportCard({
             type="button"
             disabled={isExportingFcpxml}
             onClick={onExportFcpxml}
-            className="shrink-0 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 px-3 py-1.5 text-[11px] font-bold text-indigo-200 transition-all disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-lg bg-surface-elevated hover:border-gold/50 hover:text-gold border border-border px-2.5 py-1.5 text-[11px] font-semibold text-text-primary transition-all disabled:opacity-50 cursor-pointer"
           >
             {isExportingFcpxml ? "生成中..." : "导出 .fcpxml"}
           </button>
         </div>
 
         {exportedFcpxmlPath && (
-          <div className="flex items-center justify-between gap-2 rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-[10px]">
-            <span className="truncate text-emerald-300 font-mono">
+          <div className="flex items-center justify-between gap-2 rounded bg-emerald-500/10 border border-emerald-500/25 px-2 py-1 text-[10px]">
+            <span className="truncate text-emerald-400 font-mono">
               {exportedFcpxmlPath}
             </span>
             <button
               type="button"
               onClick={() => onOpenFcpxmlFolder(exportedFcpxmlPath)}
-              className="shrink-0 text-emerald-200 underline hover:text-white"
+              className="shrink-0 whitespace-nowrap text-emerald-400 underline hover:text-emerald-300 cursor-pointer"
             >
               定位文件
             </button>
@@ -85,10 +86,10 @@ export const ProExportCard = memo(function ProExportCard({
       </div>
 
       {/* .dramaxis-pack 模板包区 */}
-      <div className="rounded-lg border border-white/5 bg-black/25 p-2.5 space-y-2">
+      <div className="rounded-lg border border-border bg-bg/85 p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-text-primary">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold text-text-primary truncate">
               创作者资产模板包 (.dramaxis-pack)
             </div>
             <div className="text-[10px] text-text-muted truncate">
@@ -100,7 +101,7 @@ export const ProExportCard = memo(function ProExportCard({
               type="button"
               disabled={isImportingPack}
               onClick={onImportPack}
-              className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2.5 py-1.5 text-[10px] font-semibold text-text-primary transition-all disabled:opacity-50"
+              className="whitespace-nowrap rounded-lg bg-surface hover:border-border-strong border border-border px-2.5 py-1.5 text-[10px] font-semibold text-text-primary transition-all disabled:opacity-50 cursor-pointer"
             >
               {isImportingPack ? "导入中..." : "导入包"}
             </button>
@@ -108,7 +109,7 @@ export const ProExportCard = memo(function ProExportCard({
               type="button"
               disabled={isExportingPack}
               onClick={onExportPack}
-              className="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 px-2.5 py-1.5 text-[10px] font-bold text-amber-200 transition-all disabled:opacity-50"
+              className="whitespace-nowrap rounded-lg bg-gold-muted hover:border-gold border border-gold/40 px-2.5 py-1.5 text-[10px] font-semibold text-gold transition-all disabled:opacity-50 cursor-pointer"
             >
               {isExportingPack ? "打包中..." : "导出包"}
             </button>
@@ -116,7 +117,7 @@ export const ProExportCard = memo(function ProExportCard({
         </div>
 
         {importedPackName && (
-          <div className="text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1">
+          <div className="text-[10px] text-gold bg-gold-muted border border-gold/30 rounded px-2 py-1 truncate">
             已应用模板包：{importedPackName}
           </div>
         )}

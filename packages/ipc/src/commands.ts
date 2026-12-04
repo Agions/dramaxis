@@ -7,11 +7,17 @@
  * - 全部 35 个 commands 在 M4.5 已落地 (M3.2: 17 + M4: 5 update + M4.5: 10 export/help/theme)
  */
 
-import { callIpc } from "./client";
+import { callIpc, createIpcChannel } from "./client";
 import type {
   AgentContext,
+  AgentCheckpointRecord,
   AgentMessage,
   BreakpointRequest,
+  CompilationPlan,
+  EdlArtifact,
+  EdlOp,
+  EpisodeShotRef,
+  EpisodeSource,
   ProjectRecord,
   ConfigSnapshot,
   AppSystemInfo,
@@ -24,8 +30,6 @@ import type {
   MediaFile,
   Timeline,
   OutputPlan,
-  PipelineStatus,
-  PipelineStepDef,
   PlanOptions,
   Project,
   ProjectSettings,
@@ -41,6 +45,7 @@ import type {
   CapcutDraftOptions,
   RenderVideoParams,
   RenderVideoResult,
+  RenderProgressPayload,
   DetectScenesResult,
   SubtitleGenerateParams,
   SubtitleGenerateResult,
@@ -89,6 +94,9 @@ import type {
   NasPathRemapper,
   ScriptSegmentHit,
   ComputeNodeConfig,
+  ToolchainComponent,
+  ToolchainProgressEvent,
+  ToolchainStatus,
   ComputeHealth,
   ComputeNodeKind,
   FcpxmlOptions,
@@ -103,13 +111,22 @@ export type {
   NasPathRemapper,
   ScriptSegmentHit,
   ComputeNodeConfig,
+  ToolchainComponent,
+  ToolchainProgressEvent,
+  ToolchainStatus,
   ComputeHealth,
   ComputeNodeKind,
   FcpxmlOptions,
   DramaxisPack,
   AgentContext,
+  AgentCheckpointRecord,
   AgentMessage,
   BreakpointRequest,
+  CompilationPlan,
+  EdlArtifact,
+  EdlOp,
+  EpisodeShotRef,
+  EpisodeSource,
   DagSnapshot,
   ProjectRecord,
   ConfigSnapshot,
@@ -182,27 +199,48 @@ export const projectIpc = {
     callIpc("project_series_save", { series, bundlePath: bundlePath ?? null }),
   listSeries: (bundlePath?: string | null): Promise<Series[]> =>
     callIpc("project_series_list", { bundlePath: bundlePath ?? null }),
-  saveStoryBible: (bible: StoryBible, bundlePath?: string | null): Promise<void> =>
-    callIpc("project_story_bible_save", { bible, bundlePath: bundlePath ?? null }),
+  saveStoryBible: (
+    bible: StoryBible,
+    bundlePath?: string | null,
+  ): Promise<void> =>
+    callIpc("project_story_bible_save", {
+      bible,
+      bundlePath: bundlePath ?? null,
+    }),
   loadStoryBible: (
     seriesId: string,
     bundlePath?: string | null,
   ): Promise<StoryBible | null> =>
-    callIpc("project_story_bible_load", { seriesId, bundlePath: bundlePath ?? null }),
+    callIpc("project_story_bible_load", {
+      seriesId,
+      bundlePath: bundlePath ?? null,
+    }),
   saveEpisode: (episode: Episode, bundlePath?: string | null): Promise<void> =>
-    callIpc("project_episode_save", { episode, bundlePath: bundlePath ?? null }),
+    callIpc("project_episode_save", {
+      episode,
+      bundlePath: bundlePath ?? null,
+    }),
   listEpisodes: (
     seriesId: string,
     bundlePath?: string | null,
   ): Promise<Episode[]> =>
-    callIpc("project_episode_list", { seriesId, bundlePath: bundlePath ?? null }),
+    callIpc("project_episode_list", {
+      seriesId,
+      bundlePath: bundlePath ?? null,
+    }),
   saveVariant: (variant: Variant, bundlePath?: string | null): Promise<void> =>
-    callIpc("project_variant_save", { variant, bundlePath: bundlePath ?? null }),
+    callIpc("project_variant_save", {
+      variant,
+      bundlePath: bundlePath ?? null,
+    }),
   listVariants: (
     episodeId: string,
     bundlePath?: string | null,
   ): Promise<Variant[]> =>
-    callIpc("project_variant_list", { episodeId, bundlePath: bundlePath ?? null }),
+    callIpc("project_variant_list", {
+      episodeId,
+      bundlePath: bundlePath ?? null,
+    }),
   remapNasPaths: (
     project: Project,
     rules: PathMappingRule[],
@@ -224,16 +262,10 @@ export const projectIpc = {
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────
-// pipeline · 7 步流水线 (5/5 命令)
+// pipeline · 声画时空对齐算子 (compose_align_script_with_scenes)
 // ─────────────────────────────────────────────────────────────────────────
 
 export const pipelineIpc = {
-  stepDefs: (): Promise<PipelineStepDef[]> => callIpc("pipeline_step_defs"),
-  status: (): Promise<PipelineStatus> => callIpc("pipeline_status"),
-  start: (project: Project, workdir?: string): Promise<void> =>
-    callIpc("pipeline_start", { project, workdir: workdir ?? null }),
-  cancel: (): Promise<void> => callIpc("pipeline_cancel"),
-  reset: (): Promise<void> => callIpc("pipeline_reset"),
   alignScriptWithScenes: (
     scenes: SceneVisualFeature[],
     scriptLines: string[],
@@ -322,6 +354,8 @@ export const assetsIpc = {
       sourcePath,
       buckets: buckets ?? null,
     }),
+  authorizePath: (path: string): Promise<string> =>
+    callIpc("assets_authorize_path", { path }),
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -337,16 +371,27 @@ export const exportIpc = {
     callIpc("export_render_subtitles", { items, format }),
   capcutDraft: (params: CapcutDraftOptions): Promise<CapcutDraftResult> =>
     callIpc("export_capcut_draft", { params }),
-  renderVideo: (params: RenderVideoParams): Promise<RenderVideoResult> =>
-    callIpc("export_render_video", { params }),
+  renderVideo: (
+    params: RenderVideoParams,
+    onProgress?: (payload: RenderProgressPayload) => void,
+  ): Promise<RenderVideoResult> =>
+    callIpc("export_render_video", {
+      params,
+      onProgress: createIpcChannel(onProgress),
+    }),
   getDedupPreset: (intensity: DedupIntensity): Promise<DedupOptions> =>
     callIpc("export_get_dedup_preset", { intensity }),
-  batchFission: (params: BatchFissionParams): Promise<BatchFissionResult> =>
-    callIpc("export_batch_fission", { params }),
+  batchFission: (
+    params: BatchFissionParams,
+    onProgress?: (payload: FissionProgressPayload) => void,
+  ): Promise<BatchFissionResult> =>
+    callIpc("export_batch_fission", {
+      params,
+      onProgress: createIpcChannel(onProgress),
+    }),
   openFolder: (path: string): Promise<void> =>
     callIpc("export_open_folder", { path }),
-  launchJianying: (): Promise<void> =>
-    callIpc("export_launch_jianying"),
+  launchJianying: (): Promise<void> => callIpc("export_launch_jianying"),
   evaluatePreflight: (
     options: DedupOptions,
     hasOriginalClips?: boolean | null,
@@ -491,27 +536,106 @@ export const agentIpc = {
     project: Project,
     autoMode: boolean,
     workflowProfile?: WorkflowProfile,
+    bundlePath?: string | null,
   ): Promise<AgentContext> =>
     callIpc("agent_start", {
       project,
       autoMode,
       workflowProfile: workflowProfile ?? null,
+      bundlePath: bundlePath ?? null,
     }),
-  step: (stepIdx: number): Promise<BreakpointRequest | null> =>
-    callIpc("agent_step", { stepIdx }),
-  runDag: (): Promise<BreakpointRequest | null> => callIpc("agent_run_dag"),
+  runDag: (projectId?: string | null): Promise<BreakpointRequest | null> =>
+    callIpc("agent_run_dag", { projectId: projectId ?? null }),
   resumeBreakpoint: (
     action: string,
     feedback: string | null = null,
+    projectId?: string | null,
   ): Promise<BreakpointRequest | null> =>
-    callIpc("agent_resume_breakpoint", { action, feedback }),
-  getDagSnapshot: (): Promise<DagSnapshot | null> =>
-    callIpc("agent_get_dag_snapshot"),
-  getContext: (): Promise<AgentContext | null> => callIpc("agent_get_context"),
-  getBlackboard: (): Promise<Blackboard | null> =>
-    callIpc("agent_get_blackboard"),
-  rollbackScript: (version: number): Promise<boolean> =>
-    callIpc("agent_rollback_script", { version }),
+    callIpc("agent_resume_breakpoint", {
+      action,
+      feedback,
+      projectId: projectId ?? null,
+    }),
+  getDagSnapshot: (projectId?: string | null): Promise<DagSnapshot | null> =>
+    callIpc("agent_get_dag_snapshot", { projectId: projectId ?? null }),
+  getContext: (projectId?: string | null): Promise<AgentContext | null> =>
+    callIpc("agent_get_context", { projectId: projectId ?? null }),
+  getBlackboard: (projectId?: string | null): Promise<Blackboard | null> =>
+    callIpc("agent_get_blackboard", { projectId: projectId ?? null }),
+  rollbackScript: (
+    version: number,
+    projectId?: string | null,
+  ): Promise<boolean> =>
+    callIpc("agent_rollback_script", { version, projectId: projectId ?? null }),
+  pauseWorkflow: (projectId?: string | null): Promise<boolean> =>
+    callIpc("agent_pause_workflow", { projectId: projectId ?? null }),
+  setHitlGate: (
+    nodeId: string,
+    enabled: boolean,
+    projectId?: string | null,
+  ): Promise<boolean> =>
+    callIpc("agent_set_hitl_gate", {
+      nodeId,
+      enabled,
+      projectId: projectId ?? null,
+    }),
+  applyEdlPatch: (
+    ops: EdlOp[],
+    projectId?: string | null,
+  ): Promise<number> =>
+    callIpc("agent_apply_edl_patch", { ops, projectId: projectId ?? null }),
+  listCheckpoints: (
+    sessionId: string,
+    projectId?: string | null,
+    bundlePath?: string | null,
+  ): Promise<AgentCheckpointRecord[]> =>
+    callIpc("agent_list_checkpoints", {
+      sessionId,
+      projectId: projectId ?? null,
+      bundlePath: bundlePath ?? null,
+    }),
+  rollbackToCheckpoint: (
+    checkpointId: string,
+    humanPatchJson: string | null = null,
+    projectId?: string | null,
+    bundlePath?: string | null,
+  ): Promise<AgentCheckpointRecord | null> =>
+    callIpc("agent_rollback_to_checkpoint", {
+      checkpointId,
+      humanPatchJson,
+      projectId: projectId ?? null,
+      bundlePath: bundlePath ?? null,
+    }),
+} as const;
+
+// ─────────────────────────────────────────────────────────────────────────
+// compilation · 多集聚合解说分镜卡片流
+// ─────────────────────────────────────────────────────────────────────────
+
+export const compilationIpc = {
+  buildPlan: (
+    episodes: EpisodeSource[],
+    style: string,
+    targetDurationSec: number,
+  ): Promise<CompilationPlan> =>
+    callIpc("compilation_build_plan", {
+      episodes,
+      style,
+      targetDurationSec,
+    }),
+  updateCard: (
+    cardId: string,
+    narrationText: string | null = null,
+    shotRefs: EpisodeShotRef[] | null = null,
+  ): Promise<CompilationPlan | null> =>
+    callIpc("compilation_update_card", {
+      cardId,
+      narrationText,
+      shotRefs,
+    }),
+  getPlan: (): Promise<CompilationPlan | null> =>
+    callIpc("compilation_get_plan"),
+  toEdl: (): Promise<EdlArtifact | null> => callIpc("compilation_to_edl"),
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -545,15 +669,9 @@ export const batchIpc = {
       limit: limit ?? null,
       bundlePath: bundlePath ?? null,
     }),
-  getJob: (
-    id: string,
-    bundlePath?: string | null,
-  ): Promise<BatchJob | null> =>
+  getJob: (id: string, bundlePath?: string | null): Promise<BatchJob | null> =>
     callIpc("batch_get_job", { id, bundlePath: bundlePath ?? null }),
-  cancelJob: (
-    id: string,
-    bundlePath?: string | null,
-  ): Promise<void> =>
+  cancelJob: (id: string, bundlePath?: string | null): Promise<void> =>
     callIpc("batch_cancel_job", { id, bundlePath: bundlePath ?? null }),
   processNext: (bundlePath?: string | null): Promise<BatchJob | null> =>
     callIpc("batch_process_next", { bundlePath: bundlePath ?? null }),
@@ -566,6 +684,27 @@ export const batchIpc = {
 export const computeIpc = {
   checkHealth: (config: ComputeNodeConfig): Promise<ComputeHealth> =>
     callIpc("compute_check_health", { config }),
+} as const;
+
+// ─────────────────────────────────────────────────────────────────────────
+// toolchain · AppData 托管工具链探测与下载 (P2-1)
+// ─────────────────────────────────────────────────────────────────────────
+
+export const toolchainIpc = {
+  status: (): Promise<ToolchainStatus> => callIpc("toolchain_status"),
+  download: (
+    component: ToolchainComponent,
+    customUrl?: string | null,
+    onProgress?: (payload: ToolchainProgressEvent) => void,
+  ): Promise<ToolchainStatus> =>
+    callIpc("toolchain_download", {
+      component,
+      customUrl: customUrl ?? null,
+      onProgress: createIpcChannel(onProgress),
+    }),
+  cancel: (component?: ToolchainComponent | null): Promise<boolean> =>
+    callIpc("toolchain_cancel", { component: component ?? null }),
+  openDir: (): Promise<string> => callIpc("toolchain_open_dir"),
 } as const;
 
 export const ipc = {
@@ -586,6 +725,7 @@ export const ipc = {
   agent: agentIpc,
   batch: batchIpc,
   compute: computeIpc,
+  toolchain: toolchainIpc,
 } as const;
 
 export type IpcFacade = typeof ipc;

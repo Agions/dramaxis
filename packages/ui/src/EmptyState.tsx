@@ -19,14 +19,14 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center p-8 text-center rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/40 ${className}`}
+      className={`studio-grid-bg flex flex-col items-center justify-center p-8 text-center rounded-2xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface)]/75 shadow-[var(--studio-inset-highlight)] ${className}`}
     >
       {icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-gold-muted)] text-xl text-[var(--color-gold)]">
+        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--color-gold)]/25 bg-[var(--color-gold-muted)] text-xl text-[var(--color-gold)] shadow-[var(--studio-inset-highlight),0_8px_20px_-6px_var(--color-gold-glow)]">
           {icon}
         </div>
       )}
-      <h4 className="text-sm font-bold text-[var(--color-text-primary)]">
+      <h4 className="text-sm font-bold tracking-tight text-[var(--color-text-primary)]">
         {title}
       </h4>
       {description && (

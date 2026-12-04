@@ -33,7 +33,7 @@ impl GptSovitsTtsEngine {
     pub fn new(opts: GptSovitsOptions) -> Self {
         Self {
             opts,
-            client: reqwest::Client::new(),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }

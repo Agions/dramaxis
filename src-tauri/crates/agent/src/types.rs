@@ -20,6 +20,7 @@ pub enum AgentRole {
     Director,
     VisualCritic,
     Screenwriter,
+    RoughCutEditor,
     VoiceArtist,
     SoundEngineer,
     QualityReviewer,

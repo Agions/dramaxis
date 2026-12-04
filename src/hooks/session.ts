@@ -1,20 +1,19 @@
 /**
- * dramaxis v1.3.0 · useProductionSession
+ * dramaxis v1.4.0 · useProductionSession
  *
- * 核心生产工作台会话领域 Hook (胖路由下沉):
+ * 核心生产工作台会话领域 Hook:
  * - 工程生命周期自动管理 (最近打开工程 / 空白工程自初始化)
+ * - Project.settings.workshop <-> useWorkshopStore 双向 SSOT 同步 (加载回填 + 800ms 防抖自动落盘)
  * - 5 轨 SSOT 标准时间轴响应式固化 (deriveStandardTimeline)
  * - Multi-Agent 编排与人机决策中断点审批驱动
- * - 本地多模态素材摄入与即时流水线触发
- * - 全局专业调色台键盘快捷键 (Space 播控, ⌘Z / ⇧⌘Z 撤销重做)
- * - AI 脚本生成兜底逻辑
+ * - 全局快捷键 (⌘Z / ⇧⌘Z 撤销重做)
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
-import { projectIpc, scriptIpc, type ProjectRecord } from "@dramaxis/ipc";
+import { projectIpc, scriptIpc, type Project, type ProjectRecord } from "@dramaxis/ipc";
 import { useAssets } from "@hooks/assets";
 import { useAgentWorkflow } from "@hooks/agent";
 import { useProject } from "@hooks/project";
@@ -26,6 +25,8 @@ import {
   type WorkshopSceneCut,
 } from "@dramaxis/core";
 
+const AUTO_SAVE_DEBOUNCE_MS = 800;
+
 export function useProductionSession() {
   const qc = useQueryClient();
   const setCurrentRecord = useProjectStore((s) => s.setCurrentRecord);
@@ -36,12 +37,16 @@ export function useProductionSession() {
 
   const [showImport, setShowImport] = useState(false);
 
-  // 工坊领域 Store
+  // 工坊领域 Store 状态
+  const hydratedProjectId = useWorkshopStore((s) => s.hydratedProjectId);
+  const hydrateFromProject = useWorkshopStore((s) => s.hydrateFromProject);
   const setActiveWorkshop = useWorkshopStore((s) => s.setActiveWorkshop);
   const setActiveTab = useWorkshopStore((s) => s.setActiveTab);
   const sceneCuts = useWorkshopStore((s) => s.sceneCuts);
   const setSceneCuts = useWorkshopStore((s) => s.setSceneCuts);
+  const scriptText = useWorkshopStore((s) => s.scriptText);
   const setScriptText = useWorkshopStore((s) => s.setScriptText);
+  const voiceEngine = useWorkshopStore((s) => s.voiceEngine);
   const voiceAudioPath = useWorkshopStore((s) => s.voiceAudioPath);
   const setVoiceAudioPath = useWorkshopStore((s) => s.setVoiceAudioPath);
   const voiceDuration = useWorkshopStore((s) => s.voiceDuration);
@@ -58,8 +63,19 @@ export function useProductionSession() {
   const scriptStyle = useWorkshopStore((s) => s.scriptStyle);
   const llmProvider = useWorkshopStore((s) => s.llmProvider);
   const workflowProfile = useWorkshopStore((s) => s.workflowProfile);
+  const bgmPath = useWorkshopStore((s) => s.bgmPath);
+  const bgmVolume = useWorkshopStore((s) => s.bgmVolume);
+  const ambientPath = useWorkshopStore((s) => s.ambientPath);
+  const ambientVolume = useWorkshopStore((s) => s.ambientVolume);
+  const enableAudioDucking = useWorkshopStore((s) => s.enableAudioDucking);
+  const bgmDuckingLevel = useWorkshopStore((s) => s.bgmDuckingLevel);
+  const subtitleStyle = useWorkshopStore((s) => s.subtitleStyle);
+  const antiDupZoom = useWorkshopStore((s) => s.antiDupZoom);
+  const enableAmbientBlur = useWorkshopStore((s) => s.enableAmbientBlur);
+  const dedupIntensity = useWorkshopStore((s) => s.dedupIntensity);
+  const subtitleMaskMode = useWorkshopStore((s) => s.subtitleMaskMode);
 
-  // 3. 真实工程数据同步
+  // 真实工程数据同步
   const cachedRecord = qc.getQueryData<ProjectRecord>(["current-project"]);
   const currentProject: ProjectRecord | null = useMemo(() => {
     if (storeProject && storePath) {
@@ -67,6 +83,8 @@ export function useProductionSession() {
     }
     return cachedRecord ?? null;
   }, [storeProject, storePath, cachedRecord]);
+
+  const lastSavedSigRef = useRef<string>("");
 
   // 初始化最近打开工程或空白工程
   useEffect(() => {
@@ -76,8 +94,8 @@ export function useProductionSession() {
           try {
             const rec = await projectIpc.load(recents[0]);
             qc.setQueryData(["current-project"], rec);
-            qc.setQueryData(["assets-current-project"], rec.project);
             setCurrentRecord(rec.path, rec.project);
+            hydrateFromProject(rec.project);
           } catch {
             // ignore
           }
@@ -85,17 +103,28 @@ export function useProductionSession() {
           try {
             const blank = await projectIpc.createBlank();
             qc.setQueryData(["current-project"], blank);
-            qc.setQueryData(["assets-current-project"], blank.project);
             setCurrentRecord(blank.path, blank.project);
+            hydrateFromProject(blank.project);
           } catch {
             // ignore
           }
         }
       });
     }
-  }, [currentProject, qc, setCurrentRecord]);
+  }, [currentProject, qc, setCurrentRecord, hydrateFromProject]);
 
-  // 从已导入素材中提取主视频路径
+  // 当切换工程 ID 时回填工坊持久化状态，并记录基线签名避免冷启动误写盘
+  useEffect(() => {
+    const proj = currentProject?.project;
+    if (!proj) return;
+    if (hydratedProjectId !== proj.id) {
+      hydrateFromProject(proj);
+      const syncedState = useWorkshopStore.getState().toWorkshopPersistedState();
+      lastSavedSigRef.current = `${proj.id}::${JSON.stringify(syncedState)}`;
+    }
+  }, [currentProject?.project, hydratedProjectId, hydrateFromProject]);
+
+  // 提取主视频路径与时长
   const mediaPath = useMemo(() => {
     if (
       currentProject?.project?.media_files &&
@@ -111,7 +140,6 @@ export function useProductionSession() {
 
   const hasUploadedVideo = Boolean(mediaPath);
 
-  // 从已导入素材中提取主视频真实时长 (秒)
   const mediaDuration = useMemo(() => {
     const dur =
       currentProject?.project?.media_files?.[0]?.duration_seconds ??
@@ -119,14 +147,13 @@ export function useProductionSession() {
     return typeof dur === "number" && dur > 0 ? dur : 0;
   }, [currentProject?.project?.media_files, mediaItems]);
 
-  // 同步主视频时长至全局播放时钟 Store (保证导入即显示真实时长，不受视频原生 loadedmetadata 阻断)
   useEffect(() => {
     if (mediaDuration > 0) {
       usePlaybackStore.getState().setDuration(mediaDuration);
     }
   }, [mediaDuration]);
 
-  // 4. Multi-Agent 智能体编排工作流
+  // Multi-Agent 智能体编排工作流
   const {
     isAgentRunning,
     agentAutoMode,
@@ -178,45 +205,123 @@ export function useProductionSession() {
     },
   });
 
-  // 自动响应式将工坊/Agent产物编译并固化到当前工程的 5 轨 Timeline (SSOT)
+  // 工坊状态防抖 800ms 自动落盘至 .dramaxis/project.db（同步固化 5 轨 Timeline + settings.workshop）
+  const workshopSnapshotSig = useMemo(
+    () =>
+      JSON.stringify({
+        workflowProfile,
+        llmProvider,
+        scriptStyle,
+        userPrompt,
+        scriptText,
+        voiceEngine,
+        voiceAudioPath,
+        voiceDuration,
+        bgmPath,
+        bgmVolume,
+        ambientPath,
+        ambientVolume,
+        enableAudioDucking,
+        bgmDuckingLevel,
+        subtitleStyle,
+        antiDupZoom,
+        enableAmbientBlur,
+        dedupIntensity,
+        subtitleMaskMode,
+        sceneCuts,
+        subtitleSegments,
+      }),
+    [
+      workflowProfile,
+      llmProvider,
+      scriptStyle,
+      userPrompt,
+      scriptText,
+      voiceEngine,
+      voiceAudioPath,
+      voiceDuration,
+      bgmPath,
+      bgmVolume,
+      ambientPath,
+      ambientVolume,
+      enableAudioDucking,
+      bgmDuckingLevel,
+      subtitleStyle,
+      antiDupZoom,
+      enableAmbientBlur,
+      dedupIntensity,
+      subtitleMaskMode,
+      sceneCuts,
+      subtitleSegments,
+    ],
+  );
+
   useEffect(() => {
-    if (!currentProject?.project) return;
-    const cutsSecs = sceneCuts
-      .map((sc) => sc.cutSec)
-      .filter((n): n is number => typeof n === "number");
-    const activeMedia = currentProject.project.media_files?.[0];
-    const vidDur = activeMedia?.duration_seconds ?? 60.0;
-    const stdTimeline = deriveStandardTimeline({
-      videoPath: activeMedia?.path,
-      videoDuration: vidDur,
-      sceneCuts: cutsSecs,
-      voicePath: voiceAudioPath,
-      voiceDuration: voiceDuration,
-      subtitles: subtitleSegments,
-      bgmPath: useWorkshopStore.getState().bgmPath,
-    });
-    const prevTracks = currentProject.project.timeline?.tracks || [];
-    const prevClipsCount = prevTracks.reduce(
-      (acc, t) => acc + (t.clips?.length || 0),
-      0,
-    );
-    const newClipsCount = stdTimeline.tracks.reduce(
-      (acc, t) => acc + (t.clips?.length || 0),
-      0,
-    );
-    if (newClipsCount > 0 && newClipsCount !== prevClipsCount) {
-      setCurrentRecord(currentProject.path, {
-        ...currentProject.project,
-        timeline: stdTimeline,
-      });
+    const rec = currentProject;
+    if (!rec?.path || !rec.project || hydratedProjectId !== rec.project.id) {
+      return;
     }
+
+    const fullSig = `${rec.project.id}::${workshopSnapshotSig}`;
+    if (lastSavedSigRef.current === fullSig) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      const workshopPersisted =
+        useWorkshopStore.getState().toWorkshopPersistedState();
+      const cutsSecs = sceneCuts
+        .map((sc) => sc.cutSec)
+        .filter((n): n is number => typeof n === "number");
+      const activeMedia = rec.project.media_files?.[0];
+      const vidDur = activeMedia?.duration_seconds ?? 60.0;
+      const stdTimeline = deriveStandardTimeline({
+        videoPath: activeMedia?.path,
+        videoDuration: vidDur,
+        sceneCuts: cutsSecs,
+        voicePath: voiceAudioPath,
+        voiceDuration,
+        subtitles: subtitleSegments,
+        bgmPath,
+        ambientPath,
+      });
+
+      const nextProject: Project = {
+        ...rec.project,
+        timeline:
+          stdTimeline.tracks.some((t) => t.clips.length > 0)
+            ? stdTimeline
+            : rec.project.timeline,
+        settings: {
+          ...rec.project.settings,
+          workshop: workshopPersisted,
+        },
+      };
+
+      lastSavedSigRef.current = `${rec.project.id}::${JSON.stringify(workshopPersisted)}`;
+      setCurrentRecord(rec.path, nextProject);
+      qc.setQueryData(["current-project"], {
+        path: rec.path,
+        project: nextProject,
+      });
+      void projectIpc.save(rec.path, nextProject).catch(() => {
+        // 测试或离线临时路径静默忽略自动落盘错误
+      });
+    }, AUTO_SAVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
   }, [
     currentProject,
+    hydratedProjectId,
+    workshopSnapshotSig,
     sceneCuts,
     voiceAudioPath,
     voiceDuration,
     subtitleSegments,
+    bgmPath,
+    ambientPath,
     setCurrentRecord,
+    qc,
   ]);
 
   const handleStartMultiAgent = useCallback(
@@ -230,11 +335,11 @@ export function useProductionSession() {
     [currentProject, startWorkflow, setActiveWorkshop, setActiveTab],
   );
 
-  // 快捷直接导入本地视频
+  // 导入本地视频素材
   const handleDirectImportVideo = useCallback(async () => {
     try {
       const selected = await openDialog({
-        multiple: false,
+        multiple: true,
         filters: [
           {
             name: "短剧/视频素材 (Video)",
@@ -243,30 +348,28 @@ export function useProductionSession() {
         ],
       });
       if (selected) {
-        const p = Array.isArray(selected) ? selected[0] : selected;
-        if (p) {
-          const added = await importFromPaths([p]);
-          if (added && added[0]?.duration_seconds && added[0].duration_seconds > 0) {
+        const paths = Array.isArray(selected) ? selected : [selected];
+        if (paths.length > 0) {
+          const added = await importFromPaths(paths);
+          if (
+            added &&
+            added[0]?.duration_seconds &&
+            added[0].duration_seconds > 0
+          ) {
             usePlaybackStore.getState().setDuration(added[0].duration_seconds);
           }
           markDirty("scenesDirty", true);
           markDirty("scriptDirty", true);
           markDirty("timelineDirty", true);
           markDirty("exportDirty", true);
-          toast.success(
-            "素材已载入监看台，正在自动触发 6-Agent 智能体流水线...",
-          );
-          setTimeout(() => {
-            void handleStartMultiAgent(agentAutoMode);
-          }, 300);
+          toast.success(`已导入 ${paths.length} 条视频素材至工作台`);
         }
       }
     } catch {
       toast.error("选择视频素材失败");
     }
-  }, [importFromPaths, agentAutoMode, handleStartMultiAgent, markDirty]);
+  }, [importFromPaths, markDirty]);
 
-  // 人机协同断点决策批准
   const handleApproveBreakpoint = useCallback(
     async (approved: boolean, feedback?: string) => {
       await approveBreakpoint(approved, feedback);
@@ -274,7 +377,6 @@ export function useProductionSession() {
     [approveBreakpoint],
   );
 
-  // 手动触发 AI 剧本生成
   const handleScriptGenerate = useCallback(async () => {
     setIsGeneratingScript(true);
     try {

@@ -22,10 +22,10 @@ import { ProductionWorkspace } from "@components/prod/work";
 import { ProductionInspector } from "@components/prod/inspect";
 import { useProductionSession } from "@hooks/session";
 
-type StudioFocusMode = "balanced" | "script" | "timeline";
+type StudioFocusMode = "balanced" | "storyboard" | "inspector";
 
-const DEFAULT_LEFT_WIDTH = 230;
-const DEFAULT_RIGHT_WIDTH = 310;
+const DEFAULT_LEFT_WIDTH = 256;
+const DEFAULT_RIGHT_WIDTH = 340;
 
 export const Route = createFileRoute("/prod")({
   component: ProductionCinemaStudio,
@@ -63,9 +63,11 @@ function ProductionCinemaStudio() {
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (dragSideRef.current === "left") {
-      setLeftWidth(Math.min(380, Math.max(180, e.clientX)));
+      setLeftWidth(Math.min(380, Math.max(200, e.clientX)));
     } else if (dragSideRef.current === "right") {
-      setRightWidth(Math.min(480, Math.max(260, window.innerWidth - e.clientX)));
+      setRightWidth(
+        Math.min(480, Math.max(290, window.innerWidth - e.clientX)),
+      );
     }
   }, []);
 
@@ -93,12 +95,12 @@ function ProductionCinemaStudio() {
     if (mode === "balanced") {
       setLeftWidth(DEFAULT_LEFT_WIDTH);
       setRightWidth(DEFAULT_RIGHT_WIDTH);
-    } else if (mode === "script") {
-      setLeftWidth(190);
-      setRightWidth(440);
-    } else if (mode === "timeline") {
-      setLeftWidth(190);
-      setRightWidth(260);
+    } else if (mode === "storyboard") {
+      setLeftWidth(216);
+      setRightWidth(290);
+    } else if (mode === "inspector") {
+      setLeftWidth(216);
+      setRightWidth(420);
     }
   };
 
@@ -118,35 +120,43 @@ function ProductionCinemaStudio() {
         isAgentRunning={isAgentRunning}
       />
 
-      {/* ── 1b. 轻量布局聚焦模式切换条 (P1-3) ── */}
-      <div className="flex items-center justify-end gap-1.5 border-b border-border/50 bg-surface/40 px-3 py-1 text-[11px] text-text-muted">
-        <span className="mr-1 opacity-75">布局模式:</span>
-        {(
-          [
-            ["balanced", "三栏标准"],
-            ["script", "剧本聚焦"],
-            ["timeline", "精剪聚焦"],
-          ] as const
-        ).map(([mode, label]) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => applyFocusMode(mode)}
-            className={`rounded px-2 py-0.5 transition-colors ${
-              focusMode === mode
-                ? "bg-accent/20 text-accent font-medium"
-                : "hover:bg-surface-hover text-text-muted"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* ── 1b. 轻量布局聚焦模式切换条 ── */}
+      <div className="flex items-center justify-between border-b border-border bg-surface/75 px-3.5 py-1.5 text-[11px] text-text-muted">
+        <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-text-muted">
+          <span className="h-1.5 w-1.5 rounded-full bg-gold/80" />
+          <span>多集无时间线编排 · 48kHz 声画磁吸工作台</span>
+        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="text-[10.5px] font-medium text-text-muted">工作区视角</span>
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-bg p-0.5 shadow-[var(--studio-inset-highlight)]">
+            {(
+              [
+                ["balanced", "三栏标准"],
+                ["storyboard", "分镜聚焦"],
+                ["inspector", "配音与导出"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => applyFocusMode(mode)}
+                className={`rounded-md px-2.5 py-0.5 text-[11px] transition-all duration-150 cursor-pointer ${
+                  focusMode === mode
+                    ? "bg-surface text-gold border border-gold/35 font-semibold shadow-[var(--studio-inset-highlight)]"
+                    : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* ── 2. 中间可拖拽三栏主体架构 (P1-3) ── */}
       <div className="flex flex-1 overflow-hidden">
         {/* ── 左栏: Multi-Agent 动态 DAG 机架 & 场景切片 ── */}
-        <div style={{ width: leftWidth }} className="shrink-0 overflow-hidden">
+        <div style={{ width: leftWidth }} className="h-full shrink-0 overflow-hidden">
           <ProductionLeftSidebar
             currentStepIndex={currentStepIndex}
             mediaPath={mediaPath}
@@ -163,15 +173,16 @@ function ProductionCinemaStudio() {
           title="拖拽调整左栏宽度，双击重置"
           onMouseDown={() => startResize("left")}
           onDoubleClick={() => setLeftWidth(DEFAULT_LEFT_WIDTH)}
-          className="w-1 shrink-0 cursor-col-resize bg-border/40 hover:bg-accent/60 transition-colors"
+          className="w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
         />
 
-        {/* ── 中栏: 影视视听监看台与 5 轨磁性时间轴 ── */}
-        <div className="min-w-0 flex-1 overflow-hidden">
+        {/* ── 中栏: 无时间线多集聚合分镜卡片流 ── */}
+        <div className="h-full min-w-0 flex-1 overflow-hidden">
           <ProductionWorkspace
             hasUploadedVideo={hasUploadedVideo}
             mediaPath={mediaPath}
             mediaDuration={mediaDuration}
+            mediaFiles={currentProject?.project?.media_files ?? []}
             onImportVideo={handleDirectImportVideo}
           />
         </div>
@@ -183,11 +194,11 @@ function ProductionCinemaStudio() {
           title="拖拽调整右栏宽度，双击重置"
           onMouseDown={() => startResize("right")}
           onDoubleClick={() => setRightWidth(DEFAULT_RIGHT_WIDTH)}
-          className="w-1 shrink-0 cursor-col-resize bg-border/40 hover:bg-accent/60 transition-colors"
+          className="w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
         />
 
         {/* ── 右栏: Multi-Agent 控制台与创作工坊 ── */}
-        <div style={{ width: rightWidth }} className="shrink-0 overflow-hidden">
+        <div style={{ width: rightWidth }} className="h-full shrink-0 overflow-hidden">
           <ProductionInspector
             currentProject={currentProject}
             currentStepIndex={currentStepIndex}

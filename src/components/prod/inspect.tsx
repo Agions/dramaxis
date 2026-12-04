@@ -16,6 +16,13 @@ import { AgentStudioRack } from "@components/prod/rack";
 import { ScriptStudioPanel } from "@components/prod/script";
 import { VoiceStudioPanel } from "@components/prod/voice";
 import { ExportStudioPanel } from "@components/prod/export";
+import {
+  IconExport,
+  IconMic,
+  IconScript,
+  IconSparkles,
+  IconSplit,
+} from "@dramaxis/ui";
 import { useWorkshopStore, type WorkshopTab } from "@dramaxis/core";
 import type {
   AgentMessage,
@@ -91,10 +98,10 @@ export const ProductionInspector = memo(function ProductionInspector({
   };
 
   return (
-    <aside className="flex flex-col bg-surface p-3.5 gap-3 overflow-y-auto">
+    <aside className="flex h-full flex-col border-l border-border bg-surface p-3.5 gap-3 overflow-y-auto">
       {/* 顶部检视器模式与双联按钮 */}
-      <div className="flex items-center justify-between pb-1">
-        <span className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+      <div className="flex items-center justify-between pb-0.5">
+        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
           {isDualDock ? "文音双联工坊" : "工坊检视器"}
         </span>
         <button
@@ -106,49 +113,53 @@ export const ProductionInspector = memo(function ProductionInspector({
               setActiveWorkshop("script");
             }
           }}
-          className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all duration-150 cursor-pointer ${
             isDualDock
-              ? "bg-gold/20 border-gold text-gold shadow-xs"
-              : "bg-surface-elevated border-border text-text-muted hover:text-text-primary"
+              ? "bg-gold-muted border-gold/45 text-gold shadow-[var(--studio-inset-highlight)]"
+              : "bg-surface-elevated border-border text-text-secondary hover:border-border-strong hover:text-text-primary"
           }`}
           title="开启/关闭剧本与配音同屏双联调音台"
         >
-          <span>🪟</span>
+          <IconSplit size={12} />
           <span>{isDualDock ? "退出双联" : "文音双联"}</span>
         </button>
       </div>
 
-      {/* 顶部分页 Tab (双联模式下仍可点击单选切回) */}
-      <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-bg p-1">
+      {/* 顶部分页 Tab (分段控制器) */}
+      <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-bg/90 p-1 shadow-[var(--studio-inset-highlight)]">
         {[
-          { id: "agent" as const, label: "Agent", icon: "🧠" },
-          { id: "script" as const, label: "剧本", icon: "✍️" },
-          { id: "voice" as const, label: "克隆", icon: "🎙️" },
-          { id: "export" as const, label: "交付", icon: "📤" },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => handleTabSwitch(t.id)}
-            className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-bold transition-all ${
-              !isDualDock && activeTab === t.id
-                ? "bg-surface text-gold shadow-sm border border-border"
-                : "text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
-          </button>
-        ))}
+          { id: "agent" as const, label: "Agent", Icon: IconSparkles },
+          { id: "script" as const, label: "剧本", Icon: IconScript },
+          { id: "voice" as const, label: "克隆", Icon: IconMic },
+          { id: "export" as const, label: "交付", Icon: IconExport },
+        ].map((item) => {
+          const IconComp = item.Icon;
+          const active = !isDualDock && activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleTabSwitch(item.id)}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition-all duration-150 cursor-pointer ${
+                active
+                  ? "bg-surface-elevated text-gold border border-gold/35 shadow-[var(--studio-inset-highlight)]"
+                  : "border border-transparent text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+              }`}
+            >
+              <IconComp size={12} className={active ? "text-gold" : "text-text-muted"} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* 双联模式: 同时呈现「剧本工坊」与「配音克隆工坊」 */}
       {isDualDock ? (
         <div className="flex flex-col gap-3">
-          <div className="rounded-xl border border-gold/30 bg-surface-elevated/40 p-2.5 space-y-2 shadow-sm">
+          <div className="rounded-xl border border-gold/30 bg-surface-elevated/45 p-2.5 space-y-2 shadow-[var(--studio-inset-highlight)]">
             <div className="flex items-center justify-between border-b border-border pb-1.5">
               <span className="text-xs font-bold text-gold flex items-center gap-1.5">
-                <span>✍️</span>
+                <IconScript size={13} />
                 <span>AI 独白剧本工坊</span>
               </span>
               <span className="text-[10px] text-text-muted font-mono">Panel 1</span>
@@ -173,10 +184,10 @@ export const ProductionInspector = memo(function ProductionInspector({
             />
           </div>
 
-          <div className="rounded-xl border border-gold/30 bg-surface-elevated/40 p-2.5 space-y-2 shadow-sm">
+          <div className="rounded-xl border border-gold/30 bg-surface-elevated/45 p-2.5 space-y-2 shadow-[var(--studio-inset-highlight)]">
             <div className="flex items-center justify-between border-b border-border pb-1.5">
               <span className="text-xs font-bold text-gold flex items-center gap-1.5">
-                <span>🎙️</span>
+                <IconMic size={13} />
                 <span>48kHz 配音与人声克隆</span>
               </span>
               <span className="text-[10px] text-text-muted font-mono">Panel 2</span>

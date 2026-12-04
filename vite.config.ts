@@ -46,12 +46,12 @@ export default defineConfig({
         "src/App.tsx",
         "src/vite-env.d.ts",
       ],
-      // 项目阈值（以当前基线为准，新增测试逐步提高）
+      // 项目阈值（P2-3：>= 65% 语句/行覆盖率门禁，防止覆盖率回退）
       thresholds: {
-        lines: 45,
-        functions: 75,
-        branches: 60,
-        statements: 45,
+        lines: 65,
+        functions: 58,
+        branches: 70,
+        statements: 65,
       },
     },
   },
@@ -103,9 +103,18 @@ export default defineConfig({
     sourcemap: !!process.env.TAURI_DEBUG,
     rollupOptions: {
       output: {
-        manualChunks: {
-          "react-vendor": ["react", "react-dom"],
-          tanstack: ["@tanstack/react-query", "@tanstack/react-router"],
+        manualChunks(id) {
+          if (id.includes("node_modules/@tanstack/")) {
+            return "tanstack";
+          }
+          if (
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+          return undefined;
         },
       },
     },

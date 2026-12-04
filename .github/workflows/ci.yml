@@ -64,8 +64,8 @@ jobs:
         run: pnpm check:naming
       - name: TypeScript Check
         run: pnpm exec tsc --noEmit
-      - name: Vitest Run
-        run: pnpm exec vitest run
+      - name: Vitest Coverage Gate
+        run: pnpm exec vitest run --coverage
       - name: Vite Build Check
         run: pnpm build
 

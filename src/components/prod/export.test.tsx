@@ -2,9 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ExportStudioPanel } from "./export";
 import { exportIpc, type ProjectRecord } from "@dramaxis/ipc";
+import { useWorkshopStore } from "@dramaxis/core";
 import { toast } from "sonner";
 
 vi.mock("@dramaxis/ipc", () => ({
+  assetsIpc: {
+    authorizePath: vi.fn().mockResolvedValue("/out/douyin.mp4"),
+  },
   exportIpc: {
     capcutDraft: vi.fn(),
     renderVideo: vi.fn(),
@@ -65,6 +69,7 @@ describe("ExportStudioPanel", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useWorkshopStore.getState().resetProjectState();
   });
 
   it("渲染剪映草稿导出卡片与防重参数控制组件", () => {
@@ -168,6 +173,7 @@ describe("ExportStudioPanel", () => {
           antiDupZoom: 1.03,
           enableAmbientBlur: true,
         }),
+        expect.any(Function),
       );
       expect(toast.success).toHaveBeenCalledWith(
         expect.stringContaining("抖音 / TikTok (9:16) 格式压制渲染成功"),
@@ -253,6 +259,7 @@ describe("ExportStudioPanel", () => {
           videoPath: "/media/video.mp4",
           count: 3,
         }),
+        expect.any(Function),
       );
       expect(toast.success).toHaveBeenCalledWith(
         expect.stringContaining("成功批量导出 3 份定制母带"),

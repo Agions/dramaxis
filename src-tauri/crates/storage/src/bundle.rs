@@ -14,6 +14,7 @@
 //! - 写入采用 WAL 事务机制，杜绝断电导致文件损坏
 
 use crate::db::{init_database, load_project, redo, save_checkpoint, save_project, undo};
+use crate::pool::DbPool;
 use crate::AssetError;
 use dramaxis_core::domain::Project;
 use rusqlite::Connection;
@@ -81,11 +82,12 @@ pub fn create_bundle(path: &Path, project: &Project) -> BundleResult<DramaxisBun
     fs::create_dir_all(bundle.audio_cache_dir())?;
     fs::create_dir_all(bundle.export_dir())?;
 
-    // 2. 初始化数据库并保存初始状态与首个 Checkpoint
-    let mut conn = bundle.connect()?;
-    save_project(&mut conn, project)
-        .map_err(|e| AssetError::ProbeParse(format!("保存项目失败: {}", e)))?;
-    let _ = save_checkpoint(&mut conn, project, "工程初始化");
+    // 2. 初始化数据库并保存初始状态与首个 Checkpoint（复用连接池）
+    DbPool::global().with_conn(&bundle.db_path(), |conn| {
+        save_project(conn, project)?;
+        let _ = save_checkpoint(conn, project, "工程初始化");
+        Ok(())
+    })?;
 
     tracing::info!(bundle = %bundle_path.display(), id = %project.id, "创建 .dramaxis 工程包成功");
     Ok(bundle)
@@ -123,8 +125,8 @@ pub fn open_bundle(path: &Path) -> BundleResult<(DramaxisBundle, Project)> {
         )));
     }
 
-    let conn = bundle.connect()?;
-    let project = load_project(&conn, None)
+    let project = DbPool::global()
+        .with_conn(&bundle.db_path(), |conn| load_project(conn, None))
         .map_err(|e| AssetError::ProbeParse(format!("加载工程数据失败: {}", e)))?
         .ok_or_else(|| AssetError::NotFound("数据库中未找到任何有效项目记录".into()))?;
 
@@ -138,14 +140,15 @@ pub fn save_bundle(
     checkpoint_name: Option<&str>,
 ) -> BundleResult<()> {
     let bundle = DramaxisBundle::new(bundle_path);
-    let mut conn = bundle.connect()?;
-
-    save_project(&mut conn, project)
+    DbPool::global()
+        .with_conn(&bundle.db_path(), |conn| {
+            save_project(conn, project)?;
+            if let Some(action) = checkpoint_name {
+                let _ = save_checkpoint(conn, project, action);
+            }
+            Ok(())
+        })
         .map_err(|e| AssetError::ProbeParse(format!("保存项目失败: {}", e)))?;
-
-    if let Some(action) = checkpoint_name {
-        let _ = save_checkpoint(&mut conn, project, action);
-    }
 
     Ok(())
 }
@@ -153,21 +156,17 @@ pub fn save_bundle(
 /// 执行工程包内的撤销操作 (Undo)
 pub fn undo_bundle(bundle_path: &Path, project_id: &str) -> BundleResult<Option<Project>> {
     let bundle = DramaxisBundle::new(bundle_path);
-    let mut conn = bundle.connect()?;
-
-    let res = undo(&mut conn, project_id)
-        .map_err(|e| AssetError::ProbeParse(format!("撤销失败: {}", e)))?;
-    Ok(res)
+    DbPool::global()
+        .with_conn(&bundle.db_path(), |conn| undo(conn, project_id))
+        .map_err(|e| AssetError::ProbeParse(format!("撤销失败: {}", e)))
 }
 
 /// 执行工程包内的重做操作 (Redo)
 pub fn redo_bundle(bundle_path: &Path, project_id: &str) -> BundleResult<Option<Project>> {
     let bundle = DramaxisBundle::new(bundle_path);
-    let mut conn = bundle.connect()?;
-
-    let res = redo(&mut conn, project_id)
-        .map_err(|e| AssetError::ProbeParse(format!("重做失败: {}", e)))?;
-    Ok(res)
+    DbPool::global()
+        .with_conn(&bundle.db_path(), |conn| redo(conn, project_id))
+        .map_err(|e| AssetError::ProbeParse(format!("重做失败: {}", e)))
 }
 
 /// 从旧版 JSON / .splicr 文件自动无损迁移到 .dramaxis 工程包

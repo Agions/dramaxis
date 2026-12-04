@@ -27,10 +27,10 @@ graph TD
     end
 
     subgraph Engine ["4. Rust 原生领域引擎 (src-tauri/crates/ - 11 Micro-Crates)"]
-        Agent["dramaxis-agent (StateGraph + Blackboard 6-Agent 协同中枢)"]
-        Pipeline["专精算子层: intake + detect + script + voice + subtitle + compose + export"]
+        Agent["dramaxis-agent (StateGraph + 全节点 Checkpointer 7-Agent 协同中枢)"]
+        Pipeline["无状态领域算子层: intake + detect + script + voice + subtitle + compose(对齐/装配算子) + export"]
         Core["dramaxis-core (统一领域实体 domain.rs 与 DI 容器)"]
-        Infra["基础设施层: dramaxis-storage + dramaxis-update"]
+        Infra["基础设施层: dramaxis-storage (SQLite Checkpoints / Patch Log) + dramaxis-update"]
     end
 
     Routes --> Contract

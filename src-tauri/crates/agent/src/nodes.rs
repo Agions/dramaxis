@@ -10,58 +10,226 @@ use crate::agents::*;
 use crate::context::AgentContext;
 use crate::deps::AgentRuntimeDeps;
 use crate::types::AgentRole;
+use async_trait::async_trait;
 use dramaxis_core::{CancelToken, DramaxisResult, MediaScheduler, ResourceSlot};
 use dramaxis_detect::SceneRagEngine;
 use dramaxis_script::flywheel::ScriptFlywheelEngine;
 use dramaxis_script::LlmRequest;
 use dramaxis_subtitle::{AsrProvider, AutoAsrEngine};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 use tokio::sync::RwLock;
 
-/// 执行指定 StateGraph 节点逻辑（支持无锁重 IO 与子进程级取消）
+/// 可扩展的状态图节点执行器 Trait（支持外部注册自定义节点算子，无需改动核心调度图）
+#[async_trait]
+pub trait NodeExecutor: Send + Sync {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String>;
+}
+
+/// 声明式节点执行器注册表
+#[derive(Default)]
+pub struct NodeExecutorRegistry {
+    executors: HashMap<String, Arc<dyn NodeExecutor>>,
+}
+
+impl NodeExecutorRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 注册或覆盖指定节点 ID 的执行器
+    pub fn register(&mut self, node_id: impl Into<String>, executor: Arc<dyn NodeExecutor>) {
+        self.executors.insert(node_id.into(), executor);
+    }
+
+    /// 解析节点执行器
+    pub fn get(&self, node_id: &str) -> Option<Arc<dyn NodeExecutor>> {
+        self.executors.get(node_id).cloned()
+    }
+
+    /// 构建包含全部默认内置节点的注册表
+    pub fn with_defaults() -> Self {
+        let mut reg = Self::new();
+        reg.register(
+            "director_plan",
+            Arc::new(SimpleAgentExecutor(
+                Box::new(DirectorAgent),
+                "总控策划已就绪",
+            )),
+        );
+        reg.register("visual_analysis", Arc::new(VisualAnalysisExecutor));
+        reg.register("dialogue_probe", Arc::new(DialogueProbeExecutor));
+        reg.register("screenwriter_draft", Arc::new(ScreenwriterExecutor));
+        reg.register("critic_review", Arc::new(CriticReviewExecutor));
+        reg.register("hitl_approval", Arc::new(NoopExecutor("人机协同审核通过")));
+        reg.register(
+            "rough_cut_edl",
+            Arc::new(SimpleAgentExecutor(
+                Box::new(RoughCutEditorAgent),
+                "声明式 EDL 粗剪编排完成",
+            )),
+        );
+        reg.register("voice_synthesis", Arc::new(VoiceSynthesisExecutor));
+        reg.register(
+            "timeline_compose",
+            Arc::new(SimpleAgentExecutor(
+                Box::new(SoundEngineerAgent),
+                "时间轴 5 轨磁性吸附对齐完成",
+            )),
+        );
+        reg.register(
+            "quality_gate",
+            Arc::new(SimpleAgentExecutor(
+                Box::new(QualityReviewerAgent),
+                "视听全案质检完成，已达工业级交付标准",
+            )),
+        );
+        reg
+    }
+
+    /// 获取全局共享默认注册表
+    pub fn global() -> &'static Self {
+        static REGISTRY: OnceLock<NodeExecutorRegistry> = OnceLock::new();
+        REGISTRY.get_or_init(Self::with_defaults)
+    }
+
+    /// 执行指定节点逻辑（未命中注册表时返回默认完毕状态）
+    pub async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        node_id: &str,
+        deps: Arc<AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        if let Some(exec) = self.get(node_id) {
+            exec.execute(context, deps, cancel).await
+        } else {
+            Ok("执行完毕".into())
+        }
+    }
+}
+
+struct SimpleAgentExecutor(Box<dyn Agent>, &'static str);
+
+#[async_trait]
+impl NodeExecutor for SimpleAgentExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        _deps: Arc<AgentRuntimeDeps>,
+        _cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        let mut ctx = context.write().await;
+        let res = self.0.execute(&mut ctx).await?;
+        Ok(res.unwrap_or_else(|| self.1.into()))
+    }
+}
+
+struct NoopExecutor(&'static str);
+
+#[async_trait]
+impl NodeExecutor for NoopExecutor {
+    async fn execute(
+        &self,
+        _context: Arc<RwLock<AgentContext>>,
+        _deps: Arc<AgentRuntimeDeps>,
+        _cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        Ok(self.0.into())
+    }
+}
+
+struct VisualAnalysisExecutor;
+
+#[async_trait]
+impl NodeExecutor for VisualAnalysisExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        execute_visual_analysis(context, deps, cancel).await
+    }
+}
+
+struct DialogueProbeExecutor;
+
+#[async_trait]
+impl NodeExecutor for DialogueProbeExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        execute_dialogue_probe(context, deps, cancel).await
+    }
+}
+
+struct ScreenwriterExecutor;
+
+#[async_trait]
+impl NodeExecutor for ScreenwriterExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        _cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        let mut ctx = context.write().await;
+        let res = ScreenwriterAgent.execute_with_deps(&mut ctx, &deps).await?;
+        Ok(res.unwrap_or_else(|| "第一人称叙述剧本撰写完成".into()))
+    }
+}
+
+struct CriticReviewExecutor;
+
+#[async_trait]
+impl NodeExecutor for CriticReviewExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        _cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        execute_critic_review(context, deps).await
+    }
+}
+
+struct VoiceSynthesisExecutor;
+
+#[async_trait]
+impl NodeExecutor for VoiceSynthesisExecutor {
+    async fn execute(
+        &self,
+        context: Arc<RwLock<AgentContext>>,
+        deps: Arc<AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        let mut ctx = context.write().await;
+        let res = VoiceArtistAgent
+            .execute_with_deps(&mut ctx, &deps, &cancel)
+            .await?;
+        Ok(res.unwrap_or_else(|| "48kHz 旁白人声生成完成".into()))
+    }
+}
+
+/// 执行指定 StateGraph 节点逻辑（通过 `NodeExecutorRegistry` 分发，支持无锁重 IO 与子进程级取消）
 pub async fn execute_node(
     context: Arc<RwLock<AgentContext>>,
     node_id: &str,
     deps: Arc<AgentRuntimeDeps>,
     cancel: CancelToken,
 ) -> DramaxisResult<String> {
-    match node_id {
-        "director_plan" => {
-            let mut ctx = context.write().await;
-            let agent = DirectorAgent;
-            let res = agent.execute(&mut ctx).await?;
-            Ok(res.unwrap_or_else(|| "总控策划已就绪".into()))
-        }
-        "visual_analysis" => execute_visual_analysis(context, deps, cancel).await,
-        "dialogue_probe" => execute_dialogue_probe(context, deps, cancel).await,
-        "screenwriter_draft" => {
-            let mut ctx = context.write().await;
-            let agent = ScreenwriterAgent;
-            let res = agent.execute_with_deps(&mut ctx, &deps).await?;
-            Ok(res.unwrap_or_else(|| "第一人称叙述剧本撰写完成".into()))
-        }
-        "critic_review" => execute_critic_review(context, deps).await,
-        "hitl_approval" => Ok("人机协同审核通过".into()),
-        "voice_synthesis" => {
-            let mut ctx = context.write().await;
-            let agent = VoiceArtistAgent;
-            let res = agent.execute(&mut ctx).await?;
-            Ok(res.unwrap_or_else(|| "48kHz 旁白人声生成完成".into()))
-        }
-        "timeline_compose" => {
-            let mut ctx = context.write().await;
-            let agent = SoundEngineerAgent;
-            let res = agent.execute(&mut ctx).await?;
-            Ok(res.unwrap_or_else(|| "时间轴 5 轨磁性吸附对齐完成".into()))
-        }
-        "quality_gate" => {
-            let mut ctx = context.write().await;
-            let agent = QualityReviewerAgent;
-            let res = agent.execute(&mut ctx).await?;
-            Ok(res.unwrap_or_else(|| "视听全案质检完成，已达工业级交付标准".into()))
-        }
-        _ => Ok("执行完毕".into()),
-    }
+    NodeExecutorRegistry::global()
+        .execute(context, node_id, deps, cancel)
+        .await
 }
 
 /// P0-2: 视觉分析节点（先执行基础镜头拆条，再在配置 VLM 时通过 Contact-Sheet 拼图升级为真实视觉描述）
@@ -462,4 +630,75 @@ async fn execute_critic_review(
     }
 
     Ok(format!("剧本评审完成，综合得分 {:.1} 分", overall_score))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct CustomEchoExecutor(&'static str);
+
+    #[async_trait]
+    impl NodeExecutor for CustomEchoExecutor {
+        async fn execute(
+            &self,
+            context: Arc<RwLock<AgentContext>>,
+            _deps: Arc<AgentRuntimeDeps>,
+            _cancel: CancelToken,
+        ) -> DramaxisResult<String> {
+            let mut ctx = context.write().await;
+            ctx.memory.insert("custom_node".into(), self.0.into());
+            Ok(format!("custom: {}", self.0))
+        }
+    }
+
+    #[tokio::test]
+    async fn registry_supports_defaults_and_custom_override() {
+        let mut reg = NodeExecutorRegistry::with_defaults();
+        for id in [
+            "director_plan",
+            "visual_analysis",
+            "dialogue_probe",
+            "screenwriter_draft",
+            "critic_review",
+            "hitl_approval",
+            "rough_cut_edl",
+            "voice_synthesis",
+            "timeline_compose",
+            "quality_gate",
+        ] {
+            assert!(reg.get(id).is_some(), "missing default executor for {id}");
+        }
+
+        reg.register("custom_fx", Arc::new(CustomEchoExecutor("ok")));
+        let ctx = Arc::new(RwLock::new(AgentContext::new(
+            dramaxis_core::domain::Project::default(),
+            false,
+        )));
+        let deps = Arc::new(AgentRuntimeDeps::default());
+        let out = reg
+            .execute(
+                Arc::clone(&ctx),
+                "custom_fx",
+                Arc::clone(&deps),
+                CancelToken::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(out, "custom: ok");
+        assert_eq!(
+            ctx.read()
+                .await
+                .memory
+                .get("custom_node")
+                .map(String::as_str),
+            Some("ok")
+        );
+
+        let fallback = reg
+            .execute(ctx, "unregistered_node", deps, CancelToken::new())
+            .await
+            .unwrap();
+        assert_eq!(fallback, "执行完毕");
+    }
 }

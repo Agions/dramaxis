@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Button, IconClapper, IconPlus, IconSave } from "@dramaxis/ui";
 import {
   projectIpc,
   type CharacterProfile,
@@ -212,18 +213,22 @@ export function SeriesManagerPanel() {
   };
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 space-y-4">
+    <section className="studio-panel rounded-2xl p-4 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h3 className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-            <span>📚</span>
-            <span>微短剧连载与 Story Bible 设定集 (Series → Episode → Variant)</span>
-          </h3>
-          <p className="text-[11px] text-text-muted mt-0.5">
-            维护跨集人物关系、核心冲突与前情提要，支撑多集连载解说零串戏与一集多变体矩阵
-          </p>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-gold/25 bg-gold-muted text-gold">
+            <IconClapper size={15} />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-text-primary">
+              微短剧连载与 Story Bible 设定集 (Series → Episode → Variant)
+            </h3>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              维护跨集人物关系、核心冲突与前情提要，支撑多集连载解说零串戏与一集多变体矩阵
+            </p>
+          </div>
         </div>
-        <span className="rounded-full bg-gold/15 border border-gold/30 px-2.5 py-0.5 text-[10px] font-bold text-gold">
+        <span className="shrink-0 rounded-full bg-gold-muted border border-gold/30 px-2.5 py-0.5 text-[10px] font-bold text-gold">
           Story Bible
         </span>
       </div>
@@ -233,7 +238,7 @@ export function SeriesManagerPanel() {
         <select
           value={selectedSeriesId ?? ""}
           onChange={(e) => setSelectedSeriesId(e.target.value || null)}
-          className="sm:w-56 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary"
+          className="sm:w-56 text-xs"
         >
           <option value="">-- 选择剧集 --</option>
           {seriesList.map((s) => (
@@ -248,39 +253,42 @@ export function SeriesManagerPanel() {
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder="新剧集名 (如：龙神归来)..."
-          className="flex-1 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs text-text-primary"
+          className="flex-1 min-w-0 text-xs"
         />
         <input
           type="text"
           value={newGenre}
           onChange={(e) => setNewGenre(e.target.value)}
           placeholder="题材"
-          className="sm:w-28 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary"
+          className="sm:w-28 text-xs"
         />
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          icon={<IconPlus size={13} />}
           onClick={() => void handleCreateSeries()}
-          className="rounded-lg bg-gold/20 hover:bg-gold/30 border border-gold/40 px-3.5 py-1.5 text-xs font-bold text-gold"
+          className="shrink-0 whitespace-nowrap"
         >
-          + 新建剧集
-        </button>
+          新建剧集
+        </Button>
       </div>
 
       {selectedSeriesId && bibleForm && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* 左列：Story Bible 世界观与人物表 */}
-          <div className="rounded-lg border border-white/5 bg-black/25 p-3 space-y-2.5">
+          <div className="rounded-xl border border-border bg-surface-elevated/65 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-text-primary">
                 世界观与人物设定集 (Story Bible)
               </span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="xs"
+                icon={<IconSave size={11} />}
                 onClick={() => void handleSaveBible()}
-                className="rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 px-2.5 py-1 text-[10px] font-bold text-emerald-200"
               >
                 保存设定集
-              </button>
+              </Button>
             </div>
 
             <input
@@ -290,7 +298,7 @@ export function SeriesManagerPanel() {
                 setBibleForm({ ...bibleForm, coreConflict: e.target.value })
               }
               placeholder="核心冲突 (如：隐忍赘婿三年后身份曝光，打脸豪门)"
-              className="w-full rounded border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary"
+              className="w-full text-xs"
             />
             <textarea
               rows={2}
@@ -299,7 +307,7 @@ export function SeriesManagerPanel() {
                 setBibleForm({ ...bibleForm, worldview: e.target.value })
               }
               placeholder="世界观 / 故事背景摘要..."
-              className="w-full rounded border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary resize-none"
+              className="w-full text-xs resize-none"
             />
 
             {/* 人物档案 */}
@@ -310,36 +318,37 @@ export function SeriesManagerPanel() {
                   value={charName}
                   onChange={(e) => setCharName(e.target.value)}
                   placeholder="角色名"
-                  className="w-24 rounded border border-border bg-bg px-2 py-1 text-[11px] text-text-primary"
+                  className="w-24 py-1 text-[11px]"
                 />
                 <input
                   type="text"
                   value={charRole}
                   onChange={(e) => setCharRole(e.target.value)}
                   placeholder="定位"
-                  className="w-20 rounded border border-border bg-bg px-2 py-1 text-[11px] text-text-primary"
+                  className="w-20 py-1 text-[11px]"
                 />
                 <input
                   type="text"
                   value={charTraits}
                   onChange={(e) => setCharTraits(e.target.value)}
                   placeholder="人物特质"
-                  className="flex-1 rounded border border-border bg-bg px-2 py-1 text-[11px] text-text-primary"
+                  className="flex-1 min-w-0 py-1 text-[11px]"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="xs"
                   onClick={handleAddCharacter}
-                  className="rounded border border-white/15 bg-white/5 px-2 py-1 text-[10px] text-text-primary hover:bg-white/10"
+                  className="shrink-0 whitespace-nowrap"
                 >
                   + 角色
-                </button>
+                </Button>
               </div>
               {bibleForm.characters.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {bibleForm.characters.map((c) => (
                     <span
                       key={c.id}
-                      className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-text-secondary"
+                      className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[10px] text-text-secondary"
                     >
                       {c.name} ({c.roleType}) · {c.traits}
                     </span>
@@ -350,7 +359,7 @@ export function SeriesManagerPanel() {
           </div>
 
           {/* 右列：分集与解说变体分支 */}
-          <div className="rounded-lg border border-white/5 bg-black/25 p-3 space-y-2.5">
+          <div className="rounded-xl border border-border bg-surface-elevated/65 p-3.5 space-y-2.5">
             <div className="text-[11px] font-bold text-text-primary">
               分集 (Episodes) 与 变体分支 (Variants)
             </div>
@@ -361,15 +370,16 @@ export function SeriesManagerPanel() {
                 value={epTitle}
                 onChange={(e) => setEpTitle(e.target.value)}
                 placeholder={`新分集标题 (默认第 ${episodes.length + 1} 集)`}
-                className="flex-1 rounded border border-border bg-bg px-2.5 py-1 text-xs text-text-primary"
+                className="flex-1 min-w-0 py-1 text-xs"
               />
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="xs"
                 onClick={() => void handleCreateEpisode()}
-                className="rounded border border-indigo-500/40 bg-indigo-500/20 px-2.5 py-1 text-[10px] font-bold text-indigo-200"
+                className="shrink-0 whitespace-nowrap"
               >
                 + 添加分集
-              </button>
+              </Button>
             </div>
 
             {episodes.length > 0 && (
@@ -379,10 +389,10 @@ export function SeriesManagerPanel() {
                     key={ep.id}
                     type="button"
                     onClick={() => setSelectedEpisodeId(ep.id)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] border transition-all ${
+                    className={`rounded-lg px-2.5 py-1 text-[11px] border transition-all cursor-pointer ${
                       selectedEpisodeId === ep.id
-                        ? "bg-indigo-500/25 border-indigo-400 text-indigo-100 font-bold"
-                        : "bg-white/5 border-white/10 text-text-muted hover:text-text-primary"
+                        ? "bg-gold-muted border-gold/45 text-gold font-bold"
+                        : "bg-surface border-border text-text-secondary hover:text-text-primary"
                     }`}
                   >
                     E{ep.episodeNumber} · {ep.title}
@@ -392,30 +402,31 @@ export function SeriesManagerPanel() {
             )}
 
             {selectedEpisodeId && (
-              <div className="pt-1 border-t border-white/5 space-y-2">
+              <div className="pt-2 border-t border-border-subtle space-y-2">
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={varLabel}
                     onChange={(e) => setVarLabel(e.target.value)}
                     placeholder="变体标签 (如：悬疑钩子版 / 吐槽版)"
-                    className="flex-1 rounded border border-border bg-bg px-2.5 py-1 text-xs text-text-primary"
+                    className="flex-1 min-w-0 py-1 text-xs"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="xs"
                     onClick={() => void handleCreateVariant()}
-                    className="rounded border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold text-amber-200"
+                    className="shrink-0 whitespace-nowrap"
                   >
                     + 派生变体
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {variants.map((v) => (
                     <span
                       key={v.id}
-                      className="rounded bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[10px] text-amber-200"
+                      className="rounded-md bg-amber-muted border border-amber/30 px-2 py-0.5 text-[10px] font-medium text-gold"
                     >
-                      🌿 {v.label} ({v.targetPlatform ?? "douyin"})
+                      {v.label} ({v.targetPlatform ?? "douyin"})
                     </span>
                   ))}
                 </div>

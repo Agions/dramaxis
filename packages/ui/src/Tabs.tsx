@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
+
 export interface TabItem {
   id: string;
   label: string;
-  icon?: string;
+  icon?: ReactNode;
   badge?: string;
 }
 
@@ -15,7 +17,7 @@ export interface TabsProps {
 export function Tabs({ items, activeId, onChange, className = "" }: TabsProps) {
   return (
     <div
-      className={`flex items-center gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 ${className}`}
+      className={`inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--studio-inset-highlight)] ${className}`}
       role="tablist"
     >
       {items.map((tab) => {
@@ -27,16 +29,24 @@ export function Tabs({ items, activeId, onChange, className = "" }: TabsProps) {
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.id)}
-            className={`relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 ${
+            className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
               active
-                ? "bg-[var(--color-gold-muted)] text-[var(--color-gold)] shadow-[0_0_12px_var(--color-gold-glow)] border border-[var(--color-gold)]/40"
-                : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)] hover:text-[var(--color-text-primary)]"
+                ? "bg-[var(--color-surface-elevated)] text-[var(--color-gold)] border border-[var(--color-gold)]/35 shadow-[var(--studio-inset-highlight)]"
+                : "border border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-primary)]"
             }`}
           >
-            {tab.icon && <span>{tab.icon}</span>}
+            {tab.icon && (
+              <span className="flex items-center opacity-90">{tab.icon}</span>
+            )}
             <span>{tab.label}</span>
             {tab.badge && (
-              <span className="rounded-full bg-[var(--color-gold)] px-1.5 py-0.2 text-[9px] font-black text-zinc-950">
+              <span
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${
+                  active
+                    ? "bg-[var(--color-gold-muted)] text-[var(--color-gold)]"
+                    : "bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)]"
+                }`}
+              >
                 {tab.badge}
               </span>
             )}

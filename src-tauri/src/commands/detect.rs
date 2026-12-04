@@ -1,5 +1,6 @@
 //! dramaxis v1.1.0 · FFmpeg 智能拆条与镜头检测 Tauri 命令
 
+use crate::path_guard::ensure_readable_file;
 use dramaxis_core::error::DramaxisError;
 use dramaxis_detect::{
     Ffmpeg, FfmpegProbe, HardwareAccelerationKind, SceneCut, SceneRagEngine, SceneVisualFeature,
@@ -20,19 +21,14 @@ pub async fn detect_scenes(
     file_path: String,
     threshold: Option<f64>,
 ) -> Result<DetectScenesResult, DramaxisError> {
-    let path = Path::new(&file_path);
-    if !path.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
-            "视频文件不存在: {file_path}"
-        )));
-    }
+    let path = ensure_readable_file(Path::new(&file_path))?;
 
     let thresh = threshold.unwrap_or(0.3);
 
     // 尝试寻找 PATH 中的 ffmpeg
     if let Ok(ffmpeg) = Ffmpeg::discover() {
-        let probe = ffmpeg.probe(path).await.ok();
-        let cuts = ffmpeg.detect_scenes(path, thresh).await.unwrap_or_default();
+        let probe = ffmpeg.probe(&path).await.ok();
+        let cuts = ffmpeg.detect_scenes(&path, thresh).await.unwrap_or_default();
         let total = cuts.len();
 
         Ok(DetectScenesResult {
@@ -66,22 +62,17 @@ pub async fn detect_analyze_scenes_rag(
     file_path: String,
     cuts: Option<Vec<f64>>,
 ) -> Result<Vec<SceneVisualFeature>, DramaxisError> {
-    let path = Path::new(&file_path);
-    if !path.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
-            "视频文件不存在: {file_path}"
-        )));
-    }
+    let path = ensure_readable_file(Path::new(&file_path))?;
 
     let ffmpeg = Ffmpeg::discover()
         .map_err(|_| DramaxisError::Ffmpeg("FFmpeg 未安装或不在 PATH 中".into()))?;
 
-    let probe = ffmpeg.probe(path).await.ok();
+    let probe = ffmpeg.probe(&path).await.ok();
     let total_duration = probe.as_ref().map(|p| p.duration_seconds).unwrap_or(60.0);
 
     let cut_list = match cuts {
         Some(c) if !c.is_empty() => c,
-        _ => ffmpeg.detect_scenes(path, 0.3).await.unwrap_or_default(),
+        _ => ffmpeg.detect_scenes(&path, 0.3).await.unwrap_or_default(),
     };
 
     let engine = SceneRagEngine::new();

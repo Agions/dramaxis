@@ -8,14 +8,18 @@
 //! 4. 并发与批量矩阵裂变视频生成
 
 use std::path::Path;
+use std::sync::Arc;
 
 use chrono::Utc;
 use dramaxis_core::error::{DramaxisError, DramaxisResult};
-use dramaxis_detect::{Ffmpeg, HardwareAccelerationKind};
+use dramaxis_core::CancelToken;
+use dramaxis_detect::{Ffmpeg, FfmpegProbe, HardwareAccelerationKind};
 use serde::{Deserialize, Serialize};
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 use crate::capcut::CapcutSubtitleItem;
-use crate::dedup::{generate_fission_variants, DedupOptions};
+use crate::master::{generate_master_variants, MasterOptions as DedupOptions};
 
 /// 视频渲染入参
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -234,6 +238,52 @@ pub async fn render_video_pipeline(
 
     let ffmpeg = Ffmpeg::discover()?;
     let probe = ffmpeg.probe(video_p).await?;
+    let hw_config = resolve_hardware_encoder(&ffmpeg).await;
+    let cancel = CancelToken::new();
+
+    render_video_pipeline_with_context(
+        &ffmpeg,
+        &probe,
+        &hw_config,
+        &cancel,
+        video_path,
+        voice_path,
+        subtitles,
+        platform_preset,
+        enable_ambient_blur,
+        dedup,
+        scene_cuts,
+        bgm_path,
+        bgm_volume,
+        enable_audio_ducking,
+        subtitle_style,
+        output_file,
+        on_progress,
+    )
+    .await
+}
+
+/// 复用预探测 `Ffmpeg` / `FfmpegProbe` / `HardwareEncoderConfig` 的可取消压制内核（消除批量裂变重复探测）
+#[allow(clippy::too_many_arguments)]
+pub async fn render_video_pipeline_with_context(
+    ffmpeg: &Ffmpeg,
+    probe: &FfmpegProbe,
+    hw_config: &HardwareEncoderConfig,
+    cancel: &CancelToken,
+    video_path: &str,
+    voice_path: Option<&str>,
+    subtitles: &[CapcutSubtitleItem],
+    platform_preset: Option<&str>,
+    enable_ambient_blur: bool,
+    dedup: &DedupOptions,
+    scene_cuts: Option<&[f64]>,
+    bgm_path: Option<&str>,
+    bgm_volume: Option<f64>,
+    enable_audio_ducking: bool,
+    subtitle_style: Option<&str>,
+    output_file: &Path,
+    on_progress: Option<Box<dyn Fn(f64) + Send + Sync>>,
+) -> DramaxisResult<(f64, u64)> {
     let total_duration = probe.duration_seconds.max(1.0);
 
     // 1. 目标分辨率与版式判断 (youtube-shorts 强制 9:16 竖屏)
@@ -252,12 +302,10 @@ pub async fn render_video_pipeline(
         let _ = tokio::fs::create_dir_all(parent).await;
     }
 
-    // 2. 字幕临时文件构建
+    // 2. 字幕临时文件构建（使用 UUID 避免并发压制文件名冲突）
     let temp_srt = if !subtitles.is_empty() {
-        let srt_path = std::env::temp_dir().join(format!(
-            "dramaxis_temp_sub_{}.srt",
-            Utc::now().timestamp_micros()
-        ));
+        let srt_path =
+            std::env::temp_dir().join(format!("dramaxis_temp_sub_{}.srt", uuid::Uuid::new_v4()));
         let mut srt_content = String::new();
         for (idx, sub) in subtitles.iter().enumerate() {
             let start_ms = (sub.start * 1000.0) as u64;
@@ -502,10 +550,9 @@ pub async fn render_video_pipeline(
         dedup.build_metadata_args("Dramaxis Master", Utc::now().timestamp_micros() as u64);
     args.extend(meta_args);
 
-    // 5. 动态选择硬件编码器 (GPU 加速优先)
-    let hw_config = resolve_hardware_encoder(&ffmpeg).await;
+    // 5. 使用预探测硬件编码器参数 (GPU 加速优先)
     args.extend(["-c:v".into(), hw_config.codec.clone()]);
-    args.extend(hw_config.args);
+    args.extend(hw_config.args.iter().cloned());
     args.extend([
         "-c:a".into(),
         "aac".into(),
@@ -523,7 +570,7 @@ pub async fn render_video_pipeline(
     });
 
     let encode_res = ffmpeg
-        .run_encode(&args_str_refs, Some(&*on_progress_wrapper))
+        .run_encode_cancellable(&args_str_refs, Some(&*on_progress_wrapper), cancel)
         .await;
 
     // 清理临时字幕文件
@@ -541,7 +588,7 @@ pub async fn render_video_pipeline(
     Ok((total_duration, size_bytes))
 }
 
-/// 执行多变体防重裂变批处理核心
+/// 执行多变体防重裂变批处理核心（受并发信号量控制，复用 FFmpeg 探针与硬件编码器探测结果）
 pub async fn execute_batch_fission<F>(
     params: BatchFissionParams,
     output_dir: &Path,
@@ -550,51 +597,135 @@ pub async fn execute_batch_fission<F>(
 where
     F: Fn(u32, u32, f64, String),
 {
+    let cancel = CancelToken::new();
+    execute_batch_fission_cancellable(params, output_dir, &cancel, on_step_progress).await
+}
+
+/// 支持即时取消的多变体并发防重裂变批处理核心
+pub async fn execute_batch_fission_cancellable<F>(
+    params: BatchFissionParams,
+    output_dir: &Path,
+    cancel: &CancelToken,
+    on_step_progress: F,
+) -> DramaxisResult<BatchFissionResult>
+where
+    F: Fn(u32, u32, f64, String),
+{
+    let video_p = Path::new(&params.video_path);
+    if !video_p.exists() {
+        return Err(DramaxisError::InvalidInput(format!(
+            "视频素材源文件不存在: {}",
+            params.video_path
+        )));
+    }
+
     let count = params.count.clamp(1, 20) as usize;
-    let base_dedup = params.base_dedup.unwrap_or_default();
-    let variants = generate_fission_variants(&base_dedup, count);
+    let base_dedup = params.base_dedup.clone().unwrap_or_default();
+    let variants = generate_master_variants(&base_dedup, count);
 
     let _ = tokio::fs::create_dir_all(output_dir).await;
 
-    let mut results = Vec::with_capacity(count);
-    let mut total_duration = 0.0;
+    // 预探测一次 FFmpeg、视频元数据与 GPU 编码器，避免 10~20 份裂变重复探测
+    let ffmpeg = Arc::new(Ffmpeg::discover()?);
+    let probe = Arc::new(ffmpeg.probe_cancellable(video_p, cancel).await?);
+    let hw_config = Arc::new(resolve_hardware_encoder(&ffmpeg).await);
+    let total_duration = probe.duration_seconds.max(1.0);
 
+    let max_workers = std::thread::available_parallelism()
+        .map(|n| (n.get() / 2).clamp(2, 4))
+        .unwrap_or(2)
+        .min(count);
+    let sem = Arc::new(Semaphore::new(max_workers));
+    let params = Arc::new(params);
+
+    on_step_progress(
+        0,
+        count as u32,
+        0.0,
+        format!("启动 {max_workers} 路并发矩阵裂变（共 {count} 份变体）..."),
+    );
+
+    let mut join_set: JoinSet<DramaxisResult<FissionVariantResult>> = JoinSet::new();
     for (idx, variant) in variants.into_iter().enumerate() {
         let var_index = (idx + 1) as u32;
         let out_file = output_dir.join(format!("variant_{var_index:02}.mp4"));
+        let sem_clone = Arc::clone(&sem);
+        let ffmpeg_clone = Arc::clone(&ffmpeg);
+        let probe_clone = Arc::clone(&probe);
+        let hw_clone = Arc::clone(&hw_config);
+        let params_clone = Arc::clone(&params);
+        let cancel_clone = cancel.clone();
 
-        on_step_progress(
-            var_index,
-            count as u32,
-            ((idx as f64) / (count as f64) * 100.0).round(),
-            format!("正在压制第 {var_index}/{count} 份独特指纹裂变视频..."),
-        );
+        join_set.spawn(async move {
+            let _permit = sem_clone
+                .acquire_owned()
+                .await
+                .map_err(|_| DramaxisError::Pipeline("裂变并发信号量已关闭".into()))?;
+            if cancel_clone.is_cancelled() {
+                return Err(DramaxisError::Pipeline("批量裂变任务已取消".into()));
+            }
+            let (_dur, size) = render_video_pipeline_with_context(
+                &ffmpeg_clone,
+                &probe_clone,
+                &hw_clone,
+                &cancel_clone,
+                &params_clone.video_path,
+                params_clone.voice_path.as_deref(),
+                &params_clone.subtitles,
+                params_clone.platform_preset.as_deref(),
+                true,
+                &variant,
+                params_clone.scene_cuts.as_deref(),
+                params_clone.bgm_path.as_deref(),
+                params_clone.bgm_volume,
+                params_clone.enable_audio_ducking.unwrap_or(true),
+                params_clone.subtitle_style.as_deref(),
+                &out_file,
+                None,
+            )
+            .await?;
 
-        let (dur, size) = render_video_pipeline(
-            &params.video_path,
-            params.voice_path.as_deref(),
-            &params.subtitles,
-            params.platform_preset.as_deref(),
-            true,
-            &variant,
-            params.scene_cuts.as_deref(),
-            params.bgm_path.as_deref(),
-            params.bgm_volume,
-            params.enable_audio_ducking.unwrap_or(true),
-            params.subtitle_style.as_deref(),
-            &out_file,
-            None,
-        )
-        .await?;
-
-        total_duration = dur;
-        results.push(FissionVariantResult {
-            index: var_index,
-            output_path: out_file.to_string_lossy().to_string(),
-            size_bytes: size,
-            dedup_options: variant,
+            Ok(FissionVariantResult {
+                index: var_index,
+                output_path: out_file.to_string_lossy().to_string(),
+                size_bytes: size,
+                dedup_options: variant,
+            })
         });
     }
+
+    let mut results = Vec::with_capacity(count);
+    let mut completed = 0usize;
+    while let Some(joined) = join_set.join_next().await {
+        match joined {
+            Ok(Ok(item)) => {
+                completed += 1;
+                let pct = ((completed as f64) / (count as f64) * 100.0).round();
+                on_step_progress(
+                    completed as u32,
+                    count as u32,
+                    pct,
+                    format!(
+                        "已完成第 {completed}/{count} 份独特指纹裂变视频 (variant_{:02})",
+                        item.index
+                    ),
+                );
+                results.push(item);
+            }
+            Ok(Err(err)) => {
+                join_set.abort_all();
+                return Err(err);
+            }
+            Err(join_err) => {
+                join_set.abort_all();
+                return Err(DramaxisError::Pipeline(format!(
+                    "裂变工作协程异常退出: {join_err}"
+                )));
+            }
+        }
+    }
+
+    results.sort_by_key(|r| r.index);
 
     on_step_progress(
         count as u32,

@@ -12,18 +12,24 @@ interface UiState {
   sidebarCollapsed: boolean;
   commandPaletteOpen: boolean;
   helpPanelOpen: boolean;
+  firstRunWizardOpen: boolean;
   toggleSidebar: () => void;
   openCommandPalette: () => void;
   closeCommandPalette: () => void;
   toggleHelpPanel: () => void;
+  openFirstRunWizard: () => void;
+  closeFirstRunWizard: () => void;
 }
 
 export const useUiStore = create<UiState>()((set, get) => ({
   sidebarCollapsed: false,
   commandPaletteOpen: false,
   helpPanelOpen: false,
+  firstRunWizardOpen: false,
   toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
   openCommandPalette: () => set({ commandPaletteOpen: true }),
   closeCommandPalette: () => set({ commandPaletteOpen: false }),
   toggleHelpPanel: () => set({ helpPanelOpen: !get().helpPanelOpen }),
+  openFirstRunWizard: () => set({ firstRunWizardOpen: true }),
+  closeFirstRunWizard: () => set({ firstRunWizardOpen: false }),
 }));

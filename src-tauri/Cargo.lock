@@ -909,6 +909,8 @@ dependencies = [
  "dramaxis-subtitle",
  "dramaxis-update",
  "dramaxis-voice",
+ "futures",
+ "reqwest 0.12.28",
  "rusqlite",
  "serde",
  "serde_json",
@@ -946,18 +948,10 @@ dependencies = [
 name = "dramaxis-compose"
 version = "1.3.0"
 dependencies = [
- "async-trait",
- "chrono",
  "dramaxis-core",
  "dramaxis-detect",
- "dramaxis-script",
- "dramaxis-voice",
- "parking_lot",
  "serde",
  "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -968,6 +962,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "dirs 5.0.1",
+ "reqwest 0.12.28",
  "semver",
  "serde",
  "serde_json",
@@ -1053,6 +1048,7 @@ dependencies = [
  "tokio",
  "tracing",
  "walkdir",
+ "zeroize",
 ]
 
 [[package]]

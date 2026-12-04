@@ -1,5 +1,6 @@
 //! dramaxis v1.1.0 · 智能字幕与 ASS/SRT/VTT 渲染 Tauri 命令
 
+use crate::path_guard::ensure_readable_file;
 use dramaxis_core::error::DramaxisError;
 use dramaxis_core::CancelToken;
 use dramaxis_export::{SubtitleFormat, SubtitleItem};
@@ -88,12 +89,7 @@ pub async fn subtitle_asr_transcribe(
     media_path: String,
     config: Option<AsrConfig>,
 ) -> Result<TranscriptResult, DramaxisError> {
-    let p = std::path::PathBuf::from(&media_path);
-    if !p.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
-            "媒体文件不存在: {media_path}"
-        )));
-    }
+    let p = ensure_readable_file(std::path::Path::new(&media_path))?;
     let asr_cfg = config.unwrap_or_default();
     let engine = AutoAsrEngine::new(asr_cfg);
     let cancel = CancelToken::new();

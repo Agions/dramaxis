@@ -83,7 +83,8 @@ pub async fn script_generate(
         .provider
         .or(saved_provider)
         .unwrap_or_else(|| "qwen".into());
-    let final_api_key = params.api_key.or(saved_api_key).unwrap_or_default();
+    let final_api_key = crate::commands::settings::resolve_secret(params.api_key, saved_api_key)
+        .unwrap_or_default();
     let final_base_url = params.base_url.or(saved_base_url);
     let final_model = params.model.or(saved_model);
 

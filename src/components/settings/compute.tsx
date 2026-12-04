@@ -178,7 +178,7 @@ export function ComputeNodesSection() {
             return (
               <div
                 key={node.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised/40 p-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-3"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -186,15 +186,15 @@ export function ComputeNodesSection() {
                     <span className="text-xs font-bold text-text-primary truncate">
                       {node.name}
                     </span>
-                    <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-text-muted">
+                    <span className="rounded bg-surface border border-border px-1.5 py-0.5 text-[10px] text-text-muted">
                       {meta.label}
                     </span>
                     {health && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           health.isHealthy
-                            ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                            : "bg-red-500/15 text-red-300 border border-red-500/30"
+                            ? "bg-emerald-500/12 text-emerald-400 border border-emerald-500/30"
+                            : "bg-red-500/12 text-red-400 border border-red-500/30"
                         }`}
                       >
                         {health.isHealthy
@@ -213,10 +213,10 @@ export function ComputeNodesSection() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(node.id)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-all ${
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-all cursor-pointer ${
                       node.isActive
-                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                        : "bg-white/5 border-white/10 text-text-muted"
+                        ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-400"
+                        : "bg-surface border-border text-text-muted"
                     }`}
                   >
                     {node.isActive ? "已启用" : "已停用"}
@@ -225,14 +225,14 @@ export function ComputeNodesSection() {
                     type="button"
                     disabled={probingId === node.id}
                     onClick={() => handleCheckHealth(node)}
-                    className="rounded-lg bg-gold/15 hover:bg-gold/25 border border-gold/30 px-2.5 py-1 text-[11px] font-bold text-gold transition-all disabled:opacity-50"
+                    className="rounded-lg bg-gold-muted hover:border-gold border border-gold/30 px-2.5 py-1 text-[11px] font-bold text-gold transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {probingId === node.id ? "探测中..." : "健康探测"}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemove(node.id)}
-                    className="rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 px-2 py-1 text-[11px] text-text-muted hover:text-red-300 transition-all"
+                    className="rounded-lg bg-surface hover:bg-red-500/15 border border-border hover:border-red-500/30 px-2 py-1 text-[11px] text-text-muted hover:text-red-400 transition-all cursor-pointer"
                   >
                     移除
                   </button>
@@ -288,7 +288,7 @@ export function ComputeNodesSection() {
               <button
                 type="button"
                 onClick={handleAddNode}
-                className="shrink-0 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-zinc-950 hover:brightness-110"
+                className="btn-gold shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 添加
               </button>

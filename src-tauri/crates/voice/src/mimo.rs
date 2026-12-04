@@ -43,7 +43,7 @@ impl MimoTtsEngine {
     pub fn new(opts: MimoTtsOptions) -> Self {
         Self {
             opts,
-            client: reqwest::Client::new(),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }

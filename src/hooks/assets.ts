@@ -155,12 +155,7 @@ export function useAssets(): UseAssetsReturn {
         path: existingRec?.path ?? currentPath ?? "",
         project,
       };
-      for (const key of [
-        ["current-project"],
-        ["assets-current-project"],
-      ] as const) {
-        qc.setQueryData(key, rec);
-      }
+      qc.setQueryData(["current-project"], rec);
     },
     [setCurrent, setIds, qc, currentPath],
   );
@@ -213,14 +208,12 @@ export function useAssets(): UseAssetsReturn {
             path = rec.path;
             setCurrentRecord(path, proj);
             qc.setQueryData(["current-project"], rec);
-            qc.setQueryData(["assets-current-project"], proj);
           } else {
             const rec = await projectIpc.createBlank();
             proj = rec.project;
             path = rec.path;
             setCurrentRecord(path, proj);
             qc.setQueryData(["current-project"], rec);
-            qc.setQueryData(["assets-current-project"], proj);
             void qc.invalidateQueries({ queryKey: ["assets-recent"] });
           }
         }

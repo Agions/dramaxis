@@ -49,6 +49,83 @@ impl Default for Project {
     }
 }
 
+/// 单工程工作台持久化状态 (收敛至 `ProjectSettings.workshop`，与 `project.db` 原子随包存取)
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PersistedSceneCut {
+    pub id: u32,
+    pub time: String,
+    pub tag: String,
+    pub emotion: String,
+    pub cut_sec: Option<f64>,
+    pub conflict_score: Option<f32>,
+    pub motion_intensity: Option<f32>,
+    pub visual_summary: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PersistedSubtitleSegment {
+    pub id: String,
+    pub text: String,
+    pub start: f64,
+    pub duration: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WorkshopPersistedState {
+    pub workflow_profile: String,
+    pub llm_provider: String,
+    pub script_style: String,
+    pub user_prompt: String,
+    pub script_text: String,
+    pub voice_engine: String,
+    pub voice_audio_path: Option<String>,
+    pub voice_duration: f64,
+    pub bgm_path: Option<String>,
+    pub bgm_volume: f64,
+    pub ambient_path: Option<String>,
+    pub ambient_volume: f64,
+    pub enable_audio_ducking: bool,
+    pub bgm_ducking_level: f64,
+    pub subtitle_style: String,
+    pub anti_dup_zoom: f64,
+    pub enable_ambient_blur: bool,
+    pub dedup_intensity: String,
+    pub subtitle_mask_mode: String,
+    pub scene_cuts: Vec<PersistedSceneCut>,
+    pub subtitle_segments: Vec<PersistedSubtitleSegment>,
+}
+
+impl Default for WorkshopPersistedState {
+    fn default() -> Self {
+        Self {
+            workflow_profile: "standard_drama".into(),
+            llm_provider: "qwen".into(),
+            script_style: "immersive".into(),
+            user_prompt: String::new(),
+            script_text: String::new(),
+            voice_engine: "edge".into(),
+            voice_audio_path: None,
+            voice_duration: 0.0,
+            bgm_path: None,
+            bgm_volume: 0.6,
+            ambient_path: None,
+            ambient_volume: 0.35,
+            enable_audio_ducking: true,
+            bgm_ducking_level: 0.18,
+            subtitle_style: "cinema_amber".into(),
+            anti_dup_zoom: 1.03,
+            enable_ambient_blur: true,
+            dedup_intensity: "standard".into(),
+            subtitle_mask_mode: "none".into(),
+            scene_cuts: Vec::new(),
+            subtitle_segments: Vec::new(),
+        }
+    }
+}
+
 /// 项目的运行时设置 (与全局 ConfigService 不同)。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ProjectSettings {
@@ -60,6 +137,8 @@ pub struct ProjectSettings {
     pub four_strategy: ExportStrategy,
     #[serde(default)]
     pub target_platform: Option<PlatformId>,
+    #[serde(default)]
+    pub workshop: Option<WorkshopPersistedState>,
 }
 
 impl Default for ProjectSettings {
@@ -72,6 +151,7 @@ impl Default for ProjectSettings {
             codec: "h264".into(),
             four_strategy: ExportStrategy::Single,
             target_platform: None,
+            workshop: None,
         }
     }
 }

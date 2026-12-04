@@ -12,7 +12,8 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { Sidebar } from "./side";
 import { TopBar } from "./top";
 import { CommandPalette } from "./cmd";
-import { useThemeStore, useSettingsStore } from "@dramaxis/core";
+import { FirstRunWizard } from "./wizard";
+import { useThemeStore, useSettingsStore, useUiStore } from "@dramaxis/core";
 import { settingsIpc } from "@dramaxis/ipc";
 import { useUpdate } from "@hooks/update";
 
@@ -28,6 +29,9 @@ export function AppShell() {
         const snap = await settingsIpc.get();
         if (snap) {
           useSettingsStore.getState().syncFromSnapshot(snap);
+          if (snap.first_run) {
+            useUiStore.getState().openFirstRunWizard();
+          }
         }
       } catch {
         // 非 Tauri / 测试环境静默回退
@@ -70,6 +74,8 @@ export function AppShell() {
       </div>
       {/* 全局 ⌘K 命令面板 (cmdk) */}
       <CommandPalette />
+      {/* 首次启动环境体检与工具链引导向导 */}
+      <FirstRunWizard />
     </div>
   );
 }

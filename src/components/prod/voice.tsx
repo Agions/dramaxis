@@ -12,9 +12,18 @@
  * @copyright (c) 2026 Dramaxis. All rights reserved.
  */
 
-import { memo, useState } from "react";
+import { memo, useState, type ComponentType } from "react";
 import { toast } from "sonner";
-import { Button } from "@dramaxis/ui";
+import {
+  Button,
+  IconCpu,
+  IconMic,
+  IconServer,
+  IconSettings,
+  IconSparkles,
+  IconWave,
+  type IconProps,
+} from "@dramaxis/ui";
 import { voiceIpc } from "@dramaxis/ipc";
 import { CloneReferenceCard } from "./voice/clone";
 
@@ -147,77 +156,104 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 1. TTS 引擎选型 */}
+      {/* 1. TTS 引擎选型 (严格 min-w-0 + overflow-hidden 防止窄栏 Grid 撑爆溢出) */}
       <div className="space-y-1.5">
         <label className="text-xs font-semibold text-text-secondary">
           TTS 引擎
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          {[
-            {
-              id: "edge",
-              label: "Edge-TTS",
-              sub: "微软官方 · 48kHz 免密钥",
-              icon: "🎙️",
-            },
-            {
-              id: "mossland",
-              label: "Mossland 摩斯配音",
-              sub: "mossland.studio · 影视专属情绪声线",
-              icon: "🎭",
-            },
-            {
-              id: "open-ai",
-              label: "OpenAI TTS",
-              sub: "影视原声 · tts-1-hd / alloy",
-              icon: "💎",
-            },
-            {
-              id: "mimo",
-              label: "MiniMax / MiMo",
-              sub: "speech-02-hd · 商业旗舰",
-              icon: "📱",
-            },
-            {
-              id: "gpt-sovits",
-              label: "GPT-SoVITS",
-              sub: "零样本克隆 · 本地端点",
-              icon: "🧬",
-            },
-            {
-              id: "custom",
-              label: "自定义 OpenAI TTS",
-              sub: "OpenAI /v1/audio/speech 兼容 API",
-              icon: "⚙️",
-            },
-          ].map((e) => (
-            <label
-              key={e.id}
-              className={`flex items-center justify-between rounded-xl border p-2.5 cursor-pointer transition-all ${
-                voiceEngine === e.id
-                  ? "border-gold bg-gold-muted text-gold shadow-sm font-bold"
-                  : "border-border bg-bg text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              {
+                id: "edge",
+                label: "Edge-TTS",
+                sub: "微软官方 · 免密钥",
+                Icon: IconMic,
+              },
+              {
+                id: "mossland",
+                label: "Mossland 摩斯配音",
+                sub: "影视专属情绪声线",
+                Icon: IconSparkles,
+              },
+              {
+                id: "open-ai",
+                label: "OpenAI TTS",
+                sub: "tts-1-hd · 影视原声",
+                Icon: IconCpu,
+              },
+              {
+                id: "mimo",
+                label: "MiniMax / MiMo",
+                sub: "speech-02-hd · 旗舰",
+                Icon: IconWave,
+              },
+              {
+                id: "gpt-sovits",
+                label: "GPT-SoVITS",
+                sub: "零样本克隆 · 本地",
+                Icon: IconServer,
+              },
+              {
+                id: "custom",
+                label: "自定义 OpenAI TTS",
+                sub: "/v1/audio/speech",
+                Icon: IconSettings,
+              },
+            ] as {
+              id: string;
+              label: string;
+              sub: string;
+              Icon: ComponentType<IconProps>;
+            }[]
+          ).map((e) => {
+            const selected = voiceEngine === e.id;
+            const IconComp = e.Icon;
+            return (
+              <label
+                key={e.id}
+                title={`${e.label} — ${e.sub}`}
+                className={`group relative flex min-w-0 w-full overflow-hidden items-center gap-2 rounded-xl border p-2 cursor-pointer transition-all duration-150 ${
+                  selected
+                    ? "border-gold/60 bg-gold-muted text-gold shadow-[var(--studio-inset-highlight)]"
+                    : "border-border bg-bg text-text-secondary hover:border-border-strong hover:text-text-primary"
+                }`}
+              >
                 <input
                   type="radio"
                   name="voiceEngine"
                   value={e.id}
-                  checked={voiceEngine === e.id}
+                  checked={selected}
                   onChange={() => handleEngineSelect(e.id)}
-                  className="accent-gold"
+                  className="sr-only"
                 />
-                <div className="flex flex-col truncate">
-                  <span className="text-xs font-bold truncate">{e.label}</span>
-                  <span className="text-[9px] opacity-70 truncate">
+                <div
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                    selected
+                      ? "border-gold/40 bg-surface text-gold"
+                      : "border-border bg-surface-elevated text-text-muted group-hover:text-text-secondary"
+                  }`}
+                >
+                  <IconComp size={13} />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[11px] font-bold leading-tight truncate">
+                    {e.label}
+                  </span>
+                  <span
+                    className={`text-[9.5px] leading-tight truncate mt-0.5 ${
+                      selected ? "text-gold/80" : "text-text-muted"
+                    }`}
+                  >
                     {e.sub}
                   </span>
                 </div>
-              </div>
-              <span className="text-base shrink-0">{e.icon}</span>
-            </label>
-          ))}
+                {selected && (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold shadow-[0_0_6px_var(--color-gold-glow)]" />
+                )}
+              </label>
+            );
+          })}
         </div>
       </div>
 
@@ -247,7 +283,7 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
         <select
           value={selectedVoice}
           onChange={(e) => setSelectedVoice(e.target.value)}
-          className="w-full rounded-xl border border-border bg-bg px-3 py-2 text-xs font-semibold text-text-primary outline-none focus:border-gold"
+          className="w-full truncate"
         >
           {currentPresets.map((p) => (
             <option key={p.id} value={p.id}>
@@ -275,11 +311,11 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
 
       {/* 5. 解说语速微调 */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <label className="font-semibold text-text-secondary">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <label className="font-semibold text-text-secondary whitespace-nowrap">
             解说语速微调
           </label>
-          <span className="font-mono text-[11px] text-gold font-bold">
+          <span className="font-mono text-[11px] text-gold font-bold tabular-nums whitespace-nowrap">
             {ratePercent > 0 ? `+${ratePercent}%` : `${ratePercent}%`}
             {ratePercent === 0
               ? " (原速 1.0x)"
@@ -288,7 +324,7 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
                 : ""}
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
           {[
             { rate: -10, label: "0.9x 沉缓" },
             { rate: 0, label: "1.0x 标准" },
@@ -299,10 +335,10 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
               key={item.rate}
               type="button"
               onClick={() => setRatePercent(item.rate)}
-              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-all ${
+              className={`min-w-0 rounded-lg border px-1.5 py-1.5 text-[10.5px] font-semibold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                 ratePercent === item.rate
-                  ? "border-gold bg-gold-muted text-gold font-bold shadow-xs"
-                  : "border-border bg-bg text-text-secondary hover:text-text-primary"
+                  ? "border-gold/55 bg-gold-muted text-gold font-bold shadow-[var(--studio-inset-highlight)]"
+                  : "border-border bg-bg text-text-secondary hover:border-border-strong hover:text-text-primary"
               }`}
             >
               {item.label}
@@ -318,7 +354,7 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
         disabled={isSynthesizing}
         loading={isSynthesizing}
         onClick={handleSynthesizeVoice}
-        className="w-full bg-gradient-to-r from-gold to-amber text-zinc-950 shadow-[0_0_16px_var(--color-gold-glow)]"
+        className="w-full"
       >
         {isSynthesizing ? "正在合成配音..." : "🎙️ 生成 48kHz 高清解说配音"}
       </Button>

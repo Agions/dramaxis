@@ -14,11 +14,11 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variantStyles = {
-    gold: "bg-[var(--color-gold-muted)] border-[var(--color-gold)] text-[var(--color-gold)] shadow-[0_0_8px_var(--color-gold-glow)]",
+    gold: "bg-[var(--color-gold-muted)] border-[var(--color-gold)]/45 text-[var(--color-gold)]",
     red: "bg-red-500/10 border-red-500/30 text-red-400",
     emerald: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
-    blue: "bg-blue-500/10 border-blue-500/30 text-blue-400",
-    zinc: "bg-zinc-800/80 border-zinc-700 text-zinc-300",
+    blue: "bg-sky-500/10 border-sky-500/30 text-sky-400",
+    zinc: "bg-[var(--color-surface-elevated)] border-[var(--color-border)] text-[var(--color-text-secondary)]",
   };
 
   const sizeStyles = {

@@ -22,26 +22,26 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   const baseClasses =
-    "inline-flex items-center justify-center font-bold transition-all duration-150 select-none focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
+    "inline-flex items-center justify-center font-semibold tracking-tight transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gold)]/50 disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none";
 
   const sizeClasses = {
-    xs: "px-2 py-1 text-[11px] rounded-lg gap-1.5",
-    sm: "px-3 py-1.5 text-xs rounded-xl gap-2",
-    md: "px-4 py-2 text-xs rounded-xl gap-2",
-    lg: "px-5 py-2.5 text-sm rounded-2xl gap-2.5",
+    xs: "px-2.5 py-1 text-[11px] rounded-lg gap-1.5",
+    sm: "px-3 py-1.5 text-xs rounded-lg gap-1.5",
+    md: "px-3.5 py-2 text-xs rounded-xl gap-2",
+    lg: "px-5 py-2.5 text-sm rounded-xl gap-2",
   }[size];
 
   const variantClasses = {
     primary:
-      "bg-[var(--color-gold)] text-black shadow-sm hover:brightness-110 active:brightness-95 active:scale-[0.99]",
+      "bg-[image:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] font-bold shadow-[var(--btn-primary-shadow)] hover:brightness-110 active:scale-[0.985]",
     secondary:
-      "bg-[var(--color-surface-elevated)] border border-[var(--color-border)] text-[var(--color-text-primary)] hover:border-[var(--color-gold)]/40 hover:bg-[var(--color-surface-elevated)]/80 active:scale-[0.99]",
+      "bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-primary)] shadow-[var(--studio-inset-highlight),0_1px_2px_rgba(0,0,0,0.04)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-elevated)] active:scale-[0.985]",
     outline:
-      "bg-transparent border border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold-muted)] active:scale-[0.99]",
+      "bg-transparent border border-[var(--color-gold)]/50 text-[var(--color-gold)] hover:bg-[var(--color-gold-muted)] hover:border-[var(--color-gold)] active:scale-[0.985]",
     ghost:
-      "bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-elevated)] active:scale-[0.99]",
+      "bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)] active:scale-[0.985]",
     danger:
-      "bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 active:scale-[0.99]",
+      "bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/18 hover:border-red-500/50 active:scale-[0.985]",
   }[variant];
 
   return (

@@ -40,10 +40,13 @@ pub struct SystemInfo {
     pub ffmpeg_version: Option<String>,
 }
 
-/// 调用 ffmpeg -version 并提取第一行 (用于 UI 显示)
+/// 调用发现的 ffmpeg -version 并提取第一行 (用于 UI 显示)
 async fn probe_ffmpeg_version() -> Option<String> {
     use tokio::process::Command;
-    let out = Command::new("ffmpeg").arg("-version").output().await.ok()?;
+    let bin = Ffmpeg::discover()
+        .map(|f| f.ffmpeg_bin)
+        .unwrap_or_else(|_| std::path::PathBuf::from("ffmpeg"));
+    let out = Command::new(bin).arg("-version").output().await.ok()?;
     if !out.status.success() {
         return None;
     }

@@ -82,7 +82,7 @@ export const ReferenceDeconstructCard = memo(
                 type="button"
                 onClick={handleDeconstruct}
                 disabled={isDeconstructing}
-                className="px-2 py-0.5 rounded bg-gold text-zinc-950 font-bold text-[10px] hover:brightness-110 disabled:opacity-50"
+                className="btn-gold px-2.5 py-0.5 rounded-md font-bold text-[10px] disabled:opacity-50 cursor-pointer"
               >
                 {isDeconstructing ? "解构中..." : "⚡ 一键解构画像"}
               </button>

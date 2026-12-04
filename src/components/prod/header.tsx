@@ -10,8 +10,21 @@
  * @copyright (c) 2026 Dramaxis. All rights reserved.
  */
 
-import { memo } from "react";
-import { Button } from "@dramaxis/ui";
+import { memo, type ComponentType } from "react";
+import {
+  Button,
+  IconClapper,
+  IconExport,
+  IconFilm,
+  IconLayers,
+  IconRedo,
+  IconScissors,
+  IconScript,
+  IconSparkles,
+  IconUndo,
+  IconZap,
+  type IconProps,
+} from "@dramaxis/ui";
 import { useWorkshopStore, type WorkshopKind } from "@dramaxis/core";
 import type { WorkflowProfile } from "@dramaxis/ipc";
 
@@ -19,28 +32,28 @@ export const WORKFLOW_PROFILES: {
   id: WorkflowProfile;
   name: string;
   badge: string;
-  icon: string;
+  Icon: ComponentType<IconProps>;
   desc: string;
 }[] = [
   {
     id: "standard_drama",
     name: "微短剧精剪",
     badge: "9节点",
-    icon: "🎭",
+    Icon: IconClapper,
     desc: "全模态深度解析 + 编剧自反思 + 48kHz配音 + 5轨对齐吸附 + 终审质检",
   },
   {
     id: "fast_commentary",
     name: "极速解说",
     badge: "7节点",
-    icon: "⚡",
+    Icon: IconZap,
     desc: "关键帧 Hook 萃取 + 极速文案配音 + 动态字幕吸附",
   },
   {
     id: "pure_broll_montage",
     name: "高光混剪",
     badge: "4节点",
-    icon: "✂️",
+    Icon: IconScissors,
     desc: "免剧本配音，专注镜头场景硬切 + 情绪张力卡点混剪",
   },
 ];
@@ -49,12 +62,12 @@ export const WORKSHOP_STAGES: {
   id: WorkshopKind;
   step: string;
   name: string;
-  icon: string;
+  Icon: ComponentType<IconProps>;
 }[] = [
-  { id: "assets", step: "W1", name: "素材工坊", icon: "🎞️" },
-  { id: "script", step: "W2", name: "剧本工坊", icon: "✍️" },
-  { id: "timeline", step: "W3", name: "时间轴工坊", icon: "⏱️" },
-  { id: "export", step: "W4", name: "交付工坊", icon: "🚀" },
+  { id: "assets", step: "W1", name: "素材工坊", Icon: IconFilm },
+  { id: "script", step: "W2", name: "剧本工坊", Icon: IconScript },
+  { id: "timeline", step: "W3", name: "声画精修", Icon: IconLayers },
+  { id: "export", step: "W4", name: "交付工坊", Icon: IconExport },
 ];
 
 interface ProductionHeaderProps {
@@ -98,38 +111,38 @@ export const ProductionHeader = memo(function ProductionHeader({
   const isW4Ready = Boolean(isW1Ready && (isW3Ready || isW2Ready));
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4 z-20 shadow-sm">
+    <header className="flex h-11 shrink-0 items-center justify-between border-b border-border bg-surface/90 px-3.5 z-20 backdrop-blur-md">
       {/* 左侧: 工程名 + SQLite 事务 Undo/Redo */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          <span className="text-xs font-black tracking-tight text-text-primary">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
+          <span className="truncate text-xs font-bold tracking-tight text-text-primary">
             {projectName}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 border-l border-border pl-2">
+        <div className="flex items-center gap-0.5 rounded-lg border border-border bg-bg/80 p-0.5">
           <button
             type="button"
             onClick={onUndo}
-            className="rounded p-1 text-[11px] text-text-muted hover:bg-surface-elevated hover:text-gold transition-colors"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-text-muted hover:bg-surface-elevated hover:text-gold transition-colors cursor-pointer"
             title="撤销 (⌘Z)"
           >
-            ↩
+            <IconUndo size={13} />
           </button>
           <button
             type="button"
             onClick={onRedo}
-            className="rounded p-1 text-[11px] text-text-muted hover:bg-surface-elevated hover:text-gold transition-colors"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-text-muted hover:bg-surface-elevated hover:text-gold transition-colors cursor-pointer"
             title="重做 (⇧⌘Z)"
           >
-            ↪
+            <IconRedo size={13} />
           </button>
         </div>
       </div>
 
-      {/* 中间: 4 大专业工坊分阶导航栏 (Workshop Stepper) */}
-      <div className="flex items-center gap-1 rounded-xl border border-border bg-bg/90 p-1">
+      {/* 中间: 4 大专业工坊分段步进器 (Workshop Stepper) */}
+      <div className="flex items-center gap-1 rounded-xl border border-border bg-bg/90 p-1 shadow-[var(--studio-inset-highlight)]">
         {WORKSHOP_STAGES.map((s) => {
           const isCurrent = activeWorkshop === s.id;
           const isReady =
@@ -149,30 +162,31 @@ export const ProductionHeader = memo(function ProductionHeader({
                 ? true
                 : s.id === "export" && dirtyState.exportDirty;
 
+          const IconComp = s.Icon;
+
           return (
             <button
               key={s.id}
               type="button"
               onClick={() => handleSelectWorkshop(s.id)}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] transition-all duration-150 cursor-pointer ${
                 isCurrent
-                  ? "border border-gold bg-gold/15 text-gold font-black shadow-sm"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface"
+                  ? "border border-gold/40 bg-surface-elevated text-gold font-bold shadow-[var(--studio-inset-highlight)]"
+                  : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
               }`}
             >
-              <span>{s.icon}</span>
-              <span>
-                {s.step}. {s.name}
+              <IconComp size={13} className={isCurrent ? "text-gold" : "text-text-muted"} />
+              <span className="font-mono text-[10px] opacity-70 tabular-nums">
+                {s.step}
               </span>
+              <span>{s.name}</span>
               {isDirty ? (
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-amber animate-ping"
                   title="下游待同步重算"
                 />
               ) : isReady ? (
-                <span className="text-[10px] text-emerald-400 font-bold">
-                  ✓
-                </span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               ) : null}
             </button>
           );
@@ -186,12 +200,12 @@ export const ProductionHeader = memo(function ProductionHeader({
           onChange={(e) => setWorkflowProfile(e.target.value as WorkflowProfile)}
           disabled={isAgentRunning}
           aria-label="选择工作流模式"
-          className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-bold text-text-primary outline-none hover:border-gold/60 focus:border-gold transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+          className="h-8 text-xs font-semibold"
           title={WORKFLOW_PROFILES.find((p) => p.id === workflowProfile)?.desc}
         >
           {WORKFLOW_PROFILES.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.icon} {p.name} · {p.badge}
+              {p.name} · {p.badge}
             </option>
           ))}
         </select>
@@ -199,10 +213,10 @@ export const ProductionHeader = memo(function ProductionHeader({
         <Button
           variant="primary"
           size="sm"
+          icon={<IconSparkles size={13} />}
           onClick={onStartAgent}
           disabled={isAgentRunning}
           loading={isAgentRunning}
-          className="bg-gradient-to-r from-gold to-amber text-zinc-950 shadow-[0_0_16px_var(--color-gold-glow)]"
         >
           {isAgentRunning ? "智能体协同中..." : "启动 Multi-Agent 流水线"}
         </Button>

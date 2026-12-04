@@ -10,7 +10,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { settingsIpc, type ConfigSnapshot } from "@dramaxis/ipc";
 import { useSettingsStore, t } from "@dramaxis/core";
-import { Tabs } from "@dramaxis/ui";
+import {
+  Button,
+  IconCpu,
+  IconKeyboard,
+  IconMic,
+  IconSave,
+  IconServer,
+  IconSparkles,
+  IconWave,
+  Tabs,
+} from "@dramaxis/ui";
 import { toast } from "sonner";
 import { LlmProvidersSection } from "@components/settings/llm";
 import { TtsVoicesSection } from "@components/settings/tts";
@@ -85,35 +95,36 @@ function SettingsPage() {
   };
 
   const TAB_ITEMS = [
-    { id: "llm", label: "大语言模型", icon: "🤖", badge: "10" },
-    { id: "tts", label: "TTS 配音引擎", icon: "🎙️", badge: "4" },
-    { id: "asr", label: "ASR 语音转写", icon: "👂", badge: "Local" },
-    { id: "compute", label: "算力集群", icon: "🖥️", badge: "LAN" },
-    { id: "env", label: "系统与硬件加速", icon: "⚡" },
-    { id: "keys", label: "快捷键字典", icon: "⌨️" },
+    { id: "llm", label: "大语言模型", icon: <IconSparkles size={13} />, badge: "10" },
+    { id: "tts", label: "TTS 配音引擎", icon: <IconMic size={13} />, badge: "4" },
+    { id: "asr", label: "ASR 语音转写", icon: <IconWave size={13} />, badge: "Local" },
+    { id: "compute", label: "算力集群", icon: <IconServer size={13} />, badge: "LAN" },
+    { id: "env", label: "系统与硬件加速", icon: <IconCpu size={13} /> },
+    { id: "keys", label: "快捷键字典", icon: <IconKeyboard size={13} /> },
   ];
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-bg p-6 md:p-8 select-none font-sans">
-      <div className="mx-auto max-w-5xl space-y-6">
+    <div className="h-full w-full overflow-y-auto bg-bg p-6 md:p-8 select-none">
+      <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
         {/* 顶部标题与保存按钮 */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-text-primary">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-text-primary">
               全局设置与引擎配置
             </h1>
             <p className="mt-1 text-xs text-text-secondary">
               管理 10 大 LLM 大模型、48kHz 配音合成、GPU 硬件加速与快捷键
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
+            loading={saveMutation.isPending}
+            icon={<IconSave size={14} />}
             onClick={handleSave}
-            disabled={saveMutation.isPending}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-gold to-amber-500 px-6 py-2.5 text-xs font-bold text-zinc-950 shadow-[0_0_20px_var(--color-gold-glow)] transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50"
           >
-            {saveMutation.isPending ? "正在保存..." : "💾 保存全局配置"}
-          </button>
+            {saveMutation.isPending ? "正在保存..." : "保存全局配置"}
+          </Button>
         </div>
 
         {/* 导航 Tabs */}

@@ -13,10 +13,12 @@ export {
   voiceIpc,
   scriptIpc,
   agentIpc,
+  compilationIpc,
   detectIpc,
   subtitleIpc,
   batchIpc,
   computeIpc,
+  toolchainIpc,
   ipc,
   type IpcFacade,
 } from "./commands";

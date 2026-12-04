@@ -3,8 +3,11 @@
 use crate::probe::HardwareAccelerationKind;
 use crate::scene::extract_time_line;
 use dramaxis_core::error::{DramaxisError, DramaxisResult};
+use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{OnceLock, RwLock};
 
 /// FFmpeg 进度回调: (已处理秒数, 百分比 0-100 if known)
 pub type ProgressFn = dyn Fn(f64, Option<u8>) + Send + Sync;
@@ -42,8 +45,18 @@ impl Ffmpeg {
         }
     }
 
-    /// 探测当前机器支持的 GPU 硬件编解码加速器
+    /// 探测当前机器支持的 GPU 硬件编解码加速器（按二进制路径缓存，避免每次压制重复拉起 `-encoders`）
     pub async fn probe_hardware_acceleration(&self) -> Vec<HardwareAccelerationKind> {
+        static HW_CACHE: OnceLock<RwLock<HashMap<PathBuf, Vec<HardwareAccelerationKind>>>> =
+            OnceLock::new();
+        let cache = HW_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+
+        if let Ok(guard) = cache.read() {
+            if let Some(hit) = guard.get(&self.ffmpeg_bin) {
+                return hit.clone();
+            }
+        }
+
         let mut supported = Vec::new();
         if let Ok(output) = self
             .run_raw(&self.ffmpeg_bin, &["-encoders"], None, None)
@@ -68,6 +81,13 @@ impl Ffmpeg {
         }
         if supported.is_empty() {
             supported.push(HardwareAccelerationKind::None);
+        }
+
+        if let Ok(mut guard) = cache.write() {
+            if guard.len() > 32 {
+                guard.clear();
+            }
+            guard.insert(self.ffmpeg_bin.clone(), supported.clone());
         }
         supported
     }
@@ -243,11 +263,36 @@ impl Ffmpeg {
         Ok(())
     }
 
+    /// 执行可取消的编码类命令 (受 MediaScheduler 并发槽位与 CancelToken 即时强杀保护)
+    pub async fn run_encode_cancellable(
+        &self,
+        args: &[&str],
+        on_progress: Option<&ProgressFn>,
+        cancel: &CancelToken,
+    ) -> DramaxisResult<()> {
+        let _ = self
+            .run_stderr_cancellable(args, on_progress, cancel)
+            .await?;
+        Ok(())
+    }
+
     /// 执行 ffmpeg 并返回 stderr (进度解析内嵌)。
     pub async fn run_stderr(
         &self,
         args: &[&str],
         on_progress: Option<&ProgressFn>,
+    ) -> Result<String, DramaxisError> {
+        let cancel = CancelToken::new();
+        self.run_stderr_cancellable(args, on_progress, &cancel)
+            .await
+    }
+
+    /// 执行可取消的 ffmpeg 并返回 stderr (受 MediaScheduler 并发背压与 CancelToken 即时强杀保护)
+    pub async fn run_stderr_cancellable(
+        &self,
+        args: &[&str],
+        on_progress: Option<&ProgressFn>,
+        cancel: &CancelToken,
     ) -> Result<String, DramaxisError> {
         let mut full: Vec<&str> = vec!["-y", "-hide_banner"];
         if on_progress.is_none() {
@@ -255,7 +300,7 @@ impl Ffmpeg {
         }
         full.extend_from_slice(args);
         let out = self
-            .run_raw(&self.ffmpeg_bin, &full, on_progress, None)
+            .run_raw_cancellable(&self.ffmpeg_bin, &full, on_progress, None, cancel)
             .await?;
         Ok(out.stderr)
     }
@@ -266,12 +311,40 @@ impl Ffmpeg {
         bin: &Path,
         args: &[&str],
         on_progress: Option<&ProgressFn>,
+        total_seconds: Option<f64>,
+    ) -> Result<RawExecOutput, RawExecError> {
+        let cancel = CancelToken::new();
+        self.run_raw_cancellable(bin, args, on_progress, total_seconds, &cancel)
+            .await
+    }
+
+    /// 底层可取消执行：接入全局 `MediaScheduler(ResourceSlot::Ffmpeg)` 并发背压与子进程级 `kill`
+    pub async fn run_raw_cancellable(
+        &self,
+        bin: &Path,
+        args: &[&str],
+        on_progress: Option<&ProgressFn>,
         _total_seconds: Option<f64>,
+        cancel: &CancelToken,
     ) -> Result<RawExecOutput, RawExecError> {
         use tokio::io::AsyncReadExt;
 
+        if cancel.is_cancelled() {
+            return Err(RawExecError {
+                stderr_tail: "FFmpeg 任务已取消".into(),
+            });
+        }
+
+        let _permit = MediaScheduler::global()
+            .acquire_cancellable(ResourceSlot::Ffmpeg, cancel)
+            .await
+            .ok_or_else(|| RawExecError {
+                stderr_tail: "FFmpeg 任务在等待并发槽位时已取消".into(),
+            })?;
+
         let mut cmd = tokio::process::Command::new(bin);
         cmd.args(args)
+            .kill_on_drop(true)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -319,13 +392,27 @@ impl Ffmpeg {
             Ok::<Vec<u8>, RawExecError>(buf)
         };
 
-        let (stderr_res, stdout_res) = tokio::join!(stderr_task, stdout_task);
-        let stderr_buf = stderr_res?;
-        let stdout_buf = stdout_res?;
+        let io_and_wait = async {
+            let (stderr_res, stdout_res) = tokio::join!(stderr_task, stdout_task);
+            let stderr_buf = stderr_res?;
+            let stdout_buf = stdout_res?;
+            let status = child.wait().await.map_err(|e| RawExecError {
+                stderr_tail: format!("wait: {e}"),
+            })?;
+            Ok::<_, RawExecError>((status, stdout_buf, stderr_buf))
+        };
 
-        let status = child.wait().await.map_err(|e| RawExecError {
-            stderr_tail: format!("wait: {e}"),
-        })?;
+        let (status, stdout_buf, stderr_buf) = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                return Err(RawExecError {
+                    stderr_tail: "FFmpeg 子进程已被即时取消".into(),
+                });
+            }
+            res = io_and_wait => res?,
+        };
 
         if !status.success() {
             let tail = tail_lines(&stderr_buf, 8);
@@ -368,91 +455,7 @@ fn tail_lines(s: &str, n: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// 增强型 which: PATH 探测 + 系统常见包管理目录与 Sidecar 兜底探测
+/// 增强型 which: 统一委托 dramaxis_core::tools（AppData/tools/bin + PATH + Sidecar + OS 包管理目录）
 fn which(bin: &str) -> Option<PathBuf> {
-    let bin_names: Vec<String> = if cfg!(target_os = "windows") && !bin.ends_with(".exe") {
-        vec![format!("{bin}.exe"), bin.to_string()]
-    } else {
-        vec![bin.to_string()]
-    };
-
-    if let Some(path_var) = std::env::var_os("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            for b in &bin_names {
-                let candidate = dir.join(b);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
-        }
-    }
-
-    if let Ok(current_exe) = std::env::current_exe() {
-        if let Some(parent) = current_exe.parent() {
-            for b in &bin_names {
-                let candidate = parent.join(b);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-                let mac_res = parent.join("../Resources/bin").join(b);
-                if mac_res.is_file() {
-                    return Some(mac_res);
-                }
-            }
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        let common_mac_paths = [
-            "/opt/homebrew/bin",
-            "/usr/local/bin",
-            "/usr/bin",
-            "/bin",
-            "/opt/local/bin",
-        ];
-        for dir_str in common_mac_paths {
-            for b in &bin_names {
-                let candidate = PathBuf::from(dir_str).join(b);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
-        }
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
-            let base_dir = PathBuf::from(local_app_data).join("ffmpeg").join("bin");
-            for b in &bin_names {
-                let candidate = base_dir.join(b);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
-        }
-        let default_c_bin = PathBuf::from(r"C:\ffmpeg\bin");
-        for b in &bin_names {
-            let candidate = default_c_bin.join(b);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let common_linux_paths = ["/usr/bin", "/usr/local/bin", "/bin", "/snap/bin"];
-        for dir_str in common_linux_paths {
-            for b in &bin_names {
-                let candidate = PathBuf::from(dir_str).join(b);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
-        }
-    }
-
-    None
+    dramaxis_core::tools::resolve_binary(bin)
 }

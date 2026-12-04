@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Button, IconLayers, IconPlay, IconPlus } from "@dramaxis/ui";
 import {
   batchIpc,
   type BatchJob,
@@ -27,23 +28,23 @@ const JOB_TYPE_LABELS: Record<BatchJobType, string> = {
 const STATUS_BADGE: Record<BatchJobStatus, { text: string; cls: string }> = {
   pending: {
     text: "排队中",
-    cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    cls: "bg-amber-500/12 text-amber-400 border-amber-500/30",
   },
   running: {
     text: "执行中",
-    cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    cls: "bg-sky-500/12 text-sky-400 border-sky-500/30",
   },
   completed: {
     text: "已完成",
-    cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    cls: "bg-emerald-500/12 text-emerald-400 border-emerald-500/30",
   },
   failed: {
     text: "失败",
-    cls: "bg-red-500/15 text-red-300 border-red-500/30",
+    cls: "bg-red-500/12 text-red-400 border-red-500/30",
   },
   cancelled: {
     text: "已取消",
-    cls: "bg-white/5 text-text-muted border-white/10",
+    cls: "bg-surface-elevated text-text-muted border-border",
   },
 };
 
@@ -133,35 +134,40 @@ export function BatchQueuePanel() {
   };
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 space-y-3">
+    <section className="studio-panel rounded-2xl p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h3 className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-            <span>🏭</span>
-            <span>批量矩阵排产与持久化后台队列 (SQLite WAL)</span>
-          </h3>
-          <p className="text-[11px] text-text-muted mt-0.5">
-            支持多风格 / 多集任务原子排队、崩溃自动恢复与重试退避
-          </p>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-gold/25 bg-gold-muted text-gold">
+            <IconLayers size={15} />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-text-primary">
+              批量矩阵排产与持久化后台队列 (SQLite WAL)
+            </h3>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              支持多风格 / 多集任务原子排队、崩溃自动恢复与重试退避
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             onClick={refresh}
             disabled={isFetching}
-            className="rounded-lg border border-border bg-white/5 hover:bg-white/10 px-2.5 py-1 text-[11px] text-text-primary disabled:opacity-50"
           >
             {isFetching ? "刷新中..." : "刷新"}
-          </button>
-          <button
-            type="button"
-            disabled={isProcessing}
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            icon={<IconPlay size={11} />}
+            loading={isProcessing}
             onClick={() => void handleProcessNext()}
-            className="rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 px-3 py-1 text-[11px] font-bold text-emerald-200 transition-all disabled:opacity-50"
           >
-            {isProcessing ? "调度中..." : "▶ 执行下一条"}
-          </button>
+            {isProcessing ? "调度中..." : "执行下一条"}
+          </Button>
         </div>
       </div>
 
@@ -170,7 +176,7 @@ export function BatchQueuePanel() {
         <select
           value={jobType}
           onChange={(e) => setJobType(e.target.value as BatchJobType)}
-          className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary"
+          className="text-xs"
         >
           {(Object.keys(JOB_TYPE_LABELS) as BatchJobType[]).map((t) => (
             <option key={t} value={t}>
@@ -183,21 +189,23 @@ export function BatchQueuePanel() {
           value={payloadNote}
           onChange={(e) => setPayloadNote(e.target.value)}
           placeholder="任务备注或参数标签 (如：第1-5集 抖音爽剧风)..."
-          className="flex-1 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs text-text-primary"
+          className="flex-1 min-w-0 text-xs"
         />
-        <button
-          type="button"
-          disabled={isCreating}
+        <Button
+          variant="outline"
+          size="sm"
+          icon={<IconPlus size={13} />}
+          loading={isCreating}
           onClick={() => void handleCreateJob()}
-          className="rounded-lg bg-gold/20 hover:bg-gold/30 border border-gold/40 px-4 py-1.5 text-xs font-bold text-gold transition-all disabled:opacity-50"
+          className="shrink-0 whitespace-nowrap"
         >
-          {isCreating ? "入队中..." : "+ 提交批处理任务"}
-        </button>
+          {isCreating ? "入队中..." : "提交批处理任务"}
+        </Button>
       </div>
 
       {/* 任务列表 */}
       {jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border py-5 text-center text-[11px] text-text-muted">
+        <div className="rounded-xl border border-dashed border-border bg-surface-elevated/45 py-5 text-center text-[11px] text-text-muted">
           当前队列暂无任务，可选择上方算子一键提交批处理任务
         </div>
       ) : (
@@ -207,7 +215,7 @@ export function BatchQueuePanel() {
             return (
               <div
                 key={job.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-black/25 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/75 px-3 py-2 text-xs"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -233,7 +241,7 @@ export function BatchQueuePanel() {
                   <button
                     type="button"
                     onClick={() => void handleCancel(job.id)}
-                    className="shrink-0 rounded border border-white/10 bg-white/5 hover:bg-red-500/20 hover:border-red-500/30 px-2 py-1 text-[10px] text-text-muted hover:text-red-300"
+                    className="shrink-0 rounded-lg border border-border bg-surface hover:bg-red-500/15 hover:border-red-500/35 px-2 py-1 text-[10px] text-text-muted hover:text-red-400 transition-colors cursor-pointer"
                   >
                     取消
                   </button>

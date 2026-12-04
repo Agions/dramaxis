@@ -25,12 +25,14 @@ pub mod context;
 pub mod domain;
 pub mod error;
 pub mod help;
+pub mod http;
 pub mod i18n;
 pub mod ioc;
 pub use ioc as container;
 pub mod logging;
 pub mod scheduler;
 pub mod services;
+pub mod tools;
 
 pub use compute::{
     ComputeHealth, ComputeNodeConfig, ComputeNodeKind, ComputeProvider, HttpComputeProvider,

@@ -129,6 +129,8 @@ uuid = { workspace = true }
 base64 = { workspace = true }
 dirs = { workspace = true }
 rusqlite = { workspace = true }
+reqwest = { workspace = true }
+futures = { workspace = true }
 
 # ── dramaxis 工作流 crates ──
 # 基础层

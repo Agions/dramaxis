@@ -3,58 +3,69 @@
 use super::Agent;
 use crate::board::VoiceArtifact;
 use crate::context::AgentContext;
+use crate::deps::AgentRuntimeDeps;
 use crate::types::AgentRole;
 use async_trait::async_trait;
 use dramaxis_core::error::DramaxisResult;
+use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
 use dramaxis_detect::Ffmpeg;
-use dramaxis_voice::{EdgeTtsEngine, EdgeTtsOptions, TtsEngine, TtsRequest};
+use dramaxis_voice::TtsRequest;
 use std::path::Path;
 
 pub struct VoiceArtistAgent;
 
-#[async_trait]
-impl Agent for VoiceArtistAgent {
-    fn role(&self) -> AgentRole {
-        AgentRole::VoiceArtist
-    }
-
-    fn name(&self) -> &str {
-        "🎙️ 声乐调音师 (VoiceArtist)"
-    }
-
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
+impl VoiceArtistAgent {
+    /// 使用注入的运行时 TTS 依赖与取消令牌执行语音合成（支持 OpenAI/MiMo/Mossland/GPT-SoVITS/Edge）
+    pub async fn execute_with_deps(
+        &self,
+        ctx: &mut AgentContext,
+        deps: &AgentRuntimeDeps,
+        cancel: &CancelToken,
+    ) -> DramaxisResult<Option<String>> {
         let script = ctx.memory.get("script_text").cloned().unwrap_or_default();
         let word_count = script.chars().count();
         let est_duration = (word_count as f64 / 4.5).max(15.0);
 
+        let (tts_engine, voice_id, provider_id) = deps.build_tts_engine();
+        let ext = if provider_id == "gpt-sovits" {
+            "wav"
+        } else {
+            "mp3"
+        };
+
         ctx.log_thought(
             self.role(),
             format!(
-                "配置沉浸剧情解说音色 (Edge-TTS zh-CN-YunxiNeural / GPT-SoVITS 深度克隆)，预估独白音频时长 {:.1} 秒...",
+                "配置沉浸剧情解说音色 ({provider_id} / {voice_id})，预估独白音频时长 {:.1} 秒...",
                 est_duration
             ),
         );
 
         let cache_dir =
-            std::env::temp_dir().join(format!("dramaxis_voice_{}.mp3", uuid::Uuid::new_v4()));
-        let tts_engine = EdgeTtsEngine::new(EdgeTtsOptions {
-            voice: "zh-CN-YunxiNeural".into(),
-        });
+            std::env::temp_dir().join(format!("dramaxis_voice_{}.{ext}", uuid::Uuid::new_v4()));
         let req = TtsRequest {
-            text: script.clone(),
-            voice: Some("zh-CN-YunxiNeural".into()),
+            text: script,
+            voice: Some(voice_id.clone()),
             rate_percent: 0,
             output_path: cache_dir.clone(),
         };
 
         let mut is_real_synthesized = false;
-        for attempt in 0..=1 {
-            if tts_engine.synthesize(&req).await.is_ok() {
-                is_real_synthesized = true;
-                break;
-            }
-            if attempt == 0 {
-                tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
+        if let Some(_permit) = MediaScheduler::global()
+            .acquire_cancellable(ResourceSlot::TtsApi, cancel)
+            .await
+        {
+            for attempt in 0..=1 {
+                if cancel.is_cancelled() {
+                    break;
+                }
+                if tts_engine.synthesize(&req).await.is_ok() {
+                    is_real_synthesized = true;
+                    break;
+                }
+                if attempt == 0 {
+                    tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
+                }
             }
         }
 
@@ -62,9 +73,13 @@ impl Agent for VoiceArtistAgent {
             cache_dir.to_string_lossy().to_string()
         } else {
             if let Ok(ffmpeg) = Ffmpeg::discover() {
-                let dur_str = format!("{:.2}", est_duration);
-                let _ = tokio::process::Command::new(&ffmpeg.ffmpeg_bin)
-                    .args([
+                if let Some(_permit) = MediaScheduler::global()
+                    .acquire_cancellable(ResourceSlot::Ffmpeg, cancel)
+                    .await
+                {
+                    let dur_str = format!("{:.2}", est_duration);
+                    let mut cmd = tokio::process::Command::new(&ffmpeg.ffmpeg_bin);
+                    cmd.args([
                         "-y",
                         "-f",
                         "lavfi",
@@ -77,9 +92,9 @@ impl Agent for VoiceArtistAgent {
                         "-acodec",
                         "libmp3lame",
                         &cache_dir.to_string_lossy(),
-                    ])
-                    .output()
-                    .await;
+                    ]);
+                    let _ = cancel.run_command(&mut cmd).await;
+                }
             }
             if !cache_dir.exists() {
                 let _ = std::fs::write(&cache_dir, [0xFF, 0xFB, 0x90, 0x64, 0x00]);
@@ -89,7 +104,10 @@ impl Agent for VoiceArtistAgent {
 
         let real_duration = if is_real_synthesized {
             if let Ok(ffmpeg) = Ffmpeg::discover() {
-                if let Ok(probe) = ffmpeg.probe(Path::new(&voice_audio_path)).await {
+                if let Ok(probe) = ffmpeg
+                    .probe_cancellable(Path::new(&voice_audio_path), cancel)
+                    .await
+                {
                     probe.duration_seconds
                 } else {
                     est_duration
@@ -112,8 +130,8 @@ impl Agent for VoiceArtistAgent {
             audio_path: voice_audio_path,
             duration_seconds: real_duration,
             sample_rate: 48000,
-            voice_id: "zh-CN-YunxiNeural".into(),
-            provider: "edge".into(),
+            voice_id,
+            provider: provider_id,
         });
 
         ctx.log_action(
@@ -125,5 +143,21 @@ impl Agent for VoiceArtistAgent {
             ),
         );
         Ok(Some(format!("配音合成完成，时长 {:.2} 秒", real_duration)))
+    }
+}
+
+#[async_trait]
+impl Agent for VoiceArtistAgent {
+    fn role(&self) -> AgentRole {
+        AgentRole::VoiceArtist
+    }
+
+    fn name(&self) -> &str {
+        "🎙️ 声乐调音师 (VoiceArtist)"
+    }
+
+    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
+        self.execute_with_deps(ctx, &AgentRuntimeDeps::default(), &CancelToken::new())
+            .await
     }
 }

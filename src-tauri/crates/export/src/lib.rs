@@ -29,7 +29,6 @@
 //! ```
 
 pub mod capcut;
-pub mod dedup;
 pub mod fcpxml;
 pub mod master;
 pub mod pack;

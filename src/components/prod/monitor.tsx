@@ -20,6 +20,15 @@ import { memo, useRef, useEffect, useMemo, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { assetsIpc } from "@dramaxis/ipc";
 import { toast } from "sonner";
+import {
+  IconFilm,
+  IconMic,
+  IconPause,
+  IconPlay,
+  IconShield,
+  IconWave,
+  IconZap,
+} from "@dramaxis/ui";
 import { AudioVisualizerCanvas } from "./visual";
 
 export type SubtitleStylePreset =
@@ -285,17 +294,17 @@ export const CinemaMonitor = memo(function CinemaMonitor({
         : "1080×1080";
 
   return (
-    <div className="relative flex flex-col items-center justify-center rounded-2xl border border-border bg-surface p-3 shadow-md min-h-[270px] max-h-[310px]">
+    <div className="studio-panel relative flex flex-col items-center justify-center rounded-2xl p-3 min-h-[270px] max-h-[310px]">
       {/* 顶部工具栏: 构图比例切换器 + 短剧安全区开关 */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5 z-20">
-        <div className="flex items-center rounded-lg bg-surface-elevated/90 border border-border/80 p-0.5 text-[9px] font-mono backdrop-blur-md">
+        <div className="flex items-center rounded-lg bg-surface-elevated/95 border border-border p-0.5 text-[9px] font-mono backdrop-blur-md shadow-[var(--studio-inset-highlight)]">
           <button
             type="button"
             onClick={() => setAspectRatio("9:16")}
             className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
               aspectRatio === "9:16"
-                ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                : "text-text-muted hover:text-text-primary"
+                ? "bg-surface text-gold border border-gold/40 font-bold shadow-xs"
+                : "border border-transparent text-text-muted hover:text-text-primary"
             }`}
             title="微短剧竖屏 (9:16 抖音/TikTok/快手)"
           >
@@ -306,8 +315,8 @@ export const CinemaMonitor = memo(function CinemaMonitor({
             onClick={() => setAspectRatio("16:9")}
             className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
               aspectRatio === "16:9"
-                ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                : "text-text-muted hover:text-text-primary"
+                ? "bg-surface text-gold border border-gold/40 font-bold shadow-xs"
+                : "border border-transparent text-text-muted hover:text-text-primary"
             }`}
             title="影视长剧横屏 (16:9 B站/YouTube)"
           >
@@ -318,8 +327,8 @@ export const CinemaMonitor = memo(function CinemaMonitor({
             onClick={() => setAspectRatio("1:1")}
             className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
               aspectRatio === "1:1"
-                ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                : "text-text-muted hover:text-text-primary"
+                ? "bg-surface text-gold border border-gold/40 font-bold shadow-xs"
+                : "border border-transparent text-text-muted hover:text-text-primary"
             }`}
             title="社交正方形 (1:1)"
           >
@@ -334,12 +343,12 @@ export const CinemaMonitor = memo(function CinemaMonitor({
             onClick={() => setShowSafeZone((prev) => !prev)}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[9px] font-medium backdrop-blur-md transition-all cursor-pointer ${
               showSafeZone
-                ? "bg-amber-500/20 border-amber-500 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]"
-                : "bg-surface-elevated/70 border-border/80 text-text-muted hover:text-text-primary"
+                ? "bg-gold-muted border-gold/50 text-gold font-bold"
+                : "bg-surface-elevated/90 border-border text-text-muted hover:text-text-primary"
             }`}
             title="切换抖音/TikTok平台防遮挡安全区辅助线"
           >
-            <span>🛡️</span>
+            <IconShield size={10} />
             <span>安全区</span>
           </button>
         )}
@@ -352,12 +361,12 @@ export const CinemaMonitor = memo(function CinemaMonitor({
             onClick={() => void handleToggleProxy()}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[9px] font-medium backdrop-blur-md transition-all cursor-pointer disabled:opacity-50 ${
               useProxy
-                ? "bg-emerald-500/20 border-emerald-500 text-emerald-300 font-bold"
-                : "bg-surface-elevated/70 border-border/80 text-text-muted hover:text-text-primary"
+                ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-400 font-bold"
+                : "bg-surface-elevated/90 border-border text-text-muted hover:text-text-primary"
             }`}
             title="生成或切换至 720p 低码率代理文件以加速 4K 拖拽预览"
           >
-            <span>⚡</span>
+            <IconZap size={10} />
             <span>
               {isGeneratingProxy
                 ? "代理生成中..."
@@ -482,18 +491,20 @@ export const CinemaMonitor = memo(function CinemaMonitor({
         ) : (
           <div
             onClick={onImportVideo}
-            className="flex flex-col items-center justify-center gap-1 text-text-muted cursor-pointer p-2 hover:text-gold transition-colors text-center"
+            className="flex flex-col items-center justify-center gap-1.5 text-zinc-300 cursor-pointer p-3 hover:text-amber-300 transition-colors text-center"
           >
-            <span className="text-2xl">📤</span>
-            <span className="text-[10px] font-bold text-text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-amber-300">
+              <IconFilm size={16} />
+            </div>
+            <span className="text-[10.5px] font-bold text-white">
               选择视频素材
             </span>
-            <span className="text-[8px] opacity-60">9:16 短剧竖屏优先</span>
+            <span className="text-[8.5px] text-zinc-400">9:16 短剧竖屏优先</span>
           </div>
         )}
 
         {/* 悬浮时间码与画幅胶囊 */}
-        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[8px] font-mono text-gold backdrop-blur-md pointer-events-none z-10">
+        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[8px] font-mono text-amber-300 backdrop-blur-md pointer-events-none z-10">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
           <span>
             {activeSceneIndex ? `镜 ${activeSceneIndex} · ` : ""}
@@ -508,8 +519,8 @@ export const CinemaMonitor = memo(function CinemaMonitor({
             onClick={onTogglePlay}
             className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 hover:opacity-100 transition-opacity cursor-pointer z-10"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md shadow-lg">
-              {isPlaying ? "⏸" : "▶"}
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md shadow-lg">
+              {isPlaying ? <IconPause size={15} /> : <IconPlay size={15} />}
             </span>
           </button>
         )}
@@ -543,27 +554,27 @@ export const CinemaMonitor = memo(function CinemaMonitor({
         <button
           type="button"
           onClick={onTogglePlay}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-elevated border border-border text-xs text-text-primary hover:border-gold hover:text-gold transition-colors cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-elevated border border-border text-text-primary hover:border-gold hover:text-gold transition-colors cursor-pointer"
           title={isPlaying ? "暂停 (Space)" : "播放 (Space)"}
         >
-          {isPlaying ? "⏸" : "▶"}
+          {isPlaying ? <IconPause size={12} /> : <IconPlay size={12} />}
         </button>
 
-        <span className="font-mono text-[11px] text-text-secondary">
+        <span className="font-mono text-[11px] text-text-secondary tabular-nums">
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
 
         {/* 播控倍速切换 */}
-        <div className="flex items-center rounded-md bg-surface-elevated border border-border px-1 py-0.5 text-[9px] font-mono text-text-muted">
+        <div className="flex items-center rounded-lg bg-surface-elevated border border-border p-0.5 text-[9.5px] font-mono text-text-muted">
           {SPEED_OPTIONS.map((rate) => (
             <button
               key={rate}
               type="button"
               onClick={() => setPlaybackRate(rate)}
-              className={`px-1 py-0.2 rounded transition-colors ${
+              className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
                 playbackRate === rate
-                  ? "bg-gold text-zinc-950 font-bold"
-                  : "hover:text-text-primary"
+                  ? "bg-surface text-gold border border-gold/40 font-bold"
+                  : "border border-transparent hover:text-text-primary"
               }`}
             >
               {rate}x
@@ -572,15 +583,15 @@ export const CinemaMonitor = memo(function CinemaMonitor({
         </div>
 
         {voiceSrc && (
-          <span className="hidden sm:inline-flex items-center gap-1 rounded bg-gold/10 border border-gold/30 px-1.5 py-0.5 font-mono text-[9px] text-gold font-bold">
-            <span>🎙️</span>
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-md bg-gold-muted border border-gold/30 px-1.5 py-0.5 font-mono text-[9px] text-gold font-bold">
+            <IconMic size={10} />
             <span>旁白对齐</span>
           </span>
         )}
 
         {bgmSrc && (
-          <span className="hidden sm:inline-flex items-center gap-1 rounded bg-cyan-500/10 border border-cyan-500/30 px-1.5 py-0.5 font-mono text-[9px] text-cyan-400 font-bold">
-            <span>🎵</span>
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-md bg-ai-muted border border-ai/30 px-1.5 py-0.5 font-mono text-[9px] text-ai font-bold">
+            <IconWave size={10} />
             <span>BGM闪避</span>
           </span>
         )}

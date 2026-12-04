@@ -7,19 +7,19 @@
 pub mod agents;
 pub mod board;
 pub use board as blackboard;
+pub mod compilation;
 pub mod context;
 pub mod dag;
 pub mod deps;
-pub mod engine;
 pub mod graph;
 pub mod nodes;
 pub mod types;
 
 pub use agents::*;
 pub use board::*;
+pub use compilation::*;
 pub use context::AgentContext;
 pub use dag::*;
 pub use deps::AgentRuntimeDeps;
-pub use engine::AgentOrchestrator;
 pub use graph::*;
 pub use types::*;

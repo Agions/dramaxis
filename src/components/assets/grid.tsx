@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import type { MediaFile } from "@dramaxis/ipc";
-import { Badge, Card, EmptyState } from "@dramaxis/ui";
+import { Badge, Card, EmptyState, IconFilm, IconTrash } from "@dramaxis/ui";
 import { ThumbnailImage } from "@components/common/thumb";
 
 export interface AssetMediaGridProps {
@@ -64,7 +64,7 @@ function MediaAssetCard({
       key={media.path}
       interactive
       onClick={() => onSelectMedia?.(media)}
-      className="group relative flex flex-col overflow-hidden p-0"
+      className="group relative flex min-w-0 w-full flex-col overflow-hidden p-0"
     >
       {/* 缩略图容器 (支持悬停滑擦审片) */}
       <div
@@ -103,12 +103,15 @@ function MediaAssetCard({
       </div>
 
       {/* 详细信息 */}
-      <div className="flex flex-1 flex-col justify-between p-3">
-        <div>
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3">
+        <div className="min-w-0">
           <h4 className="text-xs font-bold text-text-primary line-clamp-1 group-hover:text-gold transition-colors">
             {fileName}
           </h4>
-          <p className="mt-0.5 text-[10px] text-text-secondary truncate font-mono">
+          <p
+            title={media.path}
+            className="mt-0.5 text-[10px] text-text-secondary truncate font-mono"
+          >
             {media.path}
           </p>
         </div>
@@ -121,10 +124,10 @@ function MediaAssetCard({
               e.stopPropagation();
               onRemoveMedia(media.path);
             }}
-            className="rounded-lg p-1 text-zinc-500 hover:bg-red-500/10 hover:text-red-400 transition cursor-pointer"
+            className="rounded-lg p-1 text-text-muted hover:bg-red-500/10 hover:text-red-400 transition cursor-pointer"
             title="移除素材"
           >
-            🗑️
+            <IconTrash size={13} />
           </button>
         </div>
       </div>
@@ -140,7 +143,7 @@ export function AssetMediaGrid({
   if (mediaList.length === 0) {
     return (
       <EmptyState
-        icon="🎬"
+        icon={<IconFilm size={22} />}
         title="暂无匹配素材"
         description="点击上方按钮导入短剧切片或视频素材开始创作"
         className="min-h-[300px]"

@@ -11,6 +11,8 @@
  * - 错误统一从 DramaxisError JSON 反序列化
  */
 
+import type { Channel } from "@tauri-apps/api/core";
+
 // ────────────────────────────────────────────────────────────────────────
 // 保留类型 (手工维护 · 与 IPC 无关或 wire 格式有特殊 override)
 // ────────────────────────────────────────────────────────────────────────
@@ -192,30 +194,6 @@ export interface IpcContracts {
     };
     result: void;
   };
-  // ─────── pipeline · 5 个 ───────
-  pipeline_cancel: {
-    args: void;
-    result: void;
-  };
-  pipeline_reset: {
-    args: void;
-    result: void;
-  };
-  pipeline_start: {
-    args: {
-      project: Project;
-      workdir: string | null;
-    };
-    result: void;
-  };
-  pipeline_status: {
-    args: void;
-    result: PipelineStatus;
-  };
-  pipeline_step_defs: {
-    args: void;
-    result: PipelineStepDef[];
-  };
   // ─────── settings · 4 个 ───────
   settings_get: {
     args: void;
@@ -268,7 +246,13 @@ export interface IpcContracts {
     args: void;
     result: void;
   };
-  // ─────── assets · 6 个 ───────
+  // ─────── assets · 7 个 ───────
+  assets_authorize_path: {
+    args: {
+      path: string;
+    };
+    result: string;
+  };
   assets_generate_proxy: {
     args: {
       sourcePath: string;
@@ -314,6 +298,7 @@ export interface IpcContracts {
   export_batch_fission: {
     args: {
       params: BatchFissionParams;
+      onProgress: Channel<FissionProgressPayload>;
     };
     result: BatchFissionResult;
   };
@@ -373,6 +358,7 @@ export interface IpcContracts {
   export_render_video: {
     args: {
       params: RenderVideoParams;
+      onProgress: Channel<RenderProgressPayload>;
     };
     result: RenderVideoResult;
   };
@@ -508,49 +494,92 @@ export interface IpcContracts {
     };
     result: string;
   };
-  // ─────── agent · 8 个 ───────
+  // ─────── agent · 12 个 ───────
+  agent_apply_edl_patch: {
+    args: {
+      ops: EdlOp[];
+      projectId: string | null;
+    };
+    result: number;
+  };
   agent_get_blackboard: {
-    args: void;
+    args: {
+      projectId: string | null;
+    };
     result: Blackboard | null;
   };
   agent_get_context: {
-    args: void;
+    args: {
+      projectId: string | null;
+    };
     result: AgentContext | null;
   };
   agent_get_dag_snapshot: {
-    args: void;
+    args: {
+      projectId: string | null;
+    };
     result: DagSnapshot | null;
+  };
+  agent_list_checkpoints: {
+    args: {
+      sessionId: string;
+      projectId: string | null;
+      bundlePath: string | null;
+    };
+    result: AgentCheckpointRecord[];
+  };
+  agent_pause_workflow: {
+    args: {
+      projectId: string | null;
+    };
+    result: boolean;
   };
   agent_resume_breakpoint: {
     args: {
       action: string;
       feedback: string | null;
+      projectId: string | null;
     };
     result: BreakpointRequest | null;
   };
   agent_rollback_script: {
     args: {
       version: number;
+      projectId: string | null;
     };
     result: boolean;
   };
+  agent_rollback_to_checkpoint: {
+    args: {
+      checkpointId: string;
+      humanPatchJson: string | null;
+      projectId: string | null;
+      bundlePath: string | null;
+    };
+    result: AgentCheckpointRecord | null;
+  };
   agent_run_dag: {
-    args: void;
+    args: {
+      projectId: string | null;
+    };
     result: BreakpointRequest | null;
+  };
+  agent_set_hitl_gate: {
+    args: {
+      nodeId: string;
+      enabled: boolean;
+      projectId: string | null;
+    };
+    result: boolean;
   };
   agent_start: {
     args: {
       project: Project;
       autoMode: boolean;
       workflowProfile: WorkflowProfile | null;
+      bundlePath: string | null;
     };
     result: AgentContext;
-  };
-  agent_step: {
-    args: {
-      stepIdx: number;
-    };
-    result: BreakpointRequest | null;
   };
   // ─────── compose · 1 个 ───────
   compose_align_script_with_scenes: {
@@ -608,12 +637,60 @@ export interface IpcContracts {
     };
     result: ComputeHealth;
   };
+  // ─────── compilation · 4 个 ───────
+  compilation_build_plan: {
+    args: {
+      episodes: EpisodeSource[];
+      style: string;
+      targetDurationSec: number;
+    };
+    result: CompilationPlan;
+  };
+  compilation_get_plan: {
+    args: void;
+    result: CompilationPlan | null;
+  };
+  compilation_to_edl: {
+    args: void;
+    result: EdlArtifact | null;
+  };
+  compilation_update_card: {
+    args: {
+      cardId: string;
+      narrationText: string | null;
+      shotRefs: EpisodeShotRef[] | null;
+    };
+    result: CompilationPlan | null;
+  };
   // ─────── import · 1 个 ───────
   import_template_pack: {
     args: {
       packPath: string;
     };
     result: DramaxisPack;
+  };
+  // ─────── toolchain · 4 个 ───────
+  toolchain_cancel: {
+    args: {
+      component: ToolchainComponent | null;
+    };
+    result: boolean;
+  };
+  toolchain_download: {
+    args: {
+      component: ToolchainComponent;
+      customUrl: string | null;
+      onProgress: Channel<ToolchainProgressEvent>;
+    };
+    result: ToolchainStatus;
+  };
+  toolchain_open_dir: {
+    args: void;
+    result: string;
+  };
+  toolchain_status: {
+    args: void;
+    result: ToolchainStatus;
   };
 }
 /* <<< gen-ipc end */
@@ -691,6 +768,49 @@ export interface SubtitleGenerateResult {
   itemCount: number;
   items: SubtitleItem[];
 }
+
+// Rust 端 ToolEntryStatus (pub struct, rename_all = "camelCase")
+export interface ToolEntryStatus {
+  ready: boolean;
+  managed: boolean;
+  path?: string | null;
+  version?: string | null;
+  sizeBytes?: number | null;
+}
+
+// Rust 端 ToolchainUrls (pub struct, rename_all = "camelCase")
+export interface ToolchainUrls {
+  ffmpeg: string;
+  whisperCli: string;
+  whisperModel: string;
+}
+
+// Rust 端 ToolchainStatus (pub struct, rename_all = "camelCase")
+export interface ToolchainStatus {
+  platform: string;
+  toolsDir: string;
+  ffmpeg: ToolEntryStatus;
+  ffprobe: ToolEntryStatus;
+  whisperCli: ToolEntryStatus;
+  whisperModel: ToolEntryStatus;
+  recommendedUrls: ToolchainUrls;
+}
+
+// Rust 端 ToolchainProgressEvent (pub struct, rename_all = "camelCase")
+export interface ToolchainProgressEvent {
+  component: ToolchainComponent;
+  phase: string;
+  downloadedBytes: number;
+  totalBytes?: number | null;
+  percent?: number | null;
+  message: string;
+}
+
+// Rust 端 ToolchainComponent (pub enum, rename_all = "snake_case")
+export type ToolchainComponent =
+  | "ffmpeg"
+  | "whisper_cli"
+  | "whisper_model";
 
 // Rust 端 UpdateInstallResult (pub struct, rename_all = "camelCase")
 export interface UpdateInstallResult {
@@ -783,6 +903,34 @@ export interface VoiceArtifact {
   provider: string;
 }
 
+// Rust 端 EdlClip (pub struct, rename_all = "camelCase")
+export interface EdlClip {
+  clipId: string;
+  assetId: string;
+  srcInMs: number;
+  srcOutMs: number;
+  dstAtMs: number;
+  speed: number;
+  isBroll: boolean;
+  transitionIn?: TransitionKind | null;
+  transitionDurationMs: number;
+}
+
+// Rust 端 EdlTrack (pub struct, rename_all = "camelCase")
+export interface EdlTrack {
+  trackId: string;
+  kind: string;
+  clips: EdlClip[];
+}
+
+// Rust 端 EdlArtifact (pub struct, rename_all = "camelCase")
+export interface EdlArtifact {
+  version: number;
+  targetDurationMs: number;
+  tracks: EdlTrack[];
+  rationale: string;
+}
+
 // Rust 端 TimelineArtifact (pub struct, rename_all = "camelCase")
 export interface TimelineArtifact {
   totalDuration: number;
@@ -810,8 +958,76 @@ export interface Blackboard {
   scriptVersions: ScriptArtifact[];
   activeScriptIndex: number;
   voiceArtifact?: VoiceArtifact | null;
+  edlArtifact?: EdlArtifact | null;
   timelineArtifact?: TimelineArtifact | null;
   qualityReport?: QualityReportArtifact | null;
+}
+
+// Rust 端 TransitionKind (pub enum, rename_all = "snake_case")
+export type TransitionKind =
+  | "cut"
+  | "cross_dissolve"
+  | "dip_to_black"
+  | "whip_pan";
+
+// Rust 端 EdlOp (pub enum, rename_all = "snake_case")
+export type EdlOp =
+  | "insert_clip"
+  | "trim_clip"
+  | "move_clip"
+  | "replace_with_broll"
+  | "remove_clip";
+
+// Rust 端 EpisodeSource (pub struct, rename_all = "camelCase")
+export interface EpisodeSource {
+  episodeId: string;
+  episodeIndex: number;
+  title: string;
+  filePath: string;
+  durationMs: number;
+}
+
+// Rust 端 EpisodeShotRef (pub struct, rename_all = "camelCase")
+export interface EpisodeShotRef {
+  episodeId: string;
+  episodeIndex: number;
+  shotId: string;
+  filePath: string;
+  srcInMs: number;
+  srcOutMs: number;
+  score: number;
+  summary: string;
+}
+
+// Rust 端 GlobalShotIndex (pub struct, rename_all = "camelCase")
+export interface GlobalShotIndex {
+  sessionId: string;
+  episodes: EpisodeSource[];
+  shots: EpisodeShotRef[];
+}
+
+// Rust 端 StoryboardCard (pub struct, rename_all = "camelCase")
+export interface StoryboardCard {
+  cardId: string;
+  order: number;
+  phaseLabel: string;
+  narrationText: string;
+  emotion: string;
+  speed: number;
+  audioPath?: string | null;
+  actualDurationMs: number;
+  shotRefs: EpisodeShotRef[];
+  keepOriginalAudio: boolean;
+}
+
+// Rust 端 CompilationPlan (pub struct, rename_all = "camelCase")
+export interface CompilationPlan {
+  sessionId: string;
+  style: string;
+  targetDurationMs: number;
+  narrativeArcSummary: string;
+  episodes: EpisodeSource[];
+  cards: StoryboardCard[];
 }
 
 // Rust 端 AgentContext (pub struct)
@@ -888,6 +1104,7 @@ export type AgentRole =
   | "director"
   | "visual_critic"
   | "screenwriter"
+  | "rough_cut_editor"
   | "voice_artist"
   | "sound_engineer"
   | "quality_reviewer";
@@ -957,35 +1174,6 @@ export interface AlignmentPlan {
   totalDuration: number;
 }
 
-// Rust 端 StepDef (pub struct)
-export interface PipelineStepDef {
-  id: string;
-  label_zh: string;
-  description_zh: string;
-}
-
-// Rust 端 StepStatus (pub enum, rename_all = "kebab-case")
-export type StepStatus =
-  | "pending"
-  | "active"
-  | "done"
-  | "error";
-
-// Rust 端 PipelineState (pub enum, rename_all = "kebab-case")
-export type PipelineState =
-  | "idle"
-  | "running"
-  | "done"
-  | "failed";
-
-// Rust 端 PipelineStatus (pub struct, rename_all = "camelCase")
-export interface PipelineStatus {
-  state: PipelineState;
-  stepStatuses: StepStatus[];
-  currentStep: number;
-  projectName?: string | null;
-}
-
 // Rust 端 ComputeNodeConfig (pub struct, rename_all = "camelCase")
 export interface ComputeNodeConfig {
   id: string;
@@ -1032,6 +1220,51 @@ export interface Project {
   exports: ExportRecord[];
 }
 
+// Rust 端 PersistedSceneCut (pub struct, rename_all = "camelCase")
+export interface PersistedSceneCut {
+  id: number;
+  time: string;
+  tag: string;
+  emotion: string;
+  cutSec?: number | null;
+  conflictScore?: number | null;
+  motionIntensity?: number | null;
+  visualSummary?: string | null;
+}
+
+// Rust 端 PersistedSubtitleSegment (pub struct, rename_all = "camelCase")
+export interface PersistedSubtitleSegment {
+  id: string;
+  text: string;
+  start: number;
+  duration: number;
+}
+
+// Rust 端 WorkshopPersistedState (pub struct, rename_all = "camelCase")
+export interface WorkshopPersistedState {
+  workflowProfile: string;
+  llmProvider: string;
+  scriptStyle: string;
+  userPrompt: string;
+  scriptText: string;
+  voiceEngine: string;
+  voiceAudioPath?: string | null;
+  voiceDuration: number;
+  bgmPath?: string | null;
+  bgmVolume: number;
+  ambientPath?: string | null;
+  ambientVolume: number;
+  enableAudioDucking: boolean;
+  bgmDuckingLevel: number;
+  subtitleStyle: string;
+  antiDupZoom: number;
+  enableAmbientBlur: boolean;
+  dedupIntensity: string;
+  subtitleMaskMode: string;
+  sceneCuts: PersistedSceneCut[];
+  subtitleSegments: PersistedSubtitleSegment[];
+}
+
 // Rust 端 ProjectSettings (pub struct)
 export interface ProjectSettings {
   resolution: string;
@@ -1041,6 +1274,7 @@ export interface ProjectSettings {
   codec: string;
   four_strategy: ExportStrategy;
   target_platform?: PlatformId | null;
+  workshop?: WorkshopPersistedState | null;
 }
 
 // Rust 端 MediaFile (pub struct)
@@ -1703,14 +1937,41 @@ export interface DramaxisBundle {
 // Rust 端 AgentCheckpointRecord (pub struct, rename_all = "camelCase")
 export interface AgentCheckpointRecord {
   id: number;
+  checkpointId: string;
+  parentCheckpointId?: string | null;
   sessionId: string;
   projectId: string;
   nodeId: string;
   workflowProfile: string;
+  status: string;
   blackboardJson: string;
   dagSnapshotJson: string;
+  interruptPayloadJson?: string | null;
+  humanPatchJson?: string | null;
   createdAt: string;
 }
+
+// Rust 端 AgentCheckpointInput (pub struct)
+export interface AgentCheckpointInput {
+  checkpoint_id?: string | null;
+  parent_checkpoint_id?: string | null;
+  session_id: string;
+  project_id: string;
+  node_id: string;
+  workflow_profile: string;
+  status: CheckpointStatus;
+  blackboard_json: string;
+  dag_snapshot_json: string;
+  interrupt_payload_json?: string | null;
+  human_patch_json?: string | null;
+}
+
+// Rust 端 CheckpointStatus (pub enum, rename_all = "snake_case")
+export type CheckpointStatus =
+  | "completed"
+  | "interrupted"
+  | "failed"
+  | "rolled_back";
 
 // Rust 端 ScriptSegmentHit (pub struct, rename_all = "camelCase")
 export interface ScriptSegmentHit {

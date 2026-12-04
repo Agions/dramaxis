@@ -6,7 +6,7 @@
  */
 
 import { memo, useState } from "react";
-import { Button, Input } from "@dramaxis/ui";
+import { Button, IconSparkles, IconZap, Input } from "@dramaxis/ui";
 import { useWorkshopStore } from "@dramaxis/core";
 import type { AgentMessage, BreakpointRequest, Blackboard } from "@dramaxis/ipc";
 import { WORKFLOW_PROFILES } from "./header";
@@ -55,61 +55,74 @@ export const AgentStudioRack = memo(function AgentStudioRack({
             {WORKFLOW_PROFILES.find((p) => p.id === workflowProfile)?.badge}
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-1 bg-surface-elevated p-1 rounded-lg border border-border">
-          {WORKFLOW_PROFILES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              disabled={isAgentRunning}
-              onClick={() => setWorkflowProfile(p.id)}
-              className={`flex flex-col items-center py-1.5 px-1 rounded text-center transition-all disabled:opacity-50 ${
-                workflowProfile === p.id
-                  ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface"
-              }`}
-              title={p.desc}
-            >
-              <span className="text-xs">{p.icon}</span>
-              <span className="text-[10px] whitespace-nowrap">{p.name}</span>
-            </button>
-          ))}
+        <div className="grid grid-cols-3 gap-1 bg-bg/90 p-1 rounded-lg border border-border shadow-[var(--studio-inset-highlight)]">
+          {WORKFLOW_PROFILES.map((p) => {
+            const IconComp = p.Icon;
+            const active = workflowProfile === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={isAgentRunning}
+                onClick={() => setWorkflowProfile(p.id)}
+                className={`flex flex-col items-center gap-1 py-1.5 px-1 rounded-md text-center transition-all duration-150 cursor-pointer disabled:opacity-50 ${
+                  active
+                    ? "bg-surface-elevated border border-gold/40 text-gold font-bold shadow-[var(--studio-inset-highlight)]"
+                    : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
+                }`}
+                title={p.desc}
+              >
+                <IconComp size={13} className={active ? "text-gold" : "text-text-muted"} />
+                <span className="text-[10px] whitespace-nowrap">{p.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* 三档人机协同策略切换 */}
-      <div className="flex items-center justify-between rounded-xl border border-border bg-bg p-2.5">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold text-text-secondary">
-            人机协同决策策略 (HITL)
+      {/* 人机协同决策策略 (上下堆叠分段布局，防止窄栏挤压折行) */}
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-bg p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-text-secondary whitespace-nowrap">
+            人机协同决策策略
           </span>
-          <span className="text-[10px] text-text-muted">
-            {agentAutoMode ? "🚀 全自动批量生产模式" : "🤝 关键决策点暂停审核 (推荐)"}
+          <span className="rounded bg-surface-elevated border border-border px-1.5 py-0.5 font-mono text-[9px] font-semibold text-text-muted">
+            HITL
           </span>
         </div>
-        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-lg border border-border">
+
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-surface-elevated/60 p-1 shadow-[var(--studio-inset-highlight)]">
           <button
             type="button"
             onClick={() => onToggleAutoMode(true)}
-            className={`px-2 py-1 text-[11px] rounded font-medium transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               agentAutoMode
-                ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                : "text-text-secondary hover:text-text-primary"
+                ? "bg-surface text-gold border border-gold/40 shadow-[var(--studio-inset-highlight)]"
+                : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
             }`}
           >
-            全自动
+            <IconZap size={12} className={agentAutoMode ? "text-gold" : "text-text-muted"} />
+            <span>全自动</span>
           </button>
           <button
             type="button"
             onClick={() => onToggleAutoMode(false)}
-            className={`px-2 py-1 text-[11px] rounded font-medium transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               !agentAutoMode
-                ? "bg-gold text-zinc-950 font-bold shadow-xs"
-                : "text-text-secondary hover:text-text-primary"
+                ? "bg-surface text-gold border border-gold/40 shadow-[var(--studio-inset-highlight)]"
+                : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
             }`}
           >
-            半自动审核
+            <IconSparkles size={12} className={!agentAutoMode ? "text-gold" : "text-text-muted"} />
+            <span>半自动审核</span>
           </button>
         </div>
+
+        <span className="text-[10.5px] text-text-muted leading-snug">
+          {agentAutoMode
+            ? "全自动批量生产模式，不阻塞工作流"
+            : "关键决策节点暂停等待人工确认（推荐）"}
+        </span>
       </div>
 
       {/* 剧本版本链徽章与自反思演化轨迹卡片 */}
@@ -190,45 +203,59 @@ export const AgentStudioRack = memo(function AgentStudioRack({
       )}
 
       {/* Agent 实时思考与动态流 */}
-      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-border bg-bg p-2.5">
-        <div className="flex items-center justify-between pb-2 border-b border-border">
+      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-border bg-surface-elevated/45 p-3 shadow-[var(--studio-inset-highlight)]">
+        <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
           <span className="text-[11px] font-bold text-text-secondary">
             Agent 思考流与决策日志
           </span>
-          <span className="font-mono text-[9px] text-gold">
-            {isAgentRunning ? "● ACTIVE" : "IDLE"}
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${
+              isAgentRunning
+                ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-400"
+                : "border-border bg-surface text-text-muted"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isAgentRunning ? "bg-emerald-400 animate-pulse" : "bg-text-muted/60"
+              }`}
+            />
+            {isAgentRunning ? "ACTIVE" : "IDLE"}
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto pt-2 space-y-2 font-mono text-xs">
+        <div className="flex-1 overflow-y-auto pt-2.5 space-y-2 font-mono text-xs">
           {agentMessages.length > 0 ? (
             agentMessages.map((m, idx) => (
               <div
                 key={m.id || idx}
-                className="flex flex-col gap-0.5 rounded p-1.5 bg-surface-elevated/40 border border-border"
+                className="flex flex-col gap-1 rounded-xl p-2.5 bg-surface border border-border shadow-[var(--studio-inset-highlight)]"
               >
                 <div className="flex items-center justify-between text-[10px]">
                   <span className="font-bold text-gold">[{m.sender}]</span>
-                  <span className="text-text-muted">
+                  <span className="text-text-muted tabular-nums">
                     {new Date(m.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
                 {m.thought && (
-                  <div className="text-[10px] text-text-muted italic">
-                    💭 {m.thought}
+                  <div className="text-[10.5px] text-text-muted italic leading-relaxed">
+                    {m.thought}
                   </div>
                 )}
                 {m.action && (
-                  <div className="text-[11px] text-emerald-400 font-medium">
-                    ⚡ 动作: {m.action} ➔ {m.observation}
+                  <div className="text-[11px] text-emerald-400 font-medium leading-relaxed">
+                    动作: {m.action} → {m.observation}
                   </div>
                 )}
               </div>
             ))
           ) : (
-            <div className="flex h-32 flex-col items-center justify-center text-center text-text-muted text-xs gap-1">
-              <span>🤖 智能体团队处于待机状态</span>
-              <span className="text-[10px]">
+            <div className="flex h-28 flex-col items-center justify-center text-center text-text-muted text-xs gap-1.5 px-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold/25 bg-gold-muted text-gold">
+                <IconSparkles size={16} />
+              </div>
+              <span className="font-semibold text-text-primary">智能体团队处于待机状态</span>
+              <span className="text-[10.5px] text-text-muted">
                 导入素材或点击下方按钮启动自适应流水线
               </span>
             </div>
@@ -239,14 +266,15 @@ export const AgentStudioRack = memo(function AgentStudioRack({
       <Button
         variant="primary"
         size="md"
+        icon={<IconZap size={14} />}
         onClick={onStartPipeline}
         disabled={isAgentRunning}
         loading={isAgentRunning}
-        className="w-full bg-gradient-to-r from-gold to-amber text-zinc-950 shadow-[0_0_16px_var(--color-gold-glow)]"
+        className="w-full shrink-0"
       >
         {isAgentRunning
           ? "智能体接力中..."
-          : "⚡ 启动 Multi-Agent 自适应流水线"}
+          : "启动 Multi-Agent 自适应流水线"}
       </Button>
     </div>
   );

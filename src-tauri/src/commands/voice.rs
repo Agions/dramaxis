@@ -1,5 +1,6 @@
 //! dramaxis v1.1.0 · TTS 试听与合成 Tauri 命令
 
+use crate::path_guard::{allow_asset_file, ensure_readable_file, ensure_writable_target};
 use dramaxis_core::error::DramaxisError;
 use dramaxis_core::services::ConfigService;
 use dramaxis_core::AppContext;
@@ -136,7 +137,7 @@ pub async fn voice_preview(
         provider: params.provider,
         voice: params.voice.or(saved_voice),
         rate_percent: params.rate_percent,
-        api_key: params.api_key.or(saved_api_key),
+        api_key: crate::commands::settings::resolve_secret(params.api_key, saved_api_key),
         base_url: params.base_url.or(saved_base_url),
         model: params.model.or(saved_model),
         ref_audio_path: params.ref_audio_path,
@@ -171,6 +172,8 @@ pub async fn voice_preview(
         })
         .await
         .map_err(|e| DramaxisError::Tts(format!("TTS 试听合成失败: {e}")))?;
+
+    allow_asset_file(&app_handle, &output_path);
 
     Ok(VoicePreviewResult {
         file_path: output_path.to_string_lossy().to_string(),
@@ -212,14 +215,20 @@ pub async fn voice_synthesize(
         provider: params.provider,
         voice: params.voice.or(saved_voice),
         rate_percent: params.rate_percent,
-        api_key: params.api_key.or(saved_api_key),
+        api_key: crate::commands::settings::resolve_secret(params.api_key, saved_api_key),
         base_url: params.base_url.or(saved_base_url),
         model: params.model.or(saved_model),
         ref_audio_path: params.ref_audio_path,
         prompt_text: params.prompt_text,
     };
 
-    let out_path = PathBuf::from(&output_path);
+    if let Some(ref ref_audio) = resolved_params.ref_audio_path {
+        if !ref_audio.trim().is_empty() {
+            ensure_readable_file(std::path::Path::new(ref_audio))?;
+        }
+    }
+
+    let out_path = ensure_writable_target(&PathBuf::from(&output_path))?;
 
     let tts_engine = build_tts_engine(&resolved_params);
     let outcome = tts_engine
@@ -231,6 +240,8 @@ pub async fn voice_synthesize(
         })
         .await
         .map_err(|e| DramaxisError::Tts(format!("TTS 完整合成失败: {e}")))?;
+
+    allow_asset_file(&app_handle, &out_path);
 
     Ok(VoicePreviewResult {
         file_path: out_path.to_string_lossy().to_string(),

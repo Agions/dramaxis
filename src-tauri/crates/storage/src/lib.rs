@@ -17,11 +17,13 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use walkdir::WalkDir;
 
-use dramaxis_detect::{parse_probe_json, Ffmpeg, FfmpegProbe};
+use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use dramaxis_detect::{Ffmpeg, FfmpegProbe};
 
 pub mod bundle;
 pub mod db;
 pub mod patch;
+pub mod pool;
 pub mod remap;
 pub mod vault;
 
@@ -30,15 +32,19 @@ pub use bundle::{
 };
 pub use db::{
     cancel_batch_job, clear_agent_checkpoints, complete_batch_job, fail_batch_job,
-    fetch_next_pending_job, get_batch_job, init_database, list_agent_checkpoints, list_batch_jobs,
-    list_episodes, list_series, list_variants, load_latest_agent_checkpoint,
-    load_latest_project_checkpoint, load_project, load_story_bible, redo, save_agent_checkpoint,
-    save_agent_checkpoint_at_path, save_batch_job, save_checkpoint, save_episode, save_project,
-    save_series, save_story_bible, save_variant, search_script_segments_fts, undo,
-    update_batch_job_progress, AgentCheckpointRecord, ScriptSegmentHit,
+    fetch_next_pending_job, fork_from_checkpoint, fork_from_checkpoint_at_path, get_batch_job,
+    init_database, list_agent_checkpoints, list_agent_checkpoints_at_path, list_batch_jobs,
+    list_episodes, list_series, list_variants, load_agent_checkpoint_by_id,
+    load_latest_agent_checkpoint, load_latest_project_checkpoint, load_project, load_story_bible,
+    reclaim_stale_running_jobs, redo, renew_batch_job_lease, save_agent_checkpoint,
+    save_agent_checkpoint_at_path, save_agent_checkpoint_v2, save_batch_job, save_checkpoint,
+    save_episode, save_project, save_series, save_story_bible, save_variant,
+    search_script_segments_fts, undo, update_batch_job_progress, AgentCheckpointInput,
+    AgentCheckpointRecord, CheckpointStatus, ScriptSegmentHit,
 };
+pub use pool::DbPool;
 pub use remap::{NasPathRemapper, PathMappingRule};
-pub use vault::CredentialVault;
+pub use vault::{is_masked_secret, mask_secret, CredentialVault};
 
 // ════════════════════════════════════════════════════════════════════════
 // 错误
@@ -273,34 +279,14 @@ impl AssetService {
         }
 
         let ff = Ffmpeg::discover().map_err(|_| AssetError::FfmpegUnavailable)?;
-
-        // 跑 `ffprobe -v error -print_format json -show_format -show_streams <path>`
-        let output = tokio::process::Command::new(&ff.ffprobe_bin)
-            .arg("-v")
-            .arg("error")
-            .arg("-print_format")
-            .arg("json")
-            .arg("-show_format")
-            .arg("-show_streams")
-            .arg(p)
-            .output()
-            .await?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(AssetError::ProbeParse(stderr.into_owned()));
-        }
-
-        let json = String::from_utf8_lossy(&output.stdout);
-        let probe = parse_probe_json(&json).map_err(|e| AssetError::ProbeParse(e.to_string()))?;
-        Ok(probe)
+        ff.probe(p).await.map_err(AssetError::Core)
     }
 
     /// 生成缩略图 (首帧 JPEG)
     ///
     /// - 输出到 `<cache_dir>/thumb/<sha256(path)>.jpg`
     /// - 用 ffmpeg 抽 `-ss 00:00:01` (1 秒处),避免黑屏
-    /// - 失败时返回 `AssetError::Thumbnail`
+    /// - 受 `MediaScheduler(ResourceSlot::Ffmpeg)` 并发背压保护
     pub async fn thumbnail(&self, path: &str, width: u32) -> AssetResult<ThumbnailResult> {
         let p = Path::new(path);
         if !p.exists() {
@@ -311,10 +297,16 @@ impl AssetService {
         let dir = thumb_cache_dir()?;
         let out = dir.join(format!("{}.jpg", sha256_hex(path)));
 
+        let cancel = CancelToken::new();
+        let _permit = MediaScheduler::global()
+            .acquire_cancellable(ResourceSlot::Ffmpeg, &cancel)
+            .await
+            .ok_or_else(|| AssetError::Thumbnail("缩略图生成任务已取消".into()))?;
+
         // ffmpeg -ss 1 -i <path> -vframes 1 -vf scale=<w>:-1 -y <out>
         let w_str = width.to_string();
-        let status = tokio::process::Command::new(&ff.ffmpeg_bin)
-            .arg("-ss")
+        let mut cmd = tokio::process::Command::new(&ff.ffmpeg_bin);
+        cmd.arg("-ss")
             .arg("1")
             .arg("-i")
             .arg(p)
@@ -323,9 +315,12 @@ impl AssetService {
             .arg("-vf")
             .arg(format!("scale={w_str}:-1"))
             .arg("-y")
-            .arg(&out)
-            .output()
-            .await?;
+            .arg(&out);
+
+        let status = cancel
+            .run_command(&mut cmd)
+            .await?
+            .ok_or_else(|| AssetError::Thumbnail("缩略图生成任务已取消".into()))?;
 
         if !status.status.success() {
             let stderr = String::from_utf8_lossy(&status.stderr);

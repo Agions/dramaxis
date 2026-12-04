@@ -75,4 +75,49 @@ describe("workshop-store", () => {
     store.resetAllDirty();
     expect(useWorkshopStore.getState().dirtyState.scriptDirty).toBe(false);
   });
+
+  it("hydrates from Project settings.workshop and serializes cleanly back", () => {
+    const store = useWorkshopStore.getState();
+    store.setScriptText("第一句解说\n第二句反转");
+    store.setBgmVolume(0.45);
+    store.setSubtitleStyle("yellow_black");
+    store.setDedupIntensity("aggressive");
+
+    const snapshot = store.toWorkshopPersistedState();
+    expect(snapshot.scriptText).toBe("第一句解说\n第二句反转");
+    expect(snapshot.bgmVolume).toBe(0.45);
+    expect(snapshot.subtitleStyle).toBe("yellow_black");
+    expect(snapshot.dedupIntensity).toBe("aggressive");
+
+    store.resetProjectState();
+    expect(useWorkshopStore.getState().scriptText).toBe("");
+
+    store.hydrateFromProject({
+      id: "proj-hydrate-1",
+      name: "回填测试工程",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+      version: "1.0.1",
+      settings: {
+        resolution: "1080x1920",
+        fps: 30,
+        bitrate: "8000k",
+        container: "mp4",
+        codec: "h264",
+        four_strategy: "single",
+        workshop: snapshot,
+      },
+      media_files: [],
+      timeline: { tracks: [] },
+      scripts: [],
+      exports: [],
+    });
+
+    const hydrated = useWorkshopStore.getState();
+    expect(hydrated.hydratedProjectId).toBe("proj-hydrate-1");
+    expect(hydrated.scriptText).toBe("第一句解说\n第二句反转");
+    expect(hydrated.bgmVolume).toBe(0.45);
+    expect(hydrated.subtitleStyle).toBe("yellow_black");
+    expect(hydrated.dedupIntensity).toBe("aggressive");
+  });
 });

@@ -93,10 +93,7 @@ impl OpenAiCompatible {
             api_key: api_key.into(),
             base_url: base_url.into(),
             default_model,
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(60))
-                .build()
-                .unwrap_or_else(|_| reqwest::Client::new()),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -143,17 +140,22 @@ impl LlmProvider for OpenAiCompatible {
             "stream": false,
         });
 
-        let resp = self
-            .client
-            .post(&self.base_url)
-            .bearer_auth(&self.api_key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| DramaxisError::Llm {
-                provider: self.kind,
-                message: format!("request send failed: {e}"),
-            })?;
+        let _ = dramaxis_core::http::validate_endpoint_url(&self.base_url, true)?;
+
+        let resp = dramaxis_core::http::send_with_retry(
+            || {
+                self.client
+                    .post(&self.base_url)
+                    .bearer_auth(&self.api_key)
+                    .json(&body)
+            },
+            2,
+        )
+        .await
+        .map_err(|e| DramaxisError::Llm {
+            provider: self.kind,
+            message: format!("request send failed: {e}"),
+        })?;
 
         let status = resp.status();
         if !status.is_success() {
@@ -227,10 +229,7 @@ impl ClaudeProvider {
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(60))
-                .build()
-                .unwrap_or_else(|_| reqwest::Client::new()),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -345,10 +344,7 @@ impl GeminiProvider {
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
-            client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(60))
-                .build()
-                .unwrap_or_else(|_| reqwest::Client::new()),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }

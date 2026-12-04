@@ -6,6 +6,7 @@
  */
 
 import { memo } from "react";
+import { IconFolder } from "@dramaxis/ui";
 
 export interface PlatformRenderCardProps {
   isRendering: boolean;
@@ -64,17 +65,17 @@ export const PlatformRenderCard = memo(function PlatformRenderCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         {presets.map((p) => (
           <button
             key={p.id}
             type="button"
             disabled={isRendering}
             onClick={() => void onRenderPreset(p.label)}
-            className={`rounded-lg border py-2 text-[11px] font-semibold transition-all cursor-pointer ${
+            className={`min-w-0 truncate rounded-lg border px-2 py-2 text-[11px] font-semibold transition-all cursor-pointer ${
               activePreset === p.label
-                ? "border-gold bg-gold/10 text-gold"
-                : "border-border bg-bg text-text-secondary hover:border-gold hover:text-gold"
+                ? "border-gold/60 bg-gold-muted text-gold shadow-[var(--studio-inset-highlight)]"
+                : "border-border bg-bg text-text-secondary hover:border-border-strong hover:text-text-primary"
             } disabled:opacity-50 disabled:pointer-events-none`}
           >
             {activePreset === p.label ? "正在压制..." : p.label}
@@ -83,17 +84,17 @@ export const PlatformRenderCard = memo(function PlatformRenderCard({
       </div>
 
       {renderedVideoPath && (
-        <div className="flex items-center justify-between pt-2 border-t border-border">
-          <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1 truncate max-w-[200px]">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+          <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1 min-w-0 truncate">
             <span>✓</span>
             <span>成片已保存</span>
           </span>
           <button
             type="button"
             onClick={onOpenVideoFolder}
-            className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-bold text-text-primary hover:border-gold hover:text-gold transition-colors cursor-pointer"
+            className="shrink-0 whitespace-nowrap flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-text-primary hover:border-border-strong hover:text-gold transition-colors cursor-pointer"
           >
-            <span>📂</span>
+            <IconFolder size={13} />
             <span>在文件夹中定位成片</span>
           </button>
         </div>

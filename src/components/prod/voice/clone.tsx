@@ -8,6 +8,7 @@
 
 import { memo } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { IconWave } from "@dramaxis/ui";
 import { toast } from "sonner";
 
 interface CloneReferenceCardProps {
@@ -41,11 +42,12 @@ export const CloneReferenceCard = memo(function CloneReferenceCard({
   };
 
   return (
-    <div className="rounded-xl border border-gold/40 bg-gold-muted p-3 space-y-2">
-      <span className="text-xs font-bold text-gold">
-        🧬 5 秒参考音频零样本克隆
-      </span>
-      <p className="text-[10px] text-text-secondary">
+    <div className="rounded-xl border border-gold/40 bg-gold-muted p-3 space-y-2 shadow-[var(--studio-inset-highlight)]">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-gold">
+        <IconWave size={14} className="shrink-0" />
+        <span>5 秒参考音频零样本克隆</span>
+      </div>
+      <p className="text-[10.5px] text-text-secondary truncate">
         {refAudioPath
           ? `已选: ${refAudioPath.split(/[/\\]/).pop()}`
           : "导入一段 5~10 秒的主角无杂音干声音频"}
@@ -53,7 +55,7 @@ export const CloneReferenceCard = memo(function CloneReferenceCard({
       <button
         type="button"
         onClick={handleSelectRefAudio}
-        className="w-full rounded-lg border border-gold bg-bg py-1.5 text-xs text-gold hover:bg-gold hover:text-zinc-950 transition-colors font-bold"
+        className="w-full rounded-lg border border-gold/50 bg-surface py-1.5 text-xs text-gold hover:bg-gold hover:text-text-inverse transition-colors font-semibold cursor-pointer"
       >
         {refAudioPath
           ? "更换参考音频文件"

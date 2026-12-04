@@ -1,6 +1,7 @@
 //! dramaxis-subtitle · vad — 语音端点检测（Voice Activity Detection）
 
 use crate::SubtitleError;
+use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
 
 /// VAD 配置参数
 #[derive(Debug, Clone)]
@@ -36,55 +37,59 @@ pub async fn detect_segments(
     config: &VadConfig,
 ) -> Result<Vec<SpeechSegment>, SubtitleError> {
     if audio_path.exists() {
-        if let Ok(output) = tokio::process::Command::new("ffmpeg")
-            .args([
-                "-i",
-                &audio_path.to_string_lossy(),
-                "-af",
-                &format!(
-                    "silencedetect=noise={}dB:d=0.2",
-                    config.silence_threshold_db
-                ),
-                "-f",
-                "null",
-                "-",
-            ])
-            .output()
-            .await
-        {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let mut segments = Vec::new();
-            let mut current_speech_start = 0u64;
+        let cancel = CancelToken::new();
+        let _permit = MediaScheduler::global()
+            .acquire_cancellable(ResourceSlot::Ffmpeg, &cancel)
+            .await;
+        let mut cmd = tokio::process::Command::new("ffmpeg");
+        cmd.args([
+            "-i",
+            &audio_path.to_string_lossy(),
+            "-af",
+            &format!(
+                "silencedetect=noise={}dB:d=0.2",
+                config.silence_threshold_db
+            ),
+            "-f",
+            "null",
+            "-",
+        ]);
+        if _permit.is_some() {
+            if let Ok(Some(output)) = cancel.run_command(&mut cmd).await {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let mut segments = Vec::new();
+                let mut current_speech_start = 0u64;
 
-            for line in stderr.lines() {
-                if line.contains("silence_start:") {
-                    if let Some(pos) = line.find("silence_start:") {
-                        let rest = &line[pos + "silence_start:".len()..];
-                        let val_str = rest.split_whitespace().next().unwrap_or("0");
-                        if let Ok(sec) = val_str.parse::<f64>() {
-                            let end_ms = (sec * 1000.0) as u64;
-                            if end_ms > current_speech_start + config.min_segment_ms {
-                                segments.push(SpeechSegment {
-                                    start_ms: current_speech_start,
-                                    end_ms,
-                                });
+                for line in stderr.lines() {
+                    if line.contains("silence_start:") {
+                        if let Some(pos) = line.find("silence_start:") {
+                            let rest = &line[pos + "silence_start:".len()..];
+                            let val_str = rest.split_whitespace().next().unwrap_or("0");
+                            if let Ok(sec) = val_str.parse::<f64>() {
+                                let end_ms = (sec * 1000.0) as u64;
+                                if end_ms > current_speech_start + config.min_segment_ms {
+                                    segments.push(SpeechSegment {
+                                        start_ms: current_speech_start,
+                                        end_ms,
+                                    });
+                                }
+                            }
+                        }
+                    } else if line.contains("silence_end:") {
+                        if let Some(pos) = line.find("silence_end:") {
+                            let rest = &line[pos + "silence_end:".len()..];
+                            let val_str = rest.split_whitespace().next().unwrap_or("0");
+                            if let Ok(sec) = val_str.parse::<f64>() {
+                                current_speech_start = (sec * 1000.0) as u64;
                             }
                         }
                     }
-                } else if line.contains("silence_end:") {
-                    if let Some(pos) = line.find("silence_end:") {
-                        let rest = &line[pos + "silence_end:".len()..];
-                        let val_str = rest.split_whitespace().next().unwrap_or("0");
-                        if let Ok(sec) = val_str.parse::<f64>() {
-                            current_speech_start = (sec * 1000.0) as u64;
-                        }
-                    }
                 }
-            }
 
-            if !segments.is_empty() {
-                tracing::info!("FFmpeg silencedetect 提取了 {} 条语音片段", segments.len());
-                return Ok(segments);
+                if !segments.is_empty() {
+                    tracing::info!("FFmpeg silencedetect 提取了 {} 条语音片段", segments.len());
+                    return Ok(segments);
+                }
             }
         }
     }

@@ -1,72 +1,132 @@
 /**
- * dramaxis v1.3.0 · 生产工作台中央监视器与时间轴工作区 (ProductionWorkspace)
+ * dramaxis v1.4.0 · 单视频 6-Agent 中心创作舞台 (ProductionWorkspace)
  *
- * 核心升级:
- * - 采用 useTimelineDerivedClips 专属纯计算 Hook，消除重复繁重的分镜切片转换
- * - 居中专业视听监看台 (CinemaMonitor) 与 5 轨磁性时间轴 (MultiTrackTimeline)
- * - 响应式垂直 Splitter: 支持拖拽或预设档位调节监看台与时间轴纵向视口比例，自适应 1080P/2K/4K 屏幕
- * - 结合 usePlaybackStore 隔离 60fps 播放事件对全局侧边栏与表单的重渲染
- * - 结合 useWorkshopStore 提供声画对齐微调、B-roll、音轨和场景特征
- *
- * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * 核心定位 (P0-1):
+ * - 默认聚焦「单视频生产主干」：顶部常驻大画幅 CinemaMonitor 实时监看台 + 下方 SceneScriptStrip 分镜/字幕联动卡片流
+ * - 多集无时间线合集编排保留为顶部可选实验入口，不喧宾夺主
+ * - 通过 ConnectedCinemaMonitor 叶子容器严格隔离 60fps 播放时钟订阅
  */
 
-import { memo, useCallback, useState, useRef, useEffect } from "react";
-import { toast } from "sonner";
-import { CinemaMonitor } from "@components/prod/monitor";
-import { MultiTrackTimeline } from "@components/prod/timeline";
+import { memo, useCallback, useMemo, useState, useEffect } from "react";
+import { CinemaMonitor, type SubtitleStylePreset } from "@components/prod/monitor";
+import { CompilationStoryboard } from "@components/prod/compilation";
+import { SceneScriptStrip } from "@components/prod/strip";
 import { usePlaybackStore, useWorkshopStore } from "@dramaxis/core";
-import { pipelineIpc, type SceneVisualFeature } from "@dramaxis/ipc";
+import type { EpisodeSource, MediaFile } from "@dramaxis/ipc";
 import { useTimelineDerivedClips } from "@hooks/clips";
+import {
+  Button,
+  IconClapper,
+  IconFilm,
+  IconLayers,
+  IconPlus,
+} from "@dramaxis/ui";
 
 interface ProductionWorkspaceProps {
   hasUploadedVideo: boolean;
   mediaPath?: string | null;
   mediaDuration?: number;
+  mediaFiles?: MediaFile[];
   onImportVideo: () => void;
 }
+
+function fileBasename(filePath: string): string {
+  const parts = filePath.split(/[/\\]/);
+  return parts[parts.length - 1] || filePath;
+}
+
+const ConnectedCinemaMonitor = memo(function ConnectedCinemaMonitor({
+  hasUploadedVideo,
+  mediaPath,
+  voiceAudioPath,
+  voiceDuration,
+  bgmAudioPath,
+  bgmVolume,
+  bgmDuckingLevel,
+  enableAudioDucking,
+  subtitles,
+  subtitleStyle,
+  sceneCuts,
+  duration,
+  onImportVideo,
+  onDurationChange,
+}: {
+  hasUploadedVideo: boolean;
+  mediaPath: string | null;
+  voiceAudioPath: string | null;
+  voiceDuration: number;
+  bgmAudioPath: string | null;
+  bgmVolume: number;
+  bgmDuckingLevel: number;
+  enableAudioDucking: boolean;
+  subtitles: { id: string; text: string; start: number; duration: number }[];
+  subtitleStyle: SubtitleStylePreset;
+  sceneCuts: number[];
+  duration: number;
+  onImportVideo: () => void;
+  onDurationChange: (duration: number) => void;
+}) {
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const isPlaying = usePlaybackStore((s) => s.isPlaying);
+  const setCurrentTime = usePlaybackStore((s) => s.setCurrentTime);
+  const setIsPlaying = usePlaybackStore((s) => s.setIsPlaying);
+  const togglePlay = usePlaybackStore((s) => s.togglePlay);
+
+  return (
+    <div className="shrink-0 overflow-hidden rounded-2xl">
+      <CinemaMonitor
+        hasUploadedVideo={hasUploadedVideo}
+        mediaPath={mediaPath}
+        voiceAudioPath={voiceAudioPath}
+        voiceDuration={voiceDuration}
+        bgmAudioPath={bgmAudioPath}
+        bgmVolume={bgmVolume}
+        bgmDuckingLevel={bgmDuckingLevel}
+        enableAudioDucking={enableAudioDucking}
+        subtitles={subtitles}
+        subtitleStyle={subtitleStyle}
+        sceneCuts={sceneCuts}
+        isPlaying={isPlaying}
+        currentTime={currentTime}
+        duration={duration}
+        onTogglePlay={togglePlay}
+        onImportVideo={onImportVideo}
+        onTimeUpdate={setCurrentTime}
+        onDurationChange={onDurationChange}
+        onEnded={() => setIsPlaying(false)}
+      />
+    </div>
+  );
+});
 
 export const ProductionWorkspace = memo(function ProductionWorkspace({
   hasUploadedVideo,
   mediaPath,
   mediaDuration,
+  mediaFiles = [],
   onImportVideo,
 }: ProductionWorkspaceProps) {
-  // 1. 高频播放时钟状态隔离
-  const currentTime = usePlaybackStore((s) => s.currentTime);
   const duration = usePlaybackStore((s) => s.duration);
-  const isPlaying = usePlaybackStore((s) => s.isPlaying);
-  const setCurrentTime = usePlaybackStore((s) => s.setCurrentTime);
   const setDuration = usePlaybackStore((s) => s.setDuration);
-  const setIsPlaying = usePlaybackStore((s) => s.setIsPlaying);
-  const togglePlay = usePlaybackStore((s) => s.togglePlay);
-  const seek = usePlaybackStore((s) => s.seek);
 
-  // 保证主媒体时长就绪时第一时间同步时钟
   useEffect(() => {
     if (mediaDuration && mediaDuration > 0) {
       setDuration(mediaDuration);
     }
   }, [mediaDuration, setDuration]);
 
-  // 2. 工坊领域数据状态
   const sceneCuts = useWorkshopStore((s) => s.sceneCuts);
   const subtitleSegments = useWorkshopStore((s) => s.subtitleSegments);
   const voiceAudioPath = useWorkshopStore((s) => s.voiceAudioPath);
   const voiceDuration = useWorkshopStore((s) => s.voiceDuration);
   const bgmPath = useWorkshopStore((s) => s.bgmPath);
   const bgmVolume = useWorkshopStore((s) => s.bgmVolume);
+  const bgmDuckingLevel = useWorkshopStore((s) => s.bgmDuckingLevel);
   const enableAudioDucking = useWorkshopStore((s) => s.enableAudioDucking);
   const subtitleStyle = useWorkshopStore((s) => s.subtitleStyle);
-  const scriptText = useWorkshopStore((s) => s.scriptText);
   const alignmentPlan = useWorkshopStore((s) => s.alignmentPlan);
-  const isAligning = useWorkshopStore((s) => s.isAligning);
-  const setAlignmentPlan = useWorkshopStore((s) => s.setAlignmentPlan);
-  const setIsAligning = useWorkshopStore((s) => s.setIsAligning);
 
-  // 3. 时间轴派生数据下沉 (useTimelineDerivedClips)
-  const { parsedSceneCuts, videoClips, voiceClips } = useTimelineDerivedClips({
+  const { parsedSceneCuts } = useTimelineDerivedClips({
     sceneCuts,
     alignmentPlan,
     voiceAudioPath,
@@ -76,219 +136,173 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
     hasUploadedVideo,
   });
 
-  // 4. 监看台与时间轴纵向视口 Splitter 比例控制 (默认 42% 时间轴高度)
-  const [timelinePercent, setTimelinePercent] = useState<number>(42);
-  const [isDraggingSplitter, setIsDraggingSplitter] = useState<boolean>(false);
-  const workspaceRef = useRef<HTMLElement | null>(null);
+  // 默认常驻显示主监视台；支持收起或切换至实验性多集合集视图
+  const [stageMode, setStageMode] = useState<"single" | "compilation">("single");
+  const [monitorVisible, setMonitorVisible] = useState<boolean>(true);
+  const [excludedPaths, setExcludedPaths] = useState<Record<string, boolean>>(
+    {},
+  );
 
-  const handleSplitterMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDraggingSplitter(true);
+  const activeMedia = mediaFiles[0];
+  const selectedEpisodes: EpisodeSource[] = useMemo(() => {
+    return mediaFiles
+      .filter((m) => !excludedPaths[m.path])
+      .map((m, idx) => ({
+        episodeId: `ep-${idx + 1}`,
+        episodeIndex: idx + 1,
+        title: fileBasename(m.path),
+        filePath: m.path,
+        durationMs: Math.max(
+          10_000,
+          Math.round((m.duration_seconds || 60) * 1000),
+        ),
+      }));
+  }, [mediaFiles, excludedPaths]);
+
+  const toggleEpisode = useCallback((path: string) => {
+    setExcludedPaths((prev) => ({
+      ...prev,
+      [path]: !prev[path],
+    }));
   }, []);
 
-  useEffect(() => {
-    if (!isDraggingSplitter) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!workspaceRef.current) return;
-      const rect = workspaceRef.current.getBoundingClientRect();
-      const relativeY = e.clientY - rect.top;
-      const totalHeight = rect.height;
-      if (totalHeight <= 0) return;
-
-      const monitorRatio = relativeY / totalHeight;
-      const nextTimelinePercent = Math.max(
-        22,
-        Math.min(68, Math.round((1 - monitorRatio) * 100)),
-      );
-      setTimelinePercent(nextTimelinePercent);
-    };
-
-    const handleMouseUp = () => {
-      setIsDraggingSplitter(false);
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [isDraggingSplitter]);
-
-  // 语义与情绪双驱动声画对齐
-  const handleAutoAlign = useCallback(async () => {
-    if (sceneCuts.length === 0 || !scriptText.trim()) {
-      toast.warning("需同时具备镜头切片与剧本文案方可进行声画对齐");
-      return;
-    }
-    setIsAligning(true);
-    const toastId = toast.loading("正在执行语义与情绪双驱动声画对齐...");
-    try {
-      const rawScenes = sceneCuts
-        .map((sc) => sc.rawFeature)
-        .filter(Boolean) as SceneVisualFeature[];
-      const lines = scriptText
-        .split(/[\n。！？]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const plan = await pipelineIpc.alignScriptWithScenes(
-        rawScenes,
-        lines,
-        voiceDuration || duration,
-      );
-      setAlignmentPlan(plan);
-      toast.success(
-        `声画时空对齐完成！整体契合指数: ${plan.overallSyncScore.toFixed(0)}%`,
-        { id: toastId },
-      );
-    } catch (e) {
-      toast.error(`声画对齐失败: ${String(e)}`, { id: toastId });
-    } finally {
-      setIsAligning(false);
-    }
-  }, [
-    sceneCuts,
-    scriptText,
-    voiceDuration,
-    duration,
-    setAlignmentPlan,
-    setIsAligning,
-  ]);
-
   return (
-    <main
-      ref={workspaceRef}
-      className={`relative flex flex-col h-full border-r border-border bg-bg p-3 gap-2 overflow-hidden ${
-        isDraggingSplitter ? "select-none cursor-row-resize" : ""
-      }`}
-    >
-      {/* 上半部分: 居中专业视听监看台 */}
-      <div
-        className="flex-1 flex flex-col min-h-0 overflow-y-auto"
-        style={{ flexBasis: `${100 - timelinePercent}%` }}
-      >
-        <CinemaMonitor
+    <main className="relative flex flex-col h-full bg-bg p-3.5 gap-3 overflow-hidden">
+      {/* 顶部控制栏：单视频主摄状态 + 视图模式切换 */}
+      <div className="studio-panel flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold-muted text-gold">
+            <IconClapper size={13} />
+          </span>
+          <span className="text-xs font-bold text-text-primary shrink-0">
+            主创片源
+          </span>
+
+          {activeMedia ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                title={activeMedia.path}
+                className="max-w-[200px] truncate rounded-lg border border-border bg-surface-elevated px-2.5 py-0.5 text-[11px] font-semibold text-text-primary"
+              >
+                {fileBasename(activeMedia.path)}
+              </span>
+              {activeMedia.resolution && (
+                <span className="hidden sm:inline-block rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-muted tabular-nums">
+                  {activeMedia.resolution}
+                </span>
+              )}
+              {mediaFiles.length > 1 && (
+                <span className="rounded border border-gold/30 bg-gold-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-gold tabular-nums">
+                  共 {mediaFiles.length} 集
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] text-text-muted">
+              暂未导入原片素材
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            variant="secondary"
+            size="xs"
+            icon={<IconPlus size={12} />}
+            onClick={onImportVideo}
+          >
+            {hasUploadedVideo ? "追加/更换素材" : "导入视频素材"}
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => setMonitorVisible((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+              monitorVisible
+                ? "border-gold/45 bg-gold-muted text-gold shadow-[var(--studio-inset-highlight)]"
+                : "border-border bg-surface-elevated text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            <IconFilm size={12} />
+            <span>{monitorVisible ? "收起监看台" : "显示监看台"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStageMode((m) => (m === "single" ? "compilation" : "single"))
+            }
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+              stageMode === "compilation"
+                ? "border-ai/45 bg-ai-muted text-ai"
+                : "border-border bg-surface-elevated text-text-secondary hover:text-text-primary"
+            }`}
+            title="切换至实验性多集聚合合集解说工作区"
+          >
+            <IconLayers size={12} />
+            <span>
+              {stageMode === "compilation" ? "返回单视频主干" : "实验: 多集合集"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* 常驻大画幅专业监看台 */}
+      {monitorVisible && (
+        <ConnectedCinemaMonitor
           hasUploadedVideo={hasUploadedVideo}
           mediaPath={mediaPath ?? null}
           voiceAudioPath={voiceAudioPath}
           voiceDuration={voiceDuration}
           bgmAudioPath={bgmPath}
           bgmVolume={bgmVolume}
-          bgmDuckingLevel={0.18}
+          bgmDuckingLevel={bgmDuckingLevel}
           enableAudioDucking={enableAudioDucking}
           subtitles={subtitleSegments}
           subtitleStyle={subtitleStyle}
           sceneCuts={parsedSceneCuts}
-          isPlaying={isPlaying}
-          currentTime={currentTime}
           duration={duration}
-          onTogglePlay={togglePlay}
           onImportVideo={onImportVideo}
-          onTimeUpdate={setCurrentTime}
           onDurationChange={setDuration}
-          onEnded={() => setIsPlaying(false)}
         />
-      </div>
+      )}
 
-      {/* 中间: 响应式视口 Splitter 拖拽条与预设档位 */}
-      <div
-        onMouseDown={handleSplitterMouseDown}
-        className={`group relative flex items-center justify-between px-3 py-1 -my-0.5 rounded cursor-row-resize transition-all ${
-          isDraggingSplitter
-            ? "bg-gold/30 shadow-[0_0_12px_rgba(234,179,8,0.5)]"
-            : "hover:bg-surface-elevated border-y border-transparent hover:border-border/60"
-        }`}
-      >
-        <div className="flex items-center gap-1.5 text-[9px] font-mono text-text-muted">
-          <span className="w-1.5 h-1.5 rounded-full bg-gold/70" />
-          <span>布局调节 (时间轴 {timelinePercent}%)</span>
-        </div>
-
-        {/* 居中把手横线 */}
-        <div className="w-16 h-1 rounded-full bg-border group-hover:bg-gold/80 transition-colors" />
-
-        {/* 预设档位快捷键 */}
-        <div
-          className="flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            title="聚焦监视器 (30%)"
-            onClick={() => setTimelinePercent(30)}
-            className={`px-1.5 py-0.2 rounded text-[8px] font-mono border transition-all ${
-              timelinePercent <= 32
-                ? "bg-gold/20 border-gold text-gold"
-                : "border-border/60 text-text-muted hover:text-text-primary"
-            }`}
-          >
-            监视器优先
-          </button>
-          <button
-            type="button"
-            title="均衡模式 (42%)"
-            onClick={() => setTimelinePercent(42)}
-            className={`px-1.5 py-0.2 rounded text-[8px] font-mono border transition-all ${
-              timelinePercent > 32 && timelinePercent < 55
-                ? "bg-gold/20 border-gold text-gold"
-                : "border-border/60 text-text-muted hover:text-text-primary"
-            }`}
-          >
-            均衡
-          </button>
-          <button
-            type="button"
-            title="聚焦多轨时间轴 (58%)"
-            onClick={() => setTimelinePercent(58)}
-            className={`px-1.5 py-0.2 rounded text-[8px] font-mono border transition-all ${
-              timelinePercent >= 55
-                ? "bg-gold/20 border-gold text-gold"
-                : "border-border/60 text-text-muted hover:text-text-primary"
-            }`}
-          >
-            多轨精剪
-          </button>
-        </div>
-      </div>
-
-      {/* 下半部分: 5 轨专业磁性时间轴 */}
-      <div
-        className="flex flex-col min-h-0 rounded-2xl border border-border bg-surface overflow-hidden shadow-md"
-        style={{
-          flexBasis: `${timelinePercent}%`,
-          height: `${timelinePercent}%`,
-        }}
-      >
-        <div className="flex items-center justify-between border-b border-border px-4 py-2 bg-surface-elevated/50 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-text-primary">
-              5 轨毫秒级磁性时间轴 (MultiTrack Timeline)
-            </span>
-            <span className="rounded bg-surface border border-border px-1.5 py-0.2 font-mono text-[9px] text-gold font-bold">
-              &lt;18ms 吸附精度
-            </span>
-          </div>
-          <span className="font-mono text-[10px] text-text-muted">
-            V1 视频轨 · A1 配音轨 · A2 动态BGM · T1 智能字幕 · FX 特效
-          </span>
-        </div>
-
-        <div className="flex-1 overflow-hidden p-2 min-h-0">
-          <MultiTrackTimeline
-            currentTime={currentTime}
-            durationSeconds={duration}
-            isPlaying={isPlaying}
-            onSeek={seek}
-            onTogglePlay={togglePlay}
-            subtitleClips={subtitleSegments}
-            alignmentPlan={alignmentPlan}
-            onAutoAlign={handleAutoAlign}
-            isAligning={isAligning}
-            voiceClips={voiceClips}
-            videoClips={videoClips}
+      {/* 下方视口：默认单视频分镜/字幕联动流；切入实验多集模式才显示多集池与合集面板 */}
+      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-3">
+        {stageMode === "single" ? (
+          <SceneScriptStrip
+            hasUploadedVideo={hasUploadedVideo}
+            onImportVideo={onImportVideo}
           />
-        </div>
+        ) : (
+          <>
+            {mediaFiles.length > 0 && (
+              <div className="studio-panel flex flex-wrap items-center gap-1.5 rounded-2xl p-3">
+                <span className="text-[11px] font-semibold text-text-secondary mr-1">
+                  参与合集 ({selectedEpisodes.length}/{mediaFiles.length}):
+                </span>
+                {mediaFiles.map((m, idx) => {
+                  const checked = !excludedPaths[m.path];
+                  return (
+                    <button
+                      key={m.path}
+                      type="button"
+                      onClick={() => toggleEpisode(m.path)}
+                      className={`rounded-lg border px-2 py-0.5 text-[11px] transition-all cursor-pointer ${
+                        checked
+                          ? "border-gold/45 bg-gold-muted text-gold font-semibold"
+                          : "border-border bg-surface-elevated text-text-muted opacity-65"
+                      }`}
+                    >
+                      第 {idx + 1} 集 · {fileBasename(m.path)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <CompilationStoryboard episodes={selectedEpisodes} />
+          </>
+        )}
       </div>
     </main>
   );

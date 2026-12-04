@@ -1,6 +1,6 @@
-/** dramaxis v1.3.0 · 剧枢 · 设计系统
- * 主题系统：支持 Cinematic Darkroom (黑金调光室) 与 Light Mode (极简浅色模式)
- * 完美消除跨主题样式穿透与重叠冲突
+/** dramaxis v1.4.0 · 剧枢 · Studio Design System
+ * 融合 Linear 极简分层、Final Cut Pro 工作室质感与 DaVinci Resolve 调光美学
+ * 支持 Obsidian Darkroom (曜石黑金) 与 Ivory Studio (晨雾暖象牙) 双主题
  */
 
 @import "tailwindcss";
@@ -12,6 +12,8 @@
   --color-surface-overlay: var(--color-surface-overlay);
   --color-surface-muted: var(--color-surface-muted);
   --color-border: var(--color-border);
+  --color-border-subtle: var(--color-border-subtle);
+  --color-border-strong: var(--color-border-strong);
   --color-border-focus: var(--color-border-focus);
 
   --color-gold: var(--color-gold);
@@ -22,71 +24,140 @@
   --color-amber: var(--color-amber);
   --color-amber-muted: var(--color-amber-muted);
 
+  --color-ai: var(--color-ai);
+  --color-ai-muted: var(--color-ai-muted);
+
   --color-text-primary: var(--color-text-primary);
   --color-text-secondary: var(--color-text-secondary);
   --color-text-muted: var(--color-text-muted);
   --color-text-inverse: var(--color-text-inverse);
 }
 
-/* ── 默认 (Dark Mode / 电影调光室黑金) 设计令牌 ─────────────────── */
+/* ── 默认 (Dark Mode / Obsidian Darkroom 曜石黑金调光室) ─────────── */
 :root {
-  --color-bg: #0d0d0f; /* 全局底色 */
-  --color-surface: #161619; /* 卡片/面板 */
-  --color-surface-elevated: #1e1e22; /* 悬浮/激活态 */
-  --color-surface-overlay: #252529; /* 下拉/弹窗 */
-  --color-surface-muted: rgba(255, 255, 255, 0.04);
-  --color-border: #2a2a2f; /* 分割线 */
-  --color-border-focus: rgba(245, 200, 66, 0.5);
+  --color-bg: #08090d;
+  --color-surface: #11131a;
+  --color-surface-elevated: #171a24;
+  --color-surface-overlay: #1f2330;
+  --color-surface-muted: rgba(255, 255, 255, 0.038);
 
-  --color-gold: #f5c842; /* 暖金高亮 */
-  --color-gold-hover: #f9d76b;
-  --color-gold-muted: rgba(245, 200, 66, 0.15);
-  --color-gold-glow: rgba(245, 200, 66, 0.25);
+  --color-border: rgba(255, 255, 255, 0.085);
+  --color-border-subtle: rgba(255, 255, 255, 0.048);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border-focus: rgba(244, 198, 72, 0.55);
 
-  --color-amber: #e8933a;
-  --color-amber-muted: rgba(232, 147, 58, 0.15);
+  --color-gold: #f3c64f;
+  --color-gold-hover: #f9d978;
+  --color-gold-muted: rgba(243, 198, 79, 0.13);
+  --color-gold-glow: rgba(243, 198, 79, 0.24);
 
-  --color-text-primary: #f0ede8; /* 奶白主字 */
-  --color-text-secondary: #b0aca6; /* 灰色副字 */
-  --color-text-muted: #6b6760; /* 占位符/禁用字 */
-  --color-text-inverse: #0d0d0f;
+  --color-amber: #e29336;
+  --color-amber-muted: rgba(226, 147, 54, 0.14);
 
-  --topbar-bg: rgba(13, 13, 15, 0.95);
-  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --color-ai: #38bdf8;
+  --color-ai-muted: rgba(56, 189, 248, 0.12);
+
+  --color-text-primary: #eef0f5;
+  --color-text-secondary: #9aa1b2;
+  --color-text-muted: #5d6477;
+  --color-text-inverse: #090a0e;
+
+  --btn-primary-bg: linear-gradient(135deg, #f8d878 0%, #e4aa2e 100%);
+  --btn-primary-text: #0b0c10;
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 16px -4px rgba(243, 198, 79, 0.32);
+
+  --topbar-bg: rgba(17, 19, 26, 0.84);
+  --studio-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.48),
+    0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --grid-line-color: rgba(255, 255, 255, 0.03);
+  --range-track: rgba(255, 255, 255, 0.12);
 
   color-scheme: dark;
 }
 
-/* ── 亮色主题 (Light Mode) 珍珠暖琥珀 ─────────────────── */
+/* ── 亮色主题 (Light Mode / Ivory Studio 晨雾暖象牙工作室) ─────────── */
 html[data-theme="light"] {
-  --color-bg: #f8f8fc; /* 柔和珍珠浅灰底色 */
-  --color-surface: #ffffff; /* 纯白卡片 */
-  --color-surface-elevated: #f0f0f6; /* 悬浮浅灰 */
+  --color-bg: #f3f4f7;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #f6f7fa;
   --color-surface-overlay: #ffffff;
-  --color-surface-muted: rgba(0, 0, 0, 0.03);
-  --color-border: #e2e2e8; /* 纤细浅灰色边框 */
-  --color-border-focus: rgba(217, 119, 6, 0.5);
+  --color-surface-muted: rgba(15, 23, 42, 0.035);
 
-  --color-gold: #d97706; /* 暖琥珀金 */
-  --color-gold-hover: #b45309;
-  --color-gold-muted: rgba(217, 119, 6, 0.12);
-  --color-gold-glow: rgba(217, 119, 6, 0.25);
+  --color-border: rgba(15, 23, 42, 0.085);
+  --color-border-subtle: rgba(15, 23, 42, 0.048);
+  --color-border-strong: rgba(15, 23, 42, 0.16);
+  --color-border-focus: rgba(184, 115, 9, 0.45);
 
-  --color-amber: #d97706;
-  --color-amber-muted: rgba(217, 119, 6, 0.12);
+  /* 克制的高级鎏金古铜调（避免刺眼霓虹橙） */
+  --color-gold: #b87309;
+  --color-gold-hover: #965b04;
+  --color-gold-muted: rgba(184, 115, 9, 0.1);
+  --color-gold-glow: rgba(184, 115, 9, 0.18);
 
-  --color-text-primary: #0f172a; /* 石板深黑主字 */
-  --color-text-secondary: #475569; /* 深灰副字 */
-  --color-text-muted: #94a3b8; /* 柔和禁用字 */
+  --color-amber: #c97d10;
+  --color-amber-muted: rgba(201, 125, 16, 0.1);
+
+  --color-ai: #0284c7;
+  --color-ai-muted: rgba(2, 132, 199, 0.09);
+
+  --color-text-primary: #11141d;
+  --color-text-secondary: #4a5568;
+  --color-text-muted: #8490a3;
   --color-text-inverse: #ffffff;
 
-  --topbar-bg: rgba(255, 255, 255, 0.92);
-  --card-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  /* 浅色模式下主按钮采用 Linear / Final Cut 建筑级曜石黑铬，配细腻高光 */
+  --btn-primary-bg: linear-gradient(180deg, #232734 0%, #11131a 100%);
+  --btn-primary-text: #ffffff;
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 6px rgba(17, 19, 26, 0.16),
+    0 8px 20px -6px rgba(17, 19, 26, 0.24);
+
+  --topbar-bg: rgba(255, 255, 255, 0.88);
+  --studio-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --card-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -8px rgba(15, 23, 42, 0.08);
+  --grid-line-color: rgba(15, 23, 42, 0.035);
+  --range-track: rgba(15, 23, 42, 0.11);
 
   color-scheme: light;
 }
 
-/* ── 全局基础 ─────────────────────────────────── */
+/* ── 浅色模式下自适应高对比状态色微调 ───────────────────────────── */
+html[data-theme="light"] .text-emerald-400,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-200 {
+  color: #059669;
+}
+
+html[data-theme="light"] .text-sky-400,
+html[data-theme="light"] .text-sky-300 {
+  color: #0284c7;
+}
+
+html[data-theme="light"] .text-violet-400,
+html[data-theme="light"] .text-indigo-200,
+html[data-theme="light"] .text-indigo-100 {
+  color: #6d28d9;
+}
+
+html[data-theme="light"] .text-amber-400,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-200 {
+  color: #b45309;
+}
+
+html[data-theme="light"] .text-red-400,
+html[data-theme="light"] .text-red-300 {
+  color: #dc2626;
+}
+
+/* ── 全局基础与字体排版 ─────────────────────────────────────────── */
 *,
 *::before,
 *::after {
@@ -103,172 +174,268 @@ body,
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   transition:
-    background-color 200ms ease,
-    color 200ms ease;
+    background-color 180ms ease,
+    color 180ms ease;
 }
 
 body {
   font-family:
     "Inter",
+    "SF Pro Display",
     "Noto Sans SC",
     "PingFang SC",
     "Microsoft YaHei",
     system-ui,
     -apple-system,
     sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-size: 13px;
+  line-height: 1.55;
 }
 
-/* ── 滚动条 ───────────────────────────────────── */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 极简隐形滚动条 ─────────────────────────────────────────────── */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--color-surface);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--color-border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-muted);
 }
 
-/* ── 输入框统一适配 ────────────────────────────── */
-input,
+/* ── 输入框与文本框规范 ─────────────────────────────────────────── */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 textarea {
   background-color: var(--color-surface-elevated);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  padding: 8px 12px;
+  padding: 7px 11px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   outline: none;
+  box-shadow: var(--studio-inset-highlight);
   transition:
-    border-color 150ms ease,
-    background-color 150ms ease;
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-input:focus,
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
 textarea:focus {
   border-color: var(--color-gold);
-  box-shadow: 0 0 0 3px var(--color-gold-muted);
+  background-color: var(--color-surface);
+  box-shadow: 0 0 0 2.5px var(--color-gold-muted);
 }
 
-/* ── 重构自定义下拉选择框 (Modern Glassmorphic Select Dropdown) ─── */
+/* ── 精密硬件级 Range 推子滑块 ─────────────────────────────────── */
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--range-track);
+  border: none;
+  padding: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  border: 2px solid var(--color-surface);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--color-gold-glow);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.32),
+    0 0 0 3px var(--color-gold-muted);
+}
+
+/* ── Studio 复选框 ──────────────────────────────────────────────── */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface-elevated);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+  transition: transform 120ms ease-in-out;
+  background-color: var(--color-text-inverse);
+}
+
+input[type="checkbox"]:checked {
+  background: var(--color-gold);
+  border-color: var(--color-gold);
+}
+
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+/* ── 精密下拉选择框 ─────────────────────────────────────────────── */
 select {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23F5C842'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E") !important;
-  background-repeat: no-repeat !important;
-  background-position: right 12px center !important;
-  background-size: 14px 14px !important;
-  padding-right: 36px !important;
-  padding-left: 14px !important;
-  background-color: var(--color-surface-elevated) !important;
-  color: var(--color-text-primary) !important;
-  border: 1px solid var(--color-border) !important;
-  border-radius: 12px !important;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239aa0ae'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 13px 13px;
+  padding: 6px 32px 6px 11px;
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   font-family: inherit;
-  font-size: 13px !important;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   outline: none;
-  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--studio-inset-highlight);
+  transition:
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 select:hover {
-  border-color: var(--color-gold) !important;
-  background-color: var(--color-surface-overlay) !important;
-  box-shadow: 0 0 12px var(--color-gold-glow) !important;
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface-overlay);
 }
 
 select:focus {
-  border-color: var(--color-gold) !important;
-  box-shadow: 0 0 0 3px var(--color-gold-muted) !important;
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 2.5px var(--color-gold-muted);
 }
 
 select option {
-  background-color: var(--color-surface, #161619) !important;
-  color: var(--color-text-primary, #f0ede8) !important;
-  padding: 10px 14px;
-  font-size: 13px;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  padding: 8px 12px;
 }
 
 html[data-theme="light"] select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23D97706'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E") !important;
-  background-color: #ffffff !important;
-  color: #18181b !important;
-  border-color: #d1d1d8 !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%234a5568'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-color: var(--color-surface);
 }
 
-html[data-theme="light"] select option {
-  background-color: #ffffff !important;
-  color: #18181b !important;
-}
-
-/* ── 文字选择 ─────────────────────────────────── */
+/* ── 文字选择 ───────────────────────────────────────────────────── */
 ::selection {
   background: var(--color-gold-muted);
   color: var(--color-gold);
 }
 
-/* ── 玻片态与高质感面板类名 (Glassmorphism & Gold Glow) ─── */
-.glass-panel {
+/* ── Studio 高级面板与微交互工具类 ───────────────────────────────── */
+.studio-panel {
   background: var(--color-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border);
+  box-shadow: var(--studio-inset-highlight), var(--card-shadow);
+}
+
+.studio-grid-bg {
+  background-image:
+    radial-gradient(circle at 1px 1px, var(--grid-line-color) 1.2px, transparent 0);
+  background-size: 22px 22px;
+}
+
+.glass-panel {
+  background: var(--topbar-bg);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--studio-inset-highlight);
 }
 
 .glass-card {
-  background: var(--color-surface-elevated);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--studio-inset-highlight), 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition:
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    transform 160ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .glass-card:hover {
-  border-color: rgba(245, 200, 66, 0.4);
-  box-shadow: 0 4px 20px rgba(245, 200, 66, 0.12);
-  transform: translateY(-2px);
-}
-
-html[data-theme="light"] .glass-card:hover {
-  border-color: rgba(217, 119, 6, 0.4);
-  box-shadow: 0 4px 20px rgba(217, 119, 6, 0.1);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--studio-inset-highlight), var(--card-shadow);
+  transform: translateY(-1px);
 }
 
 .gold-glow-border {
-  border: 1px solid var(--color-gold);
-  box-shadow: 0 0 16px var(--color-gold-glow);
+  border: 1px solid rgba(243, 198, 79, 0.45);
+  box-shadow:
+    var(--studio-inset-highlight),
+    0 0 18px -4px var(--color-gold-glow);
 }
 
 .btn-gold {
-  background: linear-gradient(to right, var(--color-gold), var(--color-amber));
-  color: var(--color-text-inverse);
-  box-shadow: 0 0 16px var(--color-gold-glow);
-  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
+  transition:
+    filter 140ms ease,
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 140ms ease;
 }
 
 .btn-gold:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.06);
 }
 
 .btn-gold:active {
-  transform: scale(0.96);
+  transform: scale(0.985);
 }
 
 .text-gradient-gold {
-  background: linear-gradient(to right, var(--color-gold), var(--color-amber));
+  background: linear-gradient(110deg, var(--color-gold-hover) 0%, var(--color-gold) 48%, var(--color-amber) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -285,5 +452,5 @@ html[data-theme="light"] .glass-card:hover {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

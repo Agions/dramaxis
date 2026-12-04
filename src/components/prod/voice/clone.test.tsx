@@ -29,7 +29,7 @@ describe("CloneReferenceCard", () => {
         onRefAudioPathChange={onRefAudioPathChange}
       />,
     );
-    expect(screen.getByText("🧬 5 秒参考音频零样本克隆")).toBeInTheDocument();
+    expect(screen.getByText("5 秒参考音频零样本克隆")).toBeInTheDocument();
     expect(
       screen.getByText("导入一段 5~10 秒的主角无杂音干声音频"),
     ).toBeInTheDocument();

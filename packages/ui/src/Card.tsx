@@ -15,13 +15,13 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 transition-all duration-200 ${
+      className={`rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--studio-inset-highlight),var(--card-shadow)] transition-all duration-150 ${
         glow
-          ? "shadow-[0_0_24px_var(--color-gold-glow)] border-[var(--color-gold)]/40"
-          : "shadow-sm"
+          ? "border-[var(--color-gold)]/45 shadow-[var(--studio-inset-highlight),0_0_24px_-6px_var(--color-gold-glow)]"
+          : ""
       } ${
         interactive
-          ? "cursor-pointer hover:border-[var(--color-gold)]/50 hover:bg-[var(--color-surface-elevated)] hover:translate-y-[-1px] active:translate-y-[0px]"
+          ? "cursor-pointer hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-elevated)] hover:-translate-y-[1px] active:translate-y-0"
           : ""
       } ${className}`}
       {...props}

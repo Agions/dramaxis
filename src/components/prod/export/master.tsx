@@ -6,6 +6,7 @@
  */
 
 import { memo } from "react";
+import { IconLayers, IconSparkles } from "@dramaxis/ui";
 import type { DedupIntensity, PreFlightDedupReport, SubtitleMaskMode } from "@dramaxis/ipc";
 
 export interface DedupMatrixCardProps {
@@ -110,34 +111,38 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
   return (
     <>
       {/* 多平台母带定制与微调参数 */}
-      <div className="rounded-xl border border-border bg-bg p-3 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-text-primary">
+      <div className="rounded-xl border border-border bg-bg p-3 space-y-3 shadow-[var(--studio-inset-highlight)]">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-text-primary leading-snug min-w-0">
               多平台母带定制与微调 (Mastering)
             </span>
-            <span className="rounded bg-gold/15 px-1 py-0.2 text-[8px] font-mono text-gold font-bold">
+            <span className="shrink-0 whitespace-nowrap rounded-md border border-gold/30 bg-gold-muted px-1.5 py-0.5 text-[9.5px] font-mono font-semibold text-gold">
+              AI 自动应用
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 whitespace-nowrap rounded bg-surface-elevated border border-border px-1.5 py-0.5 text-[9px] font-mono text-text-secondary font-semibold">
               8 项音画微调
             </span>
           </div>
-          <span className="text-[9px] font-mono text-gold">AI 自动应用</span>
         </div>
 
         {/* 预设方案切换 */}
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-1.5">
           {presets.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => onApplyPreset(preset.id)}
-              className={`rounded border p-1 text-center transition-all cursor-pointer ${
+              className={`min-w-0 rounded-lg border p-1.5 text-center transition-all cursor-pointer ${
                 dedupIntensity === preset.id
-                  ? "border-gold bg-gold/15 text-gold font-bold"
-                  : "border-border bg-surface text-text-secondary hover:border-gold/50"
+                  ? "border-gold/55 bg-gold-muted text-gold font-bold shadow-[var(--studio-inset-highlight)]"
+                  : "border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary"
               }`}
             >
-              <div className="text-[10px]">{preset.label}</div>
-              <div className="text-[8px] opacity-70">{preset.desc}</div>
+              <div className="text-[10.5px] font-semibold whitespace-nowrap truncate">{preset.label}</div>
+              <div className="text-[9px] opacity-75 whitespace-nowrap truncate mt-0.5">{preset.desc}</div>
             </button>
           ))}
         </div>
@@ -358,11 +363,11 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
         </div>
 
         {/* 发布前原创度与平台合规自检 Preflight 报告卡片 */}
-        <div className="rounded-lg border border-border/70 bg-surface/60 p-2.5 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs">🛡️</span>
-              <span className="text-[11px] font-bold text-text-primary">
+        <div className="rounded-lg border border-border bg-surface/75 p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <IconSparkles size={13} className="shrink-0 text-gold" />
+              <span className="text-[11px] font-semibold text-text-primary leading-snug">
                 发布前原创度与合规体检 (Preflight Check)
               </span>
             </div>
@@ -371,7 +376,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 type="button"
                 disabled={isEvaluatingPreflight}
                 onClick={onRunPreflight}
-                className="rounded border border-border bg-surface-elevated px-2 py-0.5 text-[10px] font-bold text-text-primary transition hover:border-gold active:scale-95 disabled:opacity-50"
+                className="shrink-0 whitespace-nowrap rounded-md border border-border bg-surface-elevated px-2 py-1 text-[10px] font-semibold text-text-primary transition hover:border-gold hover:text-gold active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {isEvaluatingPreflight ? "评估中..." : "🔍 立即体检"}
               </button>
@@ -428,19 +433,19 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
       </div>
 
       {/* 多版本母带批量渲染任务池 */}
-      <div className="rounded-xl border border-gold/40 bg-surface p-3 space-y-2.5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs">⚡</span>
-            <span className="text-xs font-bold text-text-primary">
+      <div className="rounded-xl border border-gold/40 bg-surface p-3 space-y-2.5 shadow-[var(--studio-inset-highlight)]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <IconLayers size={14} className="shrink-0 text-gold" />
+            <span className="text-xs font-bold text-text-primary truncate">
               多版本母带批量导出 (Multi-Variant Export)
             </span>
           </div>
-          <span className="text-[9px] font-mono text-gold font-bold">
+          <span className="shrink-0 whitespace-nowrap text-[9.5px] font-mono text-gold font-semibold">
             多渠道差异微调
           </span>
         </div>
-        <p className="text-[10px] text-text-muted leading-relaxed">
+        <p className="text-[10.5px] text-text-muted leading-relaxed">
           基于当前工程自动生成多份针对不同发布渠道微调的母带成品，分别适配微缩放构图、声调微调与胶片质感。
         </p>
 
@@ -448,7 +453,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
           <div className="rounded-lg border border-gold/30 bg-bg p-2 space-y-1.5">
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-gold">{fissionMessage || "正在批量导出多版本母带..."}</span>
-              <span className="font-mono font-bold text-gold">{fissionProgress}%</span>
+              <span className="font-mono font-bold text-gold tabular-nums">{fissionProgress}%</span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-surface-elevated overflow-hidden">
               <div
@@ -460,17 +465,17 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
         )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-1 text-[10px] text-text-secondary">
-            <span>生成份数:</span>
+          <div className="flex items-center gap-1 text-[10px] text-text-secondary shrink-0">
+            <span className="whitespace-nowrap">份数:</span>
             {[3, 5, 10].map((num) => (
               <button
                 key={num}
                 type="button"
                 onClick={() => onFissionCountChange(num)}
-                className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold border transition-all cursor-pointer ${
+                className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold border whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                   fissionCount === num
-                    ? "border-gold bg-gold/20 text-gold"
-                    : "border-border bg-bg text-text-muted hover:border-gold/40"
+                    ? "border-gold/55 bg-gold-muted text-gold"
+                    : "border-border bg-bg text-text-muted hover:border-border-strong"
                 }`}
               >
                 {num}份
@@ -481,7 +486,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
             type="button"
             disabled={isFissioning || isRendering}
             onClick={onBatchFission}
-            className="rounded-lg bg-gradient-to-r from-amber to-gold px-3 py-1.5 text-[11px] font-black text-zinc-950 transition-all hover:brightness-110 active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="btn-gold shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 cursor-pointer"
           >
             {isFissioning ? "母带批量压制中..." : `批量导出 ${fissionCount} 份母带`}
           </button>

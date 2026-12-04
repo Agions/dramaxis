@@ -33,7 +33,7 @@ impl OpenAiTtsEngine {
     pub fn new(opts: OpenAiTtsOptions) -> Self {
         Self {
             opts,
-            client: reqwest::Client::new(),
+            client: dramaxis_core::http::shared_http_client().clone(),
         }
     }
 }

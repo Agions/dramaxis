@@ -8,20 +8,28 @@
  * - 缓存 5s (frontend 频繁 query 时降级 IPC 调用)
  */
 
-import { invoke } from "@tauri-apps/api/core";
 import {
   useQuery,
   type UseQueryOptions,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { CommandResultOf, IpcCommand, DramaxisError } from "@dramaxis/ipc";
+import {
+  asDramaxisError,
+  callIpc,
+  type CommandArgs,
+  type CommandResultOf,
+  type DramaxisError,
+  type IpcCommand,
+} from "@dramaxis/ipc";
 
 export interface UseTauriQueryOptions<C extends IpcCommand> extends Omit<
   UseQueryOptions<CommandResultOf<C>, DramaxisError, CommandResultOf<C>>,
   "queryKey" | "queryFn"
 > {
   command: C;
-  args?: Record<string, unknown>;
+  args?: CommandArgs<C> extends void
+    ? Record<string, unknown>
+    : CommandArgs<C> | Record<string, unknown>;
   queryKeyPrefix: string;
 }
 
@@ -33,21 +41,13 @@ export function useTauriQuery<C extends IpcCommand>(
     queryKey: [queryKeyPrefix, command, args] as const,
     queryFn: async () => {
       try {
-        return await invoke<CommandResultOf<C>>(command, args ?? {});
+        const invokeTyped = callIpc as (
+          cmd: C,
+          payload?: Record<string, unknown>,
+        ) => Promise<CommandResultOf<C>>;
+        return await invokeTyped(command, args as Record<string, unknown> | undefined);
       } catch (err) {
-        if (
-          err &&
-          typeof err === "object" &&
-          "kind" in err &&
-          "message" in err &&
-          typeof (err as { kind: unknown }).kind === "string"
-        ) {
-          throw err as DramaxisError;
-        }
-        throw {
-          kind: "other",
-          message: err instanceof Error ? err.message : String(err),
-        } satisfies DramaxisError;
+        throw asDramaxisError(err);
       }
     },
     retry: false,

@@ -7,7 +7,7 @@
 
 import { memo, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState } from "@dramaxis/ui";
+import { EmptyState, IconFilm } from "@dramaxis/ui";
 import { detectIpc, type SceneVisualFeature } from "@dramaxis/ipc";
 
 export interface SceneCut {
@@ -15,6 +15,7 @@ export interface SceneCut {
   time: string;
   tag: string;
   emotion: string;
+  cutSec?: number;
   conflictScore?: number;
   motionIntensity?: number;
   visualSummary?: string;
@@ -32,8 +33,8 @@ function parseStartSeconds(cut: SceneCut): number {
   if (cut.rawFeature?.startTime !== undefined) {
     return cut.rawFeature.startTime;
   }
-  if (typeof (cut as any).cutSec === "number") {
-    return (cut as any).cutSec;
+  if (typeof cut.cutSec === "number") {
+    return cut.cutSec;
   }
   const match = /^(\d+):(\d+)/.exec(cut.time);
   if (match && match[1] && match[2]) {
@@ -136,24 +137,22 @@ export const SceneCutsList = memo(function SceneCutsList({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-            Scene-RAG 镜头切片 ({sceneCuts.length})
-          </span>
-        </div>
+    <div className="h-full flex-1 flex flex-col min-h-0">
+      <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+        <span className="text-[11px] font-bold tracking-tight text-text-secondary tabular-nums truncate">
+          Scene-RAG 镜头切片 ({sceneCuts.length})
+        </span>
         <button
           type="button"
           disabled={isDetecting}
           onClick={handleExtractCuts}
-          className="text-[10px] text-gold hover:underline disabled:opacity-50"
+          className="shrink-0 rounded-md border border-gold/30 bg-gold-muted px-2 py-0.5 text-[10px] font-semibold text-gold transition-colors hover:bg-gold hover:text-text-inverse disabled:opacity-50 cursor-pointer"
         >
           {isDetecting ? "⏳ 感知中..." : "🔄 视听感知分析"}
         </button>
       </div>
 
-      <div className="flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+      <div className="flex-1 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
         {sceneCuts.length > 0 ? (
           sceneCuts.map((cut) => {
             const conflict = cut.conflictScore ?? 50;
@@ -171,22 +170,22 @@ export const SceneCutsList = memo(function SceneCutsList({
                   const sec = parseStartSeconds(cut);
                   onSeek?.(sec);
                 }}
-                className="group flex flex-col gap-1 rounded-lg border border-border bg-bg p-2 transition-all hover:border-gold/60 cursor-pointer active:scale-[0.99]"
+                className="glass-card group flex flex-col gap-1 rounded-lg p-2 cursor-pointer active:scale-[0.99]"
                 title="点击跳转至此分镜监看"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-bold text-gold">
+                    <span className="font-mono text-[11px] font-bold text-gold tabular-nums">
                       #{cut.id}
                     </span>
-                    <span className="rounded bg-surface-elevated border border-border px-1.5 py-0.2 text-[8px] font-semibold text-text-secondary">
+                    <span className="rounded bg-surface-elevated border border-border px-1.5 py-0.2 text-[9px] font-medium text-text-secondary">
                       {cut.emotion}
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
                     {cut.conflictScore !== undefined && (
                       <span
-                        className={`rounded px-1.5 py-0.2 text-[8px] font-mono font-bold border ${conflictColor}`}
+                        className={`rounded px-1.5 py-0.2 text-[9px] font-mono font-semibold border tabular-nums ${conflictColor}`}
                         title="镜头冲突烈度指数"
                       >
                         🔥 冲突 {cut.conflictScore}%
@@ -200,10 +199,10 @@ export const SceneCutsList = memo(function SceneCutsList({
                 <div className="text-[11px] font-medium text-text-primary leading-tight">
                   {cut.tag}
                 </div>
-                <div className="flex items-center justify-between font-mono text-[9px] text-text-muted mt-0.5">
+                <div className="flex items-center justify-between font-mono text-[9.5px] text-text-muted mt-0.5 tabular-nums">
                   <span>{cut.time}</span>
                   {cut.motionIntensity !== undefined && (
-                    <span className="text-[8px] text-text-secondary">
+                    <span className="text-[9px] text-text-secondary">
                       ⚡ 动感 {cut.motionIntensity}
                     </span>
                   )}
@@ -213,7 +212,7 @@ export const SceneCutsList = memo(function SceneCutsList({
           })
         ) : (
           <EmptyState
-            icon="🎬"
+            icon={<IconFilm size={20} />}
             title="暂无 Scene-RAG 切片数据"
             description="载入视频后点击右上角「视听感知分析」提取镜头运动与情绪"
             className="my-auto p-4"

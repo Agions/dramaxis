@@ -40,7 +40,7 @@ const KIND_META: Record<
   },
   pause: {
     label: "气口停顿",
-    badgeClass: "bg-zinc-600/30 text-zinc-300 border-zinc-500/40",
+    badgeClass: "bg-surface-elevated text-text-secondary border-border",
   },
 };
 
@@ -122,23 +122,23 @@ export function TextBasedEditor({
   return (
     <div className="flex flex-col gap-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-text-muted">
-          共 <span className="font-semibold text-text">{segments.length}</span>{" "}
+        <div className="text-text-muted tabular-nums">
+          共 <span className="font-semibold text-text-primary">{segments.length}</span>{" "}
           段 · 预计总时长{" "}
-          <span className="font-semibold text-accent">{totalSec}s</span>
+          <span className="font-semibold text-gold">{totalSec}s</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => handleInsertKind("original_clip")}
-            className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/25"
+            className="rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-1 text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
           >
             + 原声金句
           </button>
           <button
             type="button"
             onClick={() => handleInsertKind("pause")}
-            className="rounded border border-zinc-600 bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-700"
+            className="rounded-md border border-border bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary hover:border-border-strong hover:text-text-primary transition-colors cursor-pointer"
           >
             + 气口停顿
           </button>
@@ -153,19 +153,19 @@ export function TextBasedEditor({
             <div
               key={seg.id}
               data-testid={`tbe-card-${seg.id}`}
-              className="rounded-lg border border-border/70 bg-surface/70 p-2.5 transition-colors hover:border-accent/50"
+              className="rounded-xl border border-border bg-surface p-2.5 transition-colors hover:border-gold/45"
             >
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${meta.badgeClass}`}
+                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${meta.badgeClass}`}
                   >
                     {meta.label}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSeek?.(seg.startSeconds ?? seg.sourceInSec ?? 0)}
-                    className="font-mono text-[10px] text-text-muted hover:text-accent"
+                    className="font-mono text-[10px] text-text-muted hover:text-gold transition-colors cursor-pointer"
                   >
                     ~{dur}s
                   </button>
@@ -177,7 +177,7 @@ export function TextBasedEditor({
                     aria-label="上移段落"
                     disabled={idx === 0}
                     onClick={() => handleMove(idx, -1)}
-                    className="rounded px-1.5 py-0.5 text-[10px] text-text-muted hover:bg-surface-hover disabled:opacity-30"
+                    className="rounded px-1.5 py-0.5 text-[10px] text-text-muted hover:bg-surface-elevated hover:text-text-primary disabled:opacity-30 cursor-pointer"
                   >
                     ↑
                   </button>
@@ -186,7 +186,7 @@ export function TextBasedEditor({
                     aria-label="下移段落"
                     disabled={idx === segments.length - 1}
                     onClick={() => handleMove(idx, 1)}
-                    className="rounded px-1.5 py-0.5 text-[10px] text-text-muted hover:bg-surface-hover disabled:opacity-30"
+                    className="rounded px-1.5 py-0.5 text-[10px] text-text-muted hover:bg-surface-elevated hover:text-text-primary disabled:opacity-30 cursor-pointer"
                   >
                     ↓
                   </button>
@@ -194,7 +194,7 @@ export function TextBasedEditor({
                     type="button"
                     aria-label="波纹删除段落"
                     onClick={() => handleDelete(seg.id)}
-                    className="rounded px-1.5 py-0.5 text-[10px] text-rose-400 hover:bg-rose-500/15"
+                    className="rounded px-1.5 py-0.5 text-[10px] text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                   >
                     删除
                   </button>
@@ -210,7 +210,7 @@ export function TextBasedEditor({
                   value={seg.text}
                   onChange={(e) => handleTextChange(seg.id, e.target.value)}
                   rows={2}
-                  className="w-full resize-none rounded border border-border/50 bg-bg/70 px-2 py-1 text-xs text-text focus:border-accent focus:outline-none"
+                  className="w-full resize-none rounded-lg px-2 py-1 text-xs"
                 />
               )}
             </div>

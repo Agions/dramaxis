@@ -4,16 +4,20 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::path_guard::{
+    allow_asset_dir, allow_asset_file, authorize_project_media, ensure_writable_target,
+};
 use dramaxis_core::domain::{Episode, MediaFile, Project, Series, StoryBible, Variant};
 use dramaxis_core::error::DramaxisError;
 use dramaxis_core::services::ProjectService;
 use dramaxis_core::AppContext;
 use dramaxis_storage::bundle::{create_bundle, open_bundle, redo_bundle, save_bundle, undo_bundle};
 use dramaxis_storage::db::{
-    init_database, list_episodes, list_series, list_variants, load_story_bible, save_episode,
-    save_series, save_story_bible, save_variant,
+    list_episodes, list_series, list_variants, load_story_bible, save_episode, save_series,
+    save_story_bible, save_variant, search_script_segments_fts, ScriptSegmentHit,
 };
-use rusqlite::Connection;
+use dramaxis_storage::remap::{NasPathRemapper, PathMappingRule};
+use dramaxis_storage::DbPool;
 use tauri::{Manager, State};
 
 /// 列举最近项目 (真实从 ProjectService 取)
@@ -46,15 +50,17 @@ pub async fn project_create_blank(
     let base_dir = project_dir(&app).map_err(|e| DramaxisError::Io(e.to_string()))?;
     let bundle_path = base_dir.join(format!("{}.dramaxis", proj.id));
 
-    // 1. 创建标准 .dramaxis 工程包与 SQLite 数据库
-    let _bundle = create_bundle(&bundle_path, &proj)
+    // 1. 创建标准 .dramaxis 工程包与 SQLite 数据库（在 blocking 线程池执行）
+    let bundle_path_clone = bundle_path.clone();
+    let proj_clone = proj.clone();
+    tokio::task::spawn_blocking(move || create_bundle(&bundle_path_clone, &proj_clone))
+        .await
+        .map_err(|e| DramaxisError::Project(format!("创建工程任务异常: {e}")))?
         .map_err(|e| DramaxisError::Project(format!("创建 .dramaxis 工程包失败: {e}")))?;
 
-    // 2. 建立兼容性本地目录骨架与 JSON 快照
+    // 2. 建立工程包内 media 软链接目录骨架（权威数据单写至 project.db）
     let media_dir = bundle_path.join("media");
     let _ = tokio::fs::create_dir_all(&media_dir).await;
-    let legacy_json = bundle_path.join("project.dramaxis.json");
-    let _ = write_project(&legacy_json, &proj).await;
 
     let svc = state
         .service::<ProjectService>()
@@ -71,13 +77,19 @@ pub async fn project_create_blank(
 /// 从指定路径加载 Project (原生支持 .dramaxis 包、遗留 .json / .splicr 自动无损迁移)
 #[tauri::command]
 pub async fn project_load(
+    app: tauri::AppHandle,
     path: String,
     state: State<'_, AppContext>,
 ) -> Result<ProjectRecord, DramaxisError> {
     let p = PathBuf::from(&path);
 
-    // 1. 优先尝试通过 .dramaxis 工程包加载（包含遗留 JSON 自动升级）
-    if let Ok((bundle, project)) = open_bundle(&p) {
+    // 1. 优先尝试通过 .dramaxis 工程包加载（包含遗留 JSON 自动升级，在 blocking 线程池执行）
+    let p_clone = p.clone();
+    if let Ok(Ok((bundle, project))) =
+        tokio::task::spawn_blocking(move || open_bundle(&p_clone)).await
+    {
+        allow_asset_dir(&app, &bundle.path, true);
+        authorize_project_media(&app, &project);
         if let Ok(svc) = state.service::<ProjectService>().await {
             svc.push_recent(bundle.path.clone()).await;
         }
@@ -102,6 +114,8 @@ pub async fn project_load(
     let proj: Project = serde_json::from_slice(&bytes)
         .map_err(|e| DramaxisError::Project(format!("解析项目文件失败: {e}")))?;
 
+    authorize_project_media(&app, &proj);
+
     if let Ok(svc) = state.service::<ProjectService>().await {
         svc.push_recent(fallback_file.clone()).await;
     }
@@ -115,19 +129,19 @@ pub async fn project_load(
 /// 把 Project 落盘到指定工程包或路径 (写入 SQLite WAL 事务并保存 Checkpoint)
 #[tauri::command]
 pub async fn project_save(path: String, project: Project) -> Result<(), DramaxisError> {
-    let p = PathBuf::from(&path);
+    let p = ensure_writable_target(Path::new(&path))?;
 
     // 1. 若为 .dramaxis 工程包或包含 project.db 的目录，使用 SQLite WAL 保存
     let is_bundle = p.extension().and_then(|ext| ext.to_str()) == Some("dramaxis")
         || p.join("project.db").exists();
 
     if is_bundle {
-        if let Err(e) = save_bundle(&p, &project, Some("手动保存")) {
-            tracing::warn!(err = %e, "SQLite 保存遇到警告，回退写入快照");
-        }
-        // 同步写一份兼容性 JSON 快照
-        let snapshot = p.join("project.dramaxis.json");
-        let _ = write_project(&snapshot, &project).await;
+        let p_clone = p.clone();
+        let proj_clone = project.clone();
+        tokio::task::spawn_blocking(move || save_bundle(&p_clone, &proj_clone, Some("手动保存")))
+            .await
+            .map_err(|e| DramaxisError::Project(format!("保存工程任务调度失败: {e}")))?
+            .map_err(|e| DramaxisError::Project(format!("写入 project.db 失败: {e}")))?;
         return Ok(());
     }
 
@@ -144,7 +158,10 @@ pub async fn project_undo(
     project_id: String,
 ) -> Result<Option<Project>, DramaxisError> {
     let p = PathBuf::from(&path);
-    undo_bundle(&p, &project_id).map_err(|e| DramaxisError::Project(format!("撤销失败: {e}")))
+    tokio::task::spawn_blocking(move || undo_bundle(&p, &project_id))
+        .await
+        .map_err(|e| DramaxisError::Project(format!("撤销任务异常: {e}")))?
+        .map_err(|e| DramaxisError::Project(format!("撤销失败: {e}")))
 }
 
 /// 执行工程包内的重做操作 (Redo)，重做前向历史检查点
@@ -154,7 +171,10 @@ pub async fn project_redo(
     project_id: String,
 ) -> Result<Option<Project>, DramaxisError> {
     let p = PathBuf::from(&path);
-    redo_bundle(&p, &project_id).map_err(|e| DramaxisError::Project(format!("重做失败: {e}")))
+    tokio::task::spawn_blocking(move || redo_bundle(&p, &project_id))
+        .await
+        .map_err(|e| DramaxisError::Project(format!("重做任务异常: {e}")))?
+        .map_err(|e| DramaxisError::Project(format!("重做失败: {e}")))
 }
 
 /// 删除指定路径的 Project 文件或工程包，并同步从最近工程列表中注销 (带严格路径边界安全校验)
@@ -193,6 +213,7 @@ pub async fn project_delete(
     }
 
     if p.is_file() {
+        DbPool::global().evict(&p);
         let _ = tokio::fs::remove_file(&p).await;
         // 仅当父目录确为 .dramaxis 或 .splicr 工程包时，才级联清理包目录
         if let Some(parent) = p.parent() {
@@ -202,6 +223,7 @@ pub async fn project_delete(
                 .map(|ext| ext == "dramaxis" || ext == "splicr")
                 .unwrap_or(false);
             if is_bundle {
+                DbPool::global().evict_prefix(parent);
                 let _ = tokio::fs::remove_dir_all(parent).await;
             }
         }
@@ -215,6 +237,7 @@ pub async fn project_delete(
             || p.join("project.dramaxis.json").exists();
 
         if is_bundle {
+            DbPool::global().evict_prefix(&p);
             let _ = tokio::fs::remove_dir_all(&p).await;
         } else {
             return Err(DramaxisError::InvalidInput(
@@ -229,13 +252,15 @@ pub async fn project_delete(
     Ok(())
 }
 
-/// 给现有 Project 追加一个素材 (前端素材页拖拽后调用，自动建立 Local-First 媒体软链接)
+/// 给现有 Project 追加一个素材 (前端素材页拖拽后调用，自动建立 Local-First 媒体软链接并授权 asset 协议访问)
 #[tauri::command]
 pub async fn project_add_media(
+    app: tauri::AppHandle,
     path: String,
     project: Project,
     media: MediaFile,
 ) -> Result<Project, DramaxisError> {
+    allow_asset_file(&app, &media.path);
     let p = PathBuf::from(&path);
     let mut proj = project;
 
@@ -270,12 +295,16 @@ pub async fn project_add_media(
     proj.media_files.push(media);
     proj.updated_at = chrono::Utc::now();
 
-    // 保存到工程包与快照
+    // 保存到工程包 project.db（或单文件兼容路径）
     let is_bundle = p.extension().and_then(|ext| ext.to_str()) == Some("dramaxis")
         || p.join("project.db").exists();
     if is_bundle {
-        let _ = save_bundle(&p, &proj, Some("添加素材"));
-        let _ = write_project(&p.join("project.dramaxis.json"), &proj).await;
+        let p_clone = p.clone();
+        let proj_clone = proj.clone();
+        tokio::task::spawn_blocking(move || save_bundle(&p_clone, &proj_clone, Some("添加素材")))
+            .await
+            .map_err(|e| DramaxisError::Project(format!("保存素材任务调度失败: {e}")))?
+            .map_err(|e| DramaxisError::Project(format!("写入 project.db 失败: {e}")))?;
     } else {
         write_project(&p, &proj)
             .await
@@ -285,26 +314,80 @@ pub async fn project_add_media(
     Ok(proj)
 }
 
-fn get_db_conn(
+pub(crate) fn resolve_db_path(
     app: &tauri::AppHandle,
     bundle_path: Option<&str>,
-) -> Result<Connection, DramaxisError> {
+) -> Result<PathBuf, DramaxisError> {
     if let Some(bp) = bundle_path {
         let p = PathBuf::from(bp);
-        let bundle = dramaxis_storage::bundle::DramaxisBundle::new(p);
-        bundle
-            .connect()
-            .map_err(|e| DramaxisError::Project(e.to_string()))
+        if p.file_name().and_then(|n| n.to_str()) == Some("project.dramaxis.json") {
+            if let Some(parent) = p.parent() {
+                return Ok(dramaxis_storage::bundle::DramaxisBundle::new(parent.to_path_buf()).db_path());
+            }
+        }
+        Ok(dramaxis_storage::bundle::DramaxisBundle::new(p).db_path())
     } else {
         let base_dir = project_dir(app).map_err(|e| DramaxisError::Io(e.to_string()))?;
-        let _ = std::fs::create_dir_all(&base_dir);
-        let db_path = base_dir.join("library.db");
-        let conn = Connection::open(&db_path)
-            .map_err(|e| DramaxisError::Project(format!("打开资料库数据库失败: {e}")))?;
-        init_database(&conn)
-            .map_err(|e| DramaxisError::Project(format!("初始化资料库数据库失败: {e}")))?;
-        Ok(conn)
+        Ok(base_dir.join("library.db"))
     }
+}
+
+/// 解析单项目数据库路径（用于 Agent 断点落盘与恢复）：
+/// 优先使用显式 `bundle_path`；否则按 `project_id` 定位 `<projects>/<id>.dramaxis/project.db`；
+/// 仅当项目尚未包化时回退至全局索引 `library.db`。
+pub(crate) fn resolve_project_db_path(
+    app: &tauri::AppHandle,
+    project_id: Option<&str>,
+    bundle_path: Option<&str>,
+) -> Result<PathBuf, DramaxisError> {
+    if let Some(bp) = bundle_path {
+        if !bp.trim().is_empty() {
+            return resolve_db_path(app, Some(bp));
+        }
+    }
+    if let Some(pid) = project_id {
+        if !pid.trim().is_empty() {
+            let base_dir = project_dir(app).map_err(|e| DramaxisError::Io(e.to_string()))?;
+            let candidate = base_dir.join(format!("{pid}.dramaxis"));
+            if candidate.is_dir() || candidate.join("project.db").exists() {
+                return Ok(dramaxis_storage::bundle::DramaxisBundle::new(candidate).db_path());
+            }
+        }
+    }
+    resolve_db_path(app, None)
+}
+
+/// 重映射工程内的 NAS / 局域网素材路径
+#[tauri::command]
+pub async fn project_remap_nas_paths(
+    project: Project,
+    rules: Vec<PathMappingRule>,
+    candidate_roots: Vec<String>,
+) -> Result<Project, DramaxisError> {
+    let mut project = project;
+    let candidate_paths: Vec<PathBuf> = candidate_roots.into_iter().map(PathBuf::from).collect();
+    let mut remapper = NasPathRemapper::new();
+    remapper.rules = rules;
+    remapper.remap_project(&mut project, &candidate_paths);
+    Ok(project)
+}
+
+/// 全局或按项目检索台词与黄金 Hook (FTS 检索)
+#[tauri::command]
+pub async fn project_search_script_segments(
+    app: tauri::AppHandle,
+    query: String,
+    project_id: Option<String>,
+    limit: Option<usize>,
+    bundle_path: Option<String>,
+) -> Result<Vec<ScriptSegmentHit>, DramaxisError> {
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    let limit_val = limit.unwrap_or(50);
+    DbPool::global()
+        .exec(db_path, move |conn| {
+            search_script_segments_fts(conn, &query, project_id.as_deref(), limit_val)
+        })
+        .await
 }
 
 /// 保存/更新剧集总括 (Series)
@@ -314,8 +397,10 @@ pub async fn project_series_save(
     series: Series,
     bundle_path: Option<String>,
 ) -> Result<(), DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    save_series(&conn, &series).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| save_series(conn, &series))
+        .await
 }
 
 /// 列出所有剧集 (Series)
@@ -324,8 +409,10 @@ pub async fn project_series_list(
     app: tauri::AppHandle,
     bundle_path: Option<String>,
 ) -> Result<Vec<Series>, DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    list_series(&conn).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, |conn| list_series(conn))
+        .await
 }
 
 /// 保存/更新设定集 (StoryBible)
@@ -335,8 +422,10 @@ pub async fn project_story_bible_save(
     bible: StoryBible,
     bundle_path: Option<String>,
 ) -> Result<(), DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    save_story_bible(&conn, &bible).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| save_story_bible(conn, &bible))
+        .await
 }
 
 /// 加载指定剧集的设定集 (StoryBible)
@@ -346,8 +435,10 @@ pub async fn project_story_bible_load(
     series_id: String,
     bundle_path: Option<String>,
 ) -> Result<Option<StoryBible>, DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    load_story_bible(&conn, &series_id).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| load_story_bible(conn, &series_id))
+        .await
 }
 
 /// 保存/更新单集分集拆条 (Episode)
@@ -357,8 +448,10 @@ pub async fn project_episode_save(
     episode: Episode,
     bundle_path: Option<String>,
 ) -> Result<(), DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    save_episode(&conn, &episode).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| save_episode(conn, &episode))
+        .await
 }
 
 /// 列出指定剧集下的所有分集 (Episode)
@@ -368,8 +461,10 @@ pub async fn project_episode_list(
     series_id: String,
     bundle_path: Option<String>,
 ) -> Result<Vec<Episode>, DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    list_episodes(&conn, &series_id).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| list_episodes(conn, &series_id))
+        .await
 }
 
 /// 保存/更新解说变体分支 (Variant)
@@ -379,8 +474,10 @@ pub async fn project_variant_save(
     variant: Variant,
     bundle_path: Option<String>,
 ) -> Result<(), DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    save_variant(&conn, &variant).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| save_variant(conn, &variant))
+        .await
 }
 
 /// 列出指定单集下的所有解说变体分支 (Variant)
@@ -390,8 +487,10 @@ pub async fn project_variant_list(
     episode_id: String,
     bundle_path: Option<String>,
 ) -> Result<Vec<Variant>, DramaxisError> {
-    let conn = get_db_conn(&app, bundle_path.as_deref())?;
-    list_variants(&conn, &episode_id).map_err(|e| DramaxisError::Project(e.to_string()))
+    let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
+    DbPool::global()
+        .exec(db_path, move |conn| list_variants(conn, &episode_id))
+        .await
 }
 
 // ── IPC 类型 ──────────────────────────────────────────────────────────

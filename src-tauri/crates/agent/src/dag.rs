@@ -15,6 +15,7 @@ use crate::types::{
     DagSnapshot, QualityReport, WorkflowProfile,
 };
 use dramaxis_core::{CancelToken, DramaxisError, DramaxisResult};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::RwLock;
@@ -45,6 +46,9 @@ pub struct DagOrchestrator {
     pub event_emitter: Option<EventEmitter>,
     pub checkpoint_hook: Option<CheckpointHook>,
     pub cancel_token: CancelToken,
+    cancel_holder: Arc<std::sync::RwLock<CancelToken>>,
+    pub hitl_overrides: Arc<std::sync::RwLock<HashMap<String, bool>>>,
+    pub pending_invalidations: Arc<std::sync::RwLock<Vec<String>>>,
     pub profile: WorkflowProfile,
     pub critique_count: u32,
     pub max_critique_rounds: u32,
@@ -57,6 +61,25 @@ impl DagOrchestrator {
         Self::with_profile(context, WorkflowProfile::StandardDrama)
     }
 
+    fn make_node_handler(
+        node_id: &'static str,
+        deps: &Arc<std::sync::RwLock<crate::deps::AgentRuntimeDeps>>,
+        cancel_holder: &Arc<std::sync::RwLock<CancelToken>>,
+    ) -> crate::graph::NodeHandler<AgentContext> {
+        let d = deps.clone();
+        let ch = cancel_holder.clone();
+        Arc::new(move |ctx| {
+            let current_deps = Arc::new(d.read().unwrap().clone());
+            let cancel = ch.read().unwrap().clone();
+            Box::pin(Self::execute_static_node_logic_with_cancel(
+                ctx,
+                node_id,
+                current_deps,
+                cancel,
+            ))
+        })
+    }
+
     /// 根据业务场景模板构造声明式 StateGraph 工作流
     pub fn with_profile(context: AgentContext, profile: WorkflowProfile) -> Self {
         let max_critique_rounds = 2;
@@ -64,91 +87,72 @@ impl DagOrchestrator {
         let deps = Arc::new(std::sync::RwLock::new(
             crate::deps::AgentRuntimeDeps::default(),
         ));
+        let cancel_token = CancelToken::new();
+        let cancel_holder = Arc::new(std::sync::RwLock::new(cancel_token.clone()));
 
         let nodes = match profile {
             WorkflowProfile::StandardDrama => {
                 // 1. 注册图节点
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "director_plan",
                         "🎬 总控导演 · 统筹策划与任务派发",
                         AgentRole::Director,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "director_plan",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "director_plan",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "visual_analysis",
                         "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取",
                         AgentRole::VisualCritic,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "visual_analysis",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "visual_analysis",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "dialogue_probe",
                         "🎧 音频分析师 · 原片原声对白与节奏探测",
                         AgentRole::SoundEngineer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "dialogue_probe",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "dialogue_probe",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "screenwriter_draft",
                         "✍️ 金牌编剧 · 第一人称爆款解说撰写",
                         AgentRole::Screenwriter,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "screenwriter_draft",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "screenwriter_draft",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "critic_review",
                         "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭环",
                         AgentRole::QualityReviewer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "critic_review",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "critic_review",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "hitl_approval",
@@ -156,64 +160,69 @@ impl DagOrchestrator {
                         AgentRole::Director,
                     )
                     .with_hitl(true)
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "hitl_approval",
-                            current_deps,
-                        ))
+                    .with_handler(Self::make_node_handler(
+                        "hitl_approval",
+                        &deps,
+                        &cancel_holder,
+                    )),
+                );
+                graph.add_node(
+                    GraphNode::new(
+                        "voice_synthesis",
+                        "🎙️ 配音师 · 48kHz 影视广播级人声合成",
+                        AgentRole::VoiceArtist,
+                    )
+                    .with_handler(Self::make_node_handler(
+                        "voice_synthesis",
+                        &deps,
+                        &cancel_holder,
+                    ))
+                    .with_fallback(Arc::new(|ctx| {
+                        Box::pin(async move {
+                            let mut c = ctx.write().await;
+                            c.log_thought(
+                                AgentRole::VoiceArtist,
+                                "语音合成主通道响应超时，已自动激活本地离线声学占位通道保证流程不中断",
+                            );
+                            Ok("配音完成 [离线声学兜底]".into())
+                        })
                     })),
                 );
-                let d = deps.clone();
                 graph.add_node(
-                    GraphNode::new("voice_synthesis", "🎙️ 配音师 · 48kHz 影视广播级人声合成", AgentRole::VoiceArtist)
-                        .with_handler(Arc::new(move |ctx| {
-                            let current_deps = Arc::new(d.read().unwrap().clone());
-                            Box::pin(Self::execute_static_node_logic(ctx, "voice_synthesis", current_deps))
-                        }))
-                        .with_fallback(Arc::new(|ctx| {
-                            Box::pin(async move {
-                                let mut c = ctx.write().await;
-                                c.log_thought(
-                                    AgentRole::VoiceArtist,
-                                    "语音合成主通道响应超时，已自动激活本地离线声学占位通道保证流程不中断",
-                                );
-                                Ok("配音完成 [离线声学兜底]".into())
-                            })
-                        })),
+                    GraphNode::new(
+                        "rough_cut_edl",
+                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                        AgentRole::RoughCutEditor,
+                    )
+                    .with_handler(Self::make_node_handler(
+                        "rough_cut_edl",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "timeline_compose",
                         "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让",
                         AgentRole::SoundEngineer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "timeline_compose",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "timeline_compose",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "quality_gate",
                         "🛡️ 终审守门员 · 视听合规与全案质检",
                         AgentRole::QualityReviewer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "quality_gate",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "quality_gate",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
 
                 // 2. 声明依赖边与并行汇聚屏障
@@ -260,7 +269,8 @@ impl DagOrchestrator {
                 );
 
                 graph.add_edge("hitl_approval", "voice_synthesis");
-                graph.add_edge("voice_synthesis", "timeline_compose");
+                graph.add_edge("voice_synthesis", "rough_cut_edl");
+                graph.add_edge("rough_cut_edl", "timeline_compose");
                 graph.add_edge("timeline_compose", "quality_gate");
 
                 vec![
@@ -335,10 +345,20 @@ impl DagOrchestrator {
                         summary: None,
                     },
                     DagNode {
+                        id: "rough_cut_edl",
+                        name: "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                        role: AgentRole::RoughCutEditor,
+                        dependencies: vec!["voice_synthesis"],
+                        status: DagNodeStatus::Pending,
+                        is_hitl_checkpoint: false,
+                        duration_ms: 0,
+                        summary: None,
+                    },
+                    DagNode {
                         id: "timeline_compose",
                         name: "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让",
                         role: AgentRole::SoundEngineer,
-                        dependencies: vec!["voice_synthesis"],
+                        dependencies: vec!["rough_cut_edl"],
                         status: DagNodeStatus::Pending,
                         is_hitl_checkpoint: false,
                         duration_ms: 0,
@@ -357,55 +377,42 @@ impl DagOrchestrator {
                 ]
             }
             WorkflowProfile::FastCommentary => {
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "director_plan",
                         "🎬 总控导演 · 统筹策划与任务派发",
                         AgentRole::Director,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "director_plan",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "director_plan",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "visual_analysis",
                         "👁️ 视觉分析师 · 场景关键帧萃取",
                         AgentRole::VisualCritic,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "visual_analysis",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "visual_analysis",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "screenwriter_draft",
                         "✍️ 金牌编剧 · 极速解说文案撰写",
                         AgentRole::Screenwriter,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "screenwriter_draft",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "screenwriter_draft",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "hitl_approval",
@@ -413,69 +420,67 @@ impl DagOrchestrator {
                         AgentRole::Director,
                     )
                     .with_hitl(true)
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "hitl_approval",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "hitl_approval",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "voice_synthesis",
                         "🎙️ 配音师 · 快速独白人声合成",
                         AgentRole::VoiceArtist,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "voice_synthesis",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "voice_synthesis",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
+                graph.add_node(
+                    GraphNode::new(
+                        "rough_cut_edl",
+                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                        AgentRole::RoughCutEditor,
+                    )
+                    .with_handler(Self::make_node_handler(
+                        "rough_cut_edl",
+                        &deps,
+                        &cancel_holder,
+                    )),
+                );
                 graph.add_node(
                     GraphNode::new(
                         "timeline_compose",
                         "🎛️ 音频调音师 · 5轨极速对齐",
                         AgentRole::SoundEngineer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "timeline_compose",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "timeline_compose",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "quality_gate",
                         "🛡️ 终审守门员 · 快速成片验收",
                         AgentRole::QualityReviewer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "quality_gate",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "quality_gate",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
 
                 graph.add_edge("director_plan", "visual_analysis");
                 graph.add_edge("visual_analysis", "screenwriter_draft");
                 graph.add_edge("screenwriter_draft", "hitl_approval");
                 graph.add_edge("hitl_approval", "voice_synthesis");
-                graph.add_edge("voice_synthesis", "timeline_compose");
+                graph.add_edge("voice_synthesis", "rough_cut_edl");
+                graph.add_edge("rough_cut_edl", "timeline_compose");
                 graph.add_edge("timeline_compose", "quality_gate");
 
                 vec![
@@ -552,69 +557,65 @@ impl DagOrchestrator {
                 ]
             }
             WorkflowProfile::PureBrollMontage => {
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "director_plan",
                         "🎬 总控导演 · 混剪统筹与节奏打点",
                         AgentRole::Director,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "director_plan",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "director_plan",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "visual_analysis",
                         "👁️ 视觉分析师 · 镜头突变高能切点分析",
                         AgentRole::VisualCritic,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "visual_analysis",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "visual_analysis",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
+                graph.add_node(
+                    GraphNode::new(
+                        "rough_cut_edl",
+                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                        AgentRole::RoughCutEditor,
+                    )
+                    .with_handler(Self::make_node_handler(
+                        "rough_cut_edl",
+                        &deps,
+                        &cancel_holder,
+                    )),
+                );
                 graph.add_node(
                     GraphNode::new(
                         "timeline_compose",
                         "🎛️ 混剪师 · 卡点转场与 BGM 动态混流",
                         AgentRole::SoundEngineer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "timeline_compose",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "timeline_compose",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
-                let d = deps.clone();
                 graph.add_node(
                     GraphNode::new(
                         "quality_gate",
                         "🛡️ 终审守门员 · 视听连贯度终验",
                         AgentRole::QualityReviewer,
                     )
-                    .with_handler(Arc::new(move |ctx| {
-                        let current_deps = Arc::new(d.read().unwrap().clone());
-                        Box::pin(Self::execute_static_node_logic(
-                            ctx,
-                            "quality_gate",
-                            current_deps,
-                        ))
-                    })),
+                    .with_handler(Self::make_node_handler(
+                        "quality_gate",
+                        &deps,
+                        &cancel_holder,
+                    )),
                 );
 
                 graph.add_edge("director_plan", "visual_analysis");
@@ -708,13 +709,13 @@ impl DagOrchestrator {
                 let mut prev_id: Option<&'static str> = None;
 
                 for (id, name, role) in linear_specs {
-                    let d = deps.clone();
-                    graph.add_node(GraphNode::new(id, name, role).with_handler(Arc::new(
-                        move |ctx| {
-                            let current_deps = Arc::new(d.read().unwrap().clone());
-                            Box::pin(Self::execute_static_node_logic(ctx, id, current_deps))
-                        },
-                    )));
+                    graph.add_node(
+                        GraphNode::new(id, name, role).with_handler(Self::make_node_handler(
+                            id,
+                            &deps,
+                            &cancel_holder,
+                        )),
+                    );
                     if let Some(prev) = prev_id {
                         graph.add_edge(prev, id);
                     }
@@ -741,7 +742,10 @@ impl DagOrchestrator {
             graph,
             event_emitter: None,
             checkpoint_hook: None,
-            cancel_token: CancelToken::new(),
+            cancel_token,
+            cancel_holder,
+            hitl_overrides: Arc::new(std::sync::RwLock::new(HashMap::new())),
+            pending_invalidations: Arc::new(std::sync::RwLock::new(Vec::new())),
             profile,
             critique_count: 0,
             max_critique_rounds,
@@ -767,15 +771,43 @@ impl DagOrchestrator {
         self
     }
 
-    /// 注入外部取消令牌（支持与 Tauri 命令共享即时取消信号）
+    /// 注入外部取消令牌（支持与 Tauri 命令共享即时取消信号，并透传至所有节点执行器）
     pub fn with_cancel_token(mut self, token: CancelToken) -> Self {
-        self.cancel_token = token;
+        self.cancel_token = token.clone();
+        if let Ok(mut holder) = self.cancel_holder.write() {
+            *holder = token;
+        }
         self
     }
 
     /// 触发即时取消（同步通知所有运行中的 FFmpeg/ASR 子进程与调度循环）
     pub fn cancel(&self) {
         self.cancel_token.cancel();
+    }
+
+    /// 应用运行期间来自外部命令（无锁通道）的 HITL 开关覆写与局部失效队列
+    fn apply_pending_controls(&mut self) {
+        if let Ok(overrides) = self.hitl_overrides.read() {
+            for (node_id, enabled) in overrides.iter() {
+                if let Some(gn) = self.graph.nodes.get_mut(node_id) {
+                    gn.is_hitl_checkpoint = *enabled;
+                }
+                if let Some(dn) = self.nodes.iter_mut().find(|n| n.id == node_id) {
+                    dn.is_hitl_checkpoint = *enabled;
+                }
+            }
+        }
+        let pending: Vec<String> = self
+            .pending_invalidations
+            .write()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default();
+        if !pending.is_empty() {
+            for start_node in pending {
+                self.graph.invalidate_subgraph(&start_node);
+            }
+            self.sync_nodes_view();
+        }
     }
 
     /// 将当前黑板与 DAG 快照通过持久化钩子落盘
@@ -859,6 +891,8 @@ impl DagOrchestrator {
         let total_timer = Instant::now();
 
         loop {
+            self.apply_pending_controls();
+
             if self.cancel_token.is_cancelled() {
                 let mut ctx = self.context.write().await;
                 ctx.status = AgentStatus::Failed;
@@ -1176,13 +1210,61 @@ impl DagOrchestrator {
         self.run_dag().await
     }
 
-    /// 节点底层执行映射（已模块化下沉至 `crate::nodes::execute_node`）
+    /// 协作式安全中断工作流（触发底层 CancellationToken，保留已完成节点产物）
+    pub fn pause_workflow(&self) {
+        self.cancel_token.cancel();
+    }
+
+    /// 动态配置任意节点的 HITL 审核门禁
+    pub fn set_node_hitl_gate(&mut self, node_id: &str, enabled: bool) -> bool {
+        let mut updated = false;
+        if let Some(node) = self.nodes.iter_mut().find(|n| n.id == node_id) {
+            node.is_hitl_checkpoint = enabled;
+            updated = true;
+        }
+        if let Some(gn) = self.graph.nodes.get_mut(node_id) {
+            gn.is_hitl_checkpoint = enabled;
+            updated = true;
+        }
+        if updated {
+            if let Ok(mut map) = self.hitl_overrides.write() {
+                map.insert(node_id.to_string(), enabled);
+            }
+        }
+        updated
+    }
+
+    /// 应用结构化 EDL 增量修正并仅失效下游装配与终审节点（局部拓扑失效重算）
+    pub async fn apply_edl_patch_and_invalidate(&mut self, ops: &[crate::board::EdlOp]) -> usize {
+        let applied = {
+            let mut ctx = self.context.write().await;
+            ctx.blackboard.apply_edl_ops(ops)
+        };
+        if applied > 0 {
+            self.graph.invalidate_subgraph("timeline_compose");
+            self.sync_nodes_view();
+        }
+        applied
+    }
+
+    /// 节点底层执行映射（透传共享取消令牌至 `crate::nodes::execute_node`）
+    pub async fn execute_static_node_logic_with_cancel(
+        context: Arc<RwLock<AgentContext>>,
+        node_id: &str,
+        deps: Arc<crate::deps::AgentRuntimeDeps>,
+        cancel: CancelToken,
+    ) -> DramaxisResult<String> {
+        crate::nodes::execute_node(context, node_id, deps, cancel).await
+    }
+
+    /// 节点底层执行映射（兼容旧签名，默认使用独立取消令牌）
     pub async fn execute_static_node_logic(
         context: Arc<RwLock<AgentContext>>,
         node_id: &str,
         deps: Arc<crate::deps::AgentRuntimeDeps>,
     ) -> DramaxisResult<String> {
-        crate::nodes::execute_node(context, node_id, deps, CancelToken::new()).await
+        Self::execute_static_node_logic_with_cancel(context, node_id, deps, CancelToken::new())
+            .await
     }
 }
 
@@ -1202,16 +1284,16 @@ mod tests {
         let mut orchestrator = DagOrchestrator::new(ctx);
 
         let snap = orchestrator.snapshot().await;
-        assert_eq!(snap.total_nodes, 9);
+        assert_eq!(snap.total_nodes, 10);
         assert_eq!(snap.completed_nodes, 0);
 
         let bp = orchestrator.run_dag().await.expect("run dag");
         assert!(bp.is_none(), "auto_mode should not block on HITL");
 
         let final_snap = orchestrator.snapshot().await;
-        assert_eq!(final_snap.completed_nodes, 9);
+        assert_eq!(final_snap.completed_nodes, 10);
         assert_eq!(final_snap.nodes[0].status, DagNodeStatus::Completed);
-        assert_eq!(final_snap.nodes[8].status, DagNodeStatus::Completed);
+        assert_eq!(final_snap.nodes[9].status, DagNodeStatus::Completed);
     }
 
     #[tokio::test]
@@ -1238,7 +1320,7 @@ mod tests {
         assert!(final_bp.is_none());
 
         let snap = orchestrator.snapshot().await;
-        assert_eq!(snap.completed_nodes, 9);
+        assert_eq!(snap.completed_nodes, 10);
     }
 
     #[tokio::test]
@@ -1286,7 +1368,7 @@ mod tests {
             .expect("run dag with reflection");
 
         let snap = orchestrator.snapshot().await;
-        assert_eq!(snap.completed_nodes, 9);
+        assert_eq!(snap.completed_nodes, 10);
         // 应该触发了至少 1 次反思回路
         assert!(
             orchestrator.critique_count > 0,
@@ -1332,5 +1414,84 @@ mod tests {
         let mut orch = DagOrchestrator::new(ctx).with_cancel_token(token);
         let res = orch.run_dag().await;
         assert!(res.is_err(), "预取消的工作流应立即返回错误");
+    }
+
+    #[tokio::test]
+    async fn test_edl_patch_and_partial_invalidation() {
+        use crate::agents::{Agent, RoughCutEditorAgent};
+        use crate::board::EdlOp;
+
+        let proj = Project {
+            name: "EDL 声明式剪辑与局部失效测试".into(),
+            ..Default::default()
+        };
+        let mut ctx = AgentContext::new(proj, true);
+        let editor = RoughCutEditorAgent;
+        let summary = editor.execute(&mut ctx).await.expect("execute editor");
+        assert!(summary.is_some());
+        assert!(ctx.blackboard.edl_artifact.is_some());
+        assert!(ctx
+            .blackboard
+            .edl_artifact
+            .as_ref()
+            .unwrap()
+            .validate()
+            .is_ok());
+
+        let mut orch = DagOrchestrator::new(ctx);
+        assert!(orch.set_node_hitl_gate("rough_cut_edl", true));
+        assert!(orch
+            .nodes
+            .iter()
+            .any(|n| n.id == "rough_cut_edl" && n.is_hitl_checkpoint));
+
+        // 模拟人工微调第一个片段的入出点
+        let applied = orch
+            .apply_edl_patch_and_invalidate(&[EdlOp::TrimClip {
+                clip_id: "edl-clip-0".to_string(),
+                new_in_ms: 500,
+                new_out_ms: 3500,
+            }])
+            .await;
+        assert_eq!(applied, 1);
+
+        let ctx_guard = orch.context.read().await;
+        let edl = ctx_guard.blackboard.edl_artifact.as_ref().unwrap();
+        assert_eq!(edl.version, 2);
+        assert_eq!(edl.tracks[0].clips[0].src_in_ms, 500);
+        assert_eq!(edl.tracks[0].clips[0].src_out_ms, 3500);
+    }
+
+    #[tokio::test]
+    async fn test_cancel_holder_and_lockfree_control_sync() {
+        let proj = Project {
+            name: "无锁控制同步与取消透传测试".into(),
+            ..Default::default()
+        };
+        let ctx = AgentContext::new(proj, false);
+        let shared_cancel = CancelToken::new();
+        let mut orch = DagOrchestrator::new(ctx).with_cancel_token(shared_cancel.clone());
+
+        assert!(
+            !orch.cancel_holder.read().unwrap().is_cancelled(),
+            "holder should match uncancelled token"
+        );
+        shared_cancel.cancel();
+        assert!(
+            orch.cancel_holder.read().unwrap().is_cancelled(),
+            "cancelling shared token must propagate into node cancel_holder"
+        );
+
+        // 验证外部无锁通道能动态开启并同步 graph 节点上的 HITL 门禁
+        {
+            let mut overrides = orch.hitl_overrides.write().unwrap();
+            overrides.insert("rough_cut_edl".to_string(), true);
+        }
+        orch.apply_pending_controls();
+        assert!(orch.graph.nodes["rough_cut_edl"].is_hitl_checkpoint);
+        assert!(orch
+            .nodes
+            .iter()
+            .any(|n| n.id == "rough_cut_edl" && n.is_hitl_checkpoint));
     }
 }

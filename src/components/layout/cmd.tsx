@@ -21,7 +21,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useUiStore, useThemeStore } from "@dramaxis/core";
-import { updateIpc, projectIpc, pipelineIpc, type MediaFile } from "@dramaxis/ipc";
+import { agentIpc, updateIpc, projectIpc, type MediaFile } from "@dramaxis/ipc";
 import { useProjectStore, useWorkshopStore } from "@dramaxis/core";
 
 interface ActionItem {
@@ -46,6 +46,7 @@ export function CommandPalette() {
   const [search, setSearch] = useState("");
   const setCurrentRecord = useProjectStore((s) => s.setCurrentRecord);
   const resetProjectState = useWorkshopStore((s) => s.resetProjectState);
+  const hydrateFromProject = useWorkshopStore((s) => s.hydrateFromProject);
 
   // recent projects (for dynamic group)
   const { data: recents } = useQuery<string[]>({
@@ -132,22 +133,10 @@ export function CommandPalette() {
   const cancelPipeline = async () => {
     close();
     try {
-      await pipelineIpc.cancel();
-      toast.success("已请求取消流水线");
+      await agentIpc.pauseWorkflow();
+      toast.success("已请求暂停当前智能体流水线");
     } catch (e) {
-      toast.error("取消失败", {
-        description: e instanceof Error ? e.message : String(e),
-      });
-    }
-  };
-
-  const resetPipeline = async () => {
-    close();
-    try {
-      await pipelineIpc.reset();
-      toast.success("流水线已重置");
-    } catch (e) {
-      toast.error("重置失败", {
+      toast.error("暂停失败", {
         description: e instanceof Error ? e.message : String(e),
       });
     }
@@ -258,24 +247,16 @@ export function CommandPalette() {
       },
       {
         id: "pipeline-cancel",
-        label: "取消当前流水线",
+        label: "暂停当前智能体流水线",
         icon: "🛑",
         group: "pipeline",
         shortcut: "⌘.",
-        keywords: "取消 cancel stop 中断 abort",
+        keywords: "取消 cancel stop 中断 abort pause",
         run: () => void cancelPipeline(),
       },
       {
-        id: "pipeline-reset",
-        label: "重置流水线状态",
-        icon: "♻",
-        group: "pipeline",
-        keywords: "重置 reset clear 清除",
-        run: () => void resetPipeline(),
-      },
-      {
         id: "pipeline-go",
-        label: "前往流水线页面",
+        label: "前往 AI 创作工作台",
         icon: "▶",
         group: "pipeline",
         shortcut: "⌘R",
@@ -302,7 +283,7 @@ export function CommandPalette() {
               const full = await projectIpc.load(path);
               qc.setQueryData(["current-project"], full);
               setCurrentRecord(full.path, full.project);
-              resetProjectState();
+              hydrateFromProject(full.project);
               toast.success(`已加载 ${full.project.name ?? base}`);
               navigateTo("/prod");
             } catch (e) {
@@ -441,7 +422,7 @@ export function CommandPalette() {
             {/* Pipeline */}
             {grouped.pipeline.length > 0 && (
               <Command.Group
-                heading="7 步 AI 叙事流水线"
+                heading="多智能体工作台控制"
                 className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-gold"
               >
                 {grouped.pipeline.map((item) => (

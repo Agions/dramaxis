@@ -10,16 +10,20 @@
 //! - [`export`]   : 导出参数规划 + 字幕渲染 + 成片/草稿/裂变编排 (8 个)
 //! - [`help`]     : 内置帮助主题 + 加权搜索 (3 个)
 //! - [`theme`]    : 后端文案 / Locale 切换 (3 个)
-//! - [`agent`]    : 多智能体 DAG 工作流编排与断点审批
-//! - [`detect`]   : 镜头切换检测与多模态视觉特征抽取
-//! - [`script`]   : 黄金高光钩子、留存弧线与爆款逆向拆解
-//! - [`subtitle`] : 花字与卡拉 OK 字幕样式渲染
-//! - [`voice`]    : 多引擎 TTS 语音合成与声音克隆
+//! - [`agent`]       : 多智能体 DAG 工作流编排与断点审批
+//! - [`batch`]       : 批量持久化队列与算力节点探测
+//! - [`compilation`] : 多集聚合解说分镜卡片流
+//! - [`detect`]      : 镜头切换检测与多模态视觉特征抽取
+//! - [`script`]      : 黄金高光钩子、留存弧线与爆款逆向拆解
+//! - [`subtitle`]    : 花字与卡拉 OK 字幕样式渲染
+//! - [`toolchain`]   : AppData 托管工具链探测与下载 (FFmpeg / Whisper)
+//! - [`voice`]       : 多引擎 TTS 语音合成与声音克隆
 
 pub mod agent;
 pub mod app;
 pub mod assets;
 pub mod batch;
+pub mod compilation;
 pub mod detect;
 pub mod export;
 pub mod help;
@@ -29,5 +33,6 @@ pub mod script;
 pub mod settings;
 pub mod subtitle;
 pub mod theme;
+pub mod toolchain;
 pub mod update;
 pub mod voice;

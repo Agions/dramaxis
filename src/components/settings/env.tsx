@@ -7,8 +7,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { detectIpc, type ConfigSnapshot, type HardwareAccelerationKind } from "@dramaxis/ipc";
-import { Badge, Card, Switch } from "@dramaxis/ui";
-import { useSettingsStore, useThemeStore, type Theme } from "@dramaxis/core";
+import { Badge, Button, Card, Switch } from "@dramaxis/ui";
+import {
+  useSettingsStore,
+  useThemeStore,
+  useUiStore,
+  type Theme,
+} from "@dramaxis/core";
+import { ToolchainManagerPanel } from "./tools";
 
 interface EnvironmentSectionProps {
   form: ConfigSnapshot;
@@ -151,7 +157,28 @@ export function EnvironmentSection({ form, setForm }: EnvironmentSectionProps) {
             setForm((prev) => ({ ...prev, auto_update: checked }))
           }
         />
+
+        <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated p-3.5">
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-text-primary">
+              首次启动初始化向导
+            </div>
+            <div className="text-[11px] text-text-secondary">
+              重新检查本地工具链（FFmpeg / Whisper）与默认大模型配置
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => useUiStore.getState().openFirstRunWizard()}
+          >
+            打开初始化向导
+          </Button>
+        </div>
       </Card>
+
+      {/* AppData 托管工具链管理器 */}
+      <ToolchainManagerPanel />
     </div>
   );
 }

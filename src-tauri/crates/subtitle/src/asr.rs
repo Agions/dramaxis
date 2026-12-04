@@ -216,7 +216,9 @@ impl AutoAsrEngine {
                 .unwrap_or(0)
         ));
 
-        let mut cmd = Command::new("ffmpeg");
+        let ffmpeg_bin = dramaxis_core::tools::resolve_binary("ffmpeg")
+            .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+        let mut cmd = Command::new(ffmpeg_bin);
         cmd.args([
             "-y",
             "-i",
@@ -255,16 +257,21 @@ impl AutoAsrEngine {
         media_path: &Path,
         cancel: &CancelToken,
     ) -> Option<TranscriptResult> {
-        let model_path = self.config.whisper_model_path.as_ref()?;
-        if !model_path.exists() {
-            return None;
-        }
+        let model_path = match self.config.whisper_model_path.as_ref().filter(|p| p.exists()) {
+            Some(p) => p.clone(),
+            None => dramaxis_core::tools::resolve_default_whisper_model()?,
+        };
         let cli_bin = self
             .config
             .whisper_cli_path
             .as_ref()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| "whisper-cli".to_string());
+            .filter(|p| p.exists() || !p.as_os_str().is_empty())
+            .cloned()
+            .or_else(|| {
+                dramaxis_core::tools::resolve_binary("whisper-cli")
+                    .or_else(|| dramaxis_core::tools::resolve_binary("whisper-cpp"))
+            })
+            .unwrap_or_else(|| PathBuf::from("whisper-cli"));
 
         let wav_path = self.extract_16k_wav(media_path, cancel).await.ok()?;
         let _asr_permit = MediaScheduler::global()
@@ -358,7 +365,7 @@ impl AutoAsrEngine {
         body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
 
         let url = format!("{base_url}/audio/transcriptions");
-        let client = reqwest::Client::new();
+        let client = dramaxis_core::http::shared_http_client();
         let mut req = client
             .post(&url)
             .header(

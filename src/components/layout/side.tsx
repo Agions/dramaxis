@@ -1,38 +1,47 @@
 /**
- * dramaxis v1.3.0 · 电影调光室左侧导航栏 (完美响应多主题切换)
- * 采用 useNavigate 与 useRouterState 确保点击 100% 页面即时响应与高亮
+ * dramaxis v1.4.0 · 电影调光室左侧极简矢量导航轨
+ * - 零 Emoji，采用统一 1.8px 矢量 SVG 图标与 2px 发光金线指示器
+ * - 采用 useNavigate 与 useRouterState 确保点击 100% 即时响应
  *
  * @author Agions
  * @copyright (c) 2026 Dramaxis. All rights reserved.
  */
 
+import type { ComponentType } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useSettingsStore, useUpdateStore, t } from "@dramaxis/core";
-import { DramaxisLogo } from "@components/common/logo";
+import {
+  IconClapper,
+  IconFolder,
+  IconHelp,
+  IconHome,
+  IconSettings,
+  type IconProps,
+} from "@dramaxis/ui";
 
 interface NavItem {
   to: "/" | "/prod" | "/assets" | "/settings" | "/help";
   key: string;
-  icon: string;
+  Icon: ComponentType<IconProps>;
   hint: string;
   badge?: string;
 }
 
 const TOP_NAV_ITEMS: NavItem[] = [
-  { to: "/", key: "nav.home", icon: "🏠", hint: "工作台" },
+  { to: "/", key: "nav.home", Icon: IconHome, hint: "工作台" },
   {
     to: "/prod",
     key: "nav.production",
-    icon: "🎬",
+    Icon: IconClapper,
     hint: "Agent 创作",
-    badge: "Agent",
+    badge: "AI",
   },
-  { to: "/assets", key: "nav.assets", icon: "📁", hint: "资产库" },
+  { to: "/assets", key: "nav.assets", Icon: IconFolder, hint: "资产库" },
 ];
 
 const BOTTOM_NAV_ITEMS: NavItem[] = [
-  { to: "/settings", key: "nav.settings", icon: "⚙️", hint: "设置" },
-  { to: "/help", key: "nav.help", icon: "❓", hint: "帮助" },
+  { to: "/settings", key: "nav.settings", Icon: IconSettings, hint: "设置" },
+  { to: "/help", key: "nav.help", Icon: IconHelp, hint: "帮助" },
 ];
 
 interface SidebarProps {
@@ -48,88 +57,74 @@ export function Sidebar({ currentPath }: SidebarProps) {
 
   return (
     <aside
-      className="flex w-16 flex-col items-center justify-between border-r border-border bg-bg py-3 flex-shrink-0 z-30 select-none transition-colors duration-200"
+      className="flex w-[64px] flex-col items-center justify-between border-r border-border bg-surface/80 py-3 flex-shrink-0 z-30 select-none"
       aria-label="Dramaxis 主导航"
     >
-      {/* 1. 顶部 Brand Logo */}
-      <div className="flex flex-col items-center space-y-4 w-full">
-        <button
-          type="button"
-          onClick={() => void navigate({ to: "/" })}
-          className="group relative flex h-11 w-11 items-center justify-center rounded-2xl border border-gold/30 bg-surface/90 shadow-[0_0_16px_var(--color-gold-glow)] transition-all duration-300 hover:scale-105 hover:border-gold/60 focus:outline-none"
-          title="Dramaxis 剧枢 AI 视频解说与短剧创作平台"
-        >
-          <DramaxisLogo size={32} />
-          <span className="absolute -bottom-1 -right-1 flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold opacity-75" />
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-gold" />
-          </span>
-        </button>
+      {/* 1. 主功能导航轨 */}
+      <nav
+        className="flex flex-col items-center gap-1.5 w-full px-1.5"
+        role="navigation"
+      >
+        {TOP_NAV_ITEMS.map((item) => {
+          const active =
+            item.to === "/"
+              ? activePath === "/"
+              : activePath === item.to || activePath.startsWith(item.to + "/");
+          const IconComp = item.Icon;
 
-        <div className="h-[1px] w-8 bg-border" />
+          return (
+            <button
+              key={item.to}
+              type="button"
+              onClick={() => void navigate({ to: item.to })}
+              title={`${t(item.key, locale)} (${item.hint})`}
+              id={`sidebar-nav-${item.hint.toLowerCase()}`}
+              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 cursor-pointer transition-all duration-150 ${
+                active
+                  ? "bg-surface-elevated border border-gold/35 text-gold shadow-[var(--studio-inset-highlight)]"
+                  : "border border-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary"
+              }`}
+              aria-current={active ? "page" : undefined}
+            >
+              {/* 左侧 2px 发光金线指示器 */}
+              {active && (
+                <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
+              )}
 
-        {/* 2. 主功能导航 */}
-        <nav
-          className="flex flex-col space-y-1.5 w-full px-2"
-          role="navigation"
-        >
-          {TOP_NAV_ITEMS.map((item) => {
-            const active =
-              item.to === "/"
-                ? activePath === "/"
-                : activePath === item.to ||
-                  activePath.startsWith(item.to + "/");
-
-            return (
-              <button
-                key={item.to}
-                type="button"
-                onClick={() => void navigate({ to: item.to })}
-                title={`${t(item.key, locale)} (${item.hint})`}
-                id={`sidebar-nav-${item.hint.toLowerCase()}`}
-                className={`group relative flex flex-col items-center justify-center rounded-xl py-2.5 px-1 cursor-pointer transition-all duration-200 ${
-                  active
-                    ? "bg-gold-muted border border-gold/40 text-gold shadow-[0_0_12px_var(--color-gold-glow)] font-bold"
-                    : "border border-transparent text-text-secondary hover:bg-surface-elevated hover:border-border hover:text-text-primary"
+              <IconComp
+                size={18}
+                className={`transition-transform duration-150 ${
+                  active ? "text-gold" : "group-hover:scale-105"
                 }`}
-                aria-current={active ? "page" : undefined}
+              />
+
+              <span
+                className={`mt-1 text-[10px] leading-tight tracking-tight text-center ${
+                  active
+                    ? "text-gold font-semibold"
+                    : "text-text-secondary font-medium group-hover:text-text-primary"
+                }`}
               >
-                {/* 激活态金线指针 */}
-                {active && (
-                  <span className="absolute -left-2 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
-                )}
+                {item.hint}
+              </span>
 
-                <span className="text-xl leading-none transition-transform duration-200 group-hover:scale-110">
-                  {item.icon}
-                </span>
+              {/* AI 模式细微青色圆点提示 */}
+              {item.badge && !active && (
+                <span className="absolute top-1.5 right-1.5 flex h-1.5 w-1.5 rounded-full bg-ai shadow-[0_0_6px_var(--color-ai)]" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-                <span
-                  className={`mt-1 text-[10px] tracking-tight ${
-                    active
-                      ? "text-gold font-bold"
-                      : "text-text-secondary group-hover:text-text-primary"
-                  }`}
-                >
-                  {item.hint}
-                </span>
-
-                {/* Badge 提示 */}
-                {item.badge && !active && (
-                  <span className="absolute -top-1 -right-1 flex h-2 w-2 rounded-full bg-gold" />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* 3. 底部系统导航 */}
-      <div className="flex flex-col items-center space-y-2 w-full px-2">
-        <div className="h-[1px] w-8 bg-border" />
+      {/* 2. 底部系统导航 */}
+      <div className="flex flex-col items-center gap-1.5 w-full px-1.5">
+        <div className="mb-1 h-[1px] w-7 bg-border" />
 
         {BOTTOM_NAV_ITEMS.map((item) => {
           const active = activePath.startsWith(item.to);
           const showUpdateBadge = item.to === "/settings" && hasNotification;
+          const IconComp = item.Icon;
 
           return (
             <button
@@ -138,22 +133,35 @@ export function Sidebar({ currentPath }: SidebarProps) {
               onClick={() => void navigate({ to: item.to })}
               title={t(item.key, locale)}
               id={`sidebar-nav-${item.hint.toLowerCase()}`}
-              className={`group relative flex flex-col items-center justify-center w-full rounded-xl py-2 px-1 cursor-pointer transition-all duration-200 ${
+              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 cursor-pointer transition-all duration-150 ${
                 active
-                  ? "bg-gold-muted border border-gold/40 text-gold"
-                  : "border border-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
+                  ? "bg-surface-elevated border border-gold/35 text-gold shadow-[var(--studio-inset-highlight)]"
+                  : "border border-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary"
               }`}
+              aria-current={active ? "page" : undefined}
             >
+              {active && (
+                <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
+              )}
+
               {showUpdateBadge && (
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="absolute top-1.5 right-2 flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-gold border-2 border-bg" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
                 </span>
               )}
-              <span className="text-lg leading-none transition-transform duration-200 group-hover:scale-110">
-                {item.icon}
-              </span>
-              <span className="mt-1 text-[10px] text-text-secondary font-medium group-hover:text-text-primary">
+
+              <IconComp
+                size={17}
+                className="transition-transform duration-150 group-hover:scale-105"
+              />
+              <span
+                className={`mt-1 text-[10px] leading-tight ${
+                  active
+                    ? "text-gold font-semibold"
+                    : "text-text-secondary font-medium group-hover:text-text-primary"
+                }`}
+              >
                 {item.hint}
               </span>
             </button>
