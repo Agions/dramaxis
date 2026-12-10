@@ -60,7 +60,6 @@ function resolveLink(href, currentFile) {
   }
 
   // VitePress cleanUrls: /foo/bar → /foo/bar.md
-  // scene-fab 使用 cleanUrls: false，所以主要检查 .md 文件
   const candidates = [
     resolved,
     `${resolved}.md`,

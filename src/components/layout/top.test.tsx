@@ -26,7 +26,7 @@ vi.mock("@hooks/query", () => ({
   }),
 }));
 
-vi.mock("@dramaxis/ipc", () => ({
+vi.mock("@soli-lume/ipc", () => ({
   themeIpc: {
     setLocale: vi.fn().mockResolvedValue(true),
   },
@@ -36,7 +36,7 @@ describe("TopBar", () => {
   it("正确渲染应用 Logo、版本号与后端连接指示器", () => {
     render(<TopBar />);
 
-    expect(screen.getByText("Dramaxis")).toBeInTheDocument();
+    expect(screen.getByText("soli-lume")).toBeInTheDocument();
     expect(screen.getByText(/v1\.3\.0/)).toBeInTheDocument();
     expect(screen.getByText("已连接")).toBeInTheDocument();
   });

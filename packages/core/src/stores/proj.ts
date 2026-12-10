@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · project store (Zustand)
+ * soli-lume v1.1.0 · project store (Zustand)
  *
  * 设计:
  * - current: 当前打开的项目 (通过 project_load / project_create_blank 同步)
@@ -15,7 +15,7 @@
  */
 
 import { create } from "zustand";
-import type { Project } from "@dramaxis/ipc";
+import type { Project } from "@soli-lume/ipc";
 
 interface ProjectState {
   /** 当前打开的项目 (domain) */

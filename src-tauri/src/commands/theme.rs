@@ -1,4 +1,4 @@
-//! src-tauri 命令 · theme / i18n (M5.6 · 接 dramaxis-i18n)
+//! src-tauri 命令 · theme / i18n (M5.6 · 接 soli-lume-i18n)
 //!
 //! - i18n_get_locale: 当前后端文案语言
 //! - i18n_set_locale: 切换后端文案语言 (宽松解析 "en-US"/"en_us";成功后 emit `app:locale_changed`)
@@ -6,13 +6,13 @@
 
 use std::collections::HashMap;
 
-use dramaxis_core::error::DramaxisError;
-use dramaxis_core::Translator;
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_core::Translator;
 use tauri::{AppHandle, Emitter, State};
 
 /// 当前后端文案语言 (BCP-47,如 "zh-CN")
 #[tauri::command]
-pub async fn i18n_get_locale(tr: State<'_, Translator>) -> Result<String, DramaxisError> {
+pub async fn i18n_get_locale(tr: State<'_, Translator>) -> Result<String, SoliLumeError> {
     Ok(tr.locale().as_str().to_owned())
 }
 
@@ -22,7 +22,7 @@ pub async fn i18n_set_locale(
     app: AppHandle,
     tr: State<'_, Translator>,
     locale: String,
-) -> Result<bool, DramaxisError> {
+) -> Result<bool, SoliLumeError> {
     let ok = tr.try_set_locale(&locale);
     if ok {
         // 与前端 useLocale / theme store 联动的既有事件契约
@@ -40,7 +40,7 @@ pub async fn i18n_translate(
     tr: State<'_, Translator>,
     key: String,
     args: Option<HashMap<String, String>>,
-) -> Result<String, DramaxisError> {
+) -> Result<String, SoliLumeError> {
     let Some(args) = args else {
         return Ok(tr.t(&key));
     };

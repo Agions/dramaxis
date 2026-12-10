@@ -1,10 +1,10 @@
-//! dramaxis-core::http · 全局共享 HTTP 连接池、指数退避重试与 SSRF 边界校验 (P1-2)
+//! soli-lume-core::http · 全局共享 HTTP 连接池、指数退避重试与 SSRF 边界校验 (P1-2)
 
 use std::net::IpAddr;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use crate::error::DramaxisError;
+use crate::error::SoliLumeError;
 
 /// 获取全局长耗时业务共享 HTTP 客户端（复用连接池，默认 10s 建连超时 / 90s 请求超时）
 pub fn shared_http_client() -> &'static reqwest::Client {
@@ -15,7 +15,7 @@ pub fn shared_http_client() -> &'static reqwest::Client {
             .timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(16)
             .tcp_keepalive(Duration::from_secs(30))
-            .user_agent(concat!("dramaxis/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("soli-lume/", env!("CARGO_PKG_VERSION")))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     })
@@ -29,7 +29,7 @@ pub fn shared_probe_client() -> &'static reqwest::Client {
             .connect_timeout(Duration::from_secs(3))
             .timeout(Duration::from_secs(5))
             .pool_max_idle_per_host(4)
-            .user_agent(concat!("dramaxis-probe/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("soli-lume-probe/", env!("CARGO_PKG_VERSION")))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     })
@@ -79,44 +79,44 @@ fn is_blocked_metadata_or_unspecified(host: &str) -> bool {
 pub fn validate_endpoint_url(
     raw_url: &str,
     allow_private_lan: bool,
-) -> Result<reqwest::Url, DramaxisError> {
+) -> Result<reqwest::Url, SoliLumeError> {
     let trimmed = raw_url.trim();
     let parsed = reqwest::Url::parse(trimmed)
-        .map_err(|e| DramaxisError::InvalidInput(format!("端点 URL 解析失败: {e}")))?;
+        .map_err(|e| SoliLumeError::InvalidInput(format!("端点 URL 解析失败: {e}")))?;
 
     let scheme = parsed.scheme();
     if scheme != "http" && scheme != "https" {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "不支持的端点协议 `{scheme}`，仅允许 http/https"
         )));
     }
 
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(DramaxisError::InvalidInput(
+        return Err(SoliLumeError::InvalidInput(
             "端点 URL 不允许内嵌认证凭据 (userinfo)".into(),
         ));
     }
 
     let host = parsed
         .host_str()
-        .ok_or_else(|| DramaxisError::InvalidInput("端点 URL 缺少主机名".into()))?;
+        .ok_or_else(|| SoliLumeError::InvalidInput("端点 URL 缺少主机名".into()))?;
 
     if is_blocked_metadata_or_unspecified(host) {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "安全策略已拦截高危或未指定目标地址: {host}"
         )));
     }
 
     let is_lan = is_private_or_loopback_host(host);
     if !allow_private_lan && is_lan {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "安全策略禁止访问内网/本地地址: {host}"
         )));
     }
 
     // 公网域名/IP 禁止在普通算力端点走明文 HTTP（本地/局域网允许 HTTP）
     if scheme == "http" && !is_lan {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "公网端点 `{host}` 必须使用 HTTPS 加密传输"
         )));
     }

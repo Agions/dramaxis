@@ -1,4 +1,4 @@
-//! dramaxis-core::compute · 外部与局域网算力节点抽象层
+//! soli-lume-core::compute · 外部与局域网算力节点抽象层
 //!
 //! ## 核心定位 (P2-3 / P1-2 真实连通与熔断升级)
 //! 允许独立 GPU 工作站或工作室私有算力节点承接高负载算子
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use crate::error::DramaxisError;
+use crate::error::SoliLumeError;
 use crate::http::{
     send_with_retry, shared_http_client, shared_probe_client, validate_endpoint_url,
 };
@@ -105,14 +105,14 @@ pub struct ComputeHealth {
 #[async_trait]
 pub trait ComputeProvider: Send + Sync {
     /// 算子节点健康度探测
-    async fn health_check(&self) -> Result<ComputeHealth, DramaxisError>;
+    async fn health_check(&self) -> Result<ComputeHealth, SoliLumeError>;
 
     /// 统一异步执行负载请求
     async fn execute(
         &self,
         endpoint: &str,
         payload: &serde_json::Value,
-    ) -> Result<serde_json::Value, DramaxisError>;
+    ) -> Result<serde_json::Value, SoliLumeError>;
 }
 
 /// 真实 HTTP REST 算力节点客户端（含 SSRF 边界防护、真实健康探测与熔断）
@@ -138,7 +138,7 @@ impl HttpComputeProvider {
 
 #[async_trait]
 impl ComputeProvider for HttpComputeProvider {
-    async fn health_check(&self) -> Result<ComputeHealth, DramaxisError> {
+    async fn health_check(&self) -> Result<ComputeHealth, SoliLumeError> {
         let start = Instant::now();
         let raw_url = self.config.endpoint_url.trim();
 
@@ -208,15 +208,15 @@ impl ComputeProvider for HttpComputeProvider {
         &self,
         endpoint: &str,
         payload: &serde_json::Value,
-    ) -> Result<serde_json::Value, DramaxisError> {
+    ) -> Result<serde_json::Value, SoliLumeError> {
         if !self.config.is_active {
-            return Err(DramaxisError::Config(format!(
+            return Err(SoliLumeError::Config(format!(
                 "算力节点 `{}` 未启用",
                 self.config.name
             )));
         }
         if check_circuit_open(&self.config.id) {
-            return Err(DramaxisError::Pipeline(format!(
+            return Err(SoliLumeError::Pipeline(format!(
                 "算力节点 `{}` 处于熔断保护窗口，请稍后重试",
                 self.config.name
             )));
@@ -250,7 +250,7 @@ impl ComputeProvider for HttpComputeProvider {
         .await
         .map_err(|e| {
             record_circuit_failure(&self.config.id);
-            DramaxisError::Pipeline(format!("算力节点请求失败: {e}"))
+            SoliLumeError::Pipeline(format!("算力节点请求失败: {e}"))
         })?;
 
         let status = resp.status();
@@ -259,7 +259,7 @@ impl ComputeProvider for HttpComputeProvider {
                 record_circuit_failure(&self.config.id);
             }
             let text = resp.text().await.unwrap_or_default();
-            return Err(DramaxisError::Pipeline(format!(
+            return Err(SoliLumeError::Pipeline(format!(
                 "算力节点返回异常 HTTP {status}: {text}"
             )));
         }
@@ -267,7 +267,7 @@ impl ComputeProvider for HttpComputeProvider {
         record_circuit_success(&self.config.id);
         resp.json::<serde_json::Value>()
             .await
-            .map_err(|e| DramaxisError::Pipeline(format!("算力节点响应 JSON 解析失败: {e}")))
+            .map_err(|e| SoliLumeError::Pipeline(format!("算力节点响应 JSON 解析失败: {e}")))
     }
 }
 

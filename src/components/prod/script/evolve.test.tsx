@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ReflectionEvolutionCard } from "./evolve";
-import type { Blackboard } from "@dramaxis/ipc";
+import type { Blackboard } from "@soli-lume/ipc";
 
-vi.mock("@dramaxis/ipc", () => ({
+vi.mock("@soli-lume/ipc", () => ({
   agentIpc: {
     rollbackScript: vi.fn().mockResolvedValue(true),
   },

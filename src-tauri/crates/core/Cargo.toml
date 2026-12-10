@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-core"
+name = "soli-lume-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

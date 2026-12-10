@@ -1,14 +1,15 @@
 /**
- * dramaxis v1.3.0 · SceneCutsList · 镜头分镜与关键帧切片列表
+ * soli-lume v1.3.0 · SceneCutsList · 镜头分镜与关键帧切片列表
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, IconFilm } from "@dramaxis/ui";
-import { detectIpc, type SceneVisualFeature } from "@dramaxis/ipc";
+import { EmptyState, IconFilm } from "@soli-lume/ui";
+import { detectIpc, type SceneVisualFeature } from "@soli-lume/ipc";
+import { formatTime } from "@soli-lume/utils";
 
 export interface SceneCut {
   id: number;
@@ -43,12 +44,6 @@ function parseStartSeconds(cut: SceneCut): number {
   return 0;
 }
 
-function formatSecondsToTimestamp(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
 export const SceneCutsList = memo(function SceneCutsList({
   sceneCuts,
   onSetSceneCuts,
@@ -74,7 +69,7 @@ export const SceneCutsList = memo(function SceneCutsList({
       if (features && features.length > 0) {
         const cuts: SceneCut[] = features.map((f) => ({
           id: f.sceneId,
-          time: `${formatSecondsToTimestamp(f.startTime)} - ${formatSecondsToTimestamp(f.endTime)}`,
+          time: `${formatTime(f.startTime)} - ${formatTime(f.endTime)}`,
           tag: f.visualSummary || `分镜 #${f.sceneId}`,
           emotion: f.emotionTag,
           conflictScore: Math.round(f.conflictScore),
@@ -98,7 +93,7 @@ export const SceneCutsList = memo(function SceneCutsList({
           const t = res.cuts[i]!;
           cuts.push({
             id: i + 1,
-            time: `${formatSecondsToTimestamp(lastTime)} - ${formatSecondsToTimestamp(t)}`,
+            time: `${formatTime(lastTime)} - ${formatTime(t)}`,
             tag:
               i === 0
                 ? "开篇悬念镜头"
@@ -115,7 +110,7 @@ export const SceneCutsList = memo(function SceneCutsList({
         if (lastTime < duration) {
           cuts.push({
             id: cuts.length + 1,
-            time: `${formatSecondsToTimestamp(lastTime)} - ${formatSecondsToTimestamp(duration)}`,
+            time: `${formatTime(lastTime)} - ${formatTime(duration)}`,
             tag: "收尾留白钩子",
             emotion: "悬疑",
             conflictScore: 78,

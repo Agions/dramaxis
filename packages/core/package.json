@@ -1,12 +1,11 @@
 {
-  "name": "@dramaxis/core",
+  "name": "@soli-lume/core",
   "version": "1.3.0",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@dramaxis/ipc": "workspace:*",
-    "@dramaxis/utils": "workspace:*",
+    "@soli-lume/ipc": "workspace:*",
     "zustand": "^5.0.0"
   }
 }

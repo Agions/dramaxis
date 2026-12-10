@@ -2,32 +2,32 @@
 
 <div align="center">
 
-<img src="docs/public/branding/hlogo.svg" width="680" alt="Dramaxis 剧枢 电影级多智能体影视叙事与智能解说平台" style="border-radius: 16px; box-shadow: 0 0 32px rgba(245,200,66,0.2);" />
+<img src="docs/public/branding/hlogo.svg" width="680" alt="soli-lume 剧枢 电影级多智能体影视叙事与智能解说平台" style="border-radius: 16px; box-shadow: 0 0 32px rgba(245,200,66,0.2);" />
 
-# 🎬 Dramaxis (剧枢)
+# 🎬 soli-lume (剧枢)
 
-> **电影级多智能体影视叙事与智能解说创作平台 · 本地优先 · 6 大智能体编导群 · 4 步工坊向导 · 5 轨毫秒级剪辑 · 剪映/CapCut 草稿深度互通 · 8 大平台合规母带分发**
+> **电影级多智能体影视叙事与智能解说创作平台 · 原生桌面体验 · 6 大智能体编导群 · 4 步工坊向导 · 5 轨毫秒级剪辑 · 剪映/CapCut 草稿深度互通 · 8 大平台合规母带分发**
 
-[![Version](https://img.shields.io/badge/Version-v1.3.0-F5C842?style=flat-square&logo=git&logoColor=1A1A20)](https://github.com/Agions/dramaxis/releases)
+[![Version](https://img.shields.io/badge/Version-v1.3.0-F5C842?style=flat-square&logo=git&logoColor=1A1A20)](https://github.com/Agions/soli-lume/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-7C3AED?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B-F97316?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![React](https://img.shields.io/badge/React-19.0-06B6D4?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&logo=open-source-initiative&logoColor=white)](LICENSE)
-[![Multi-Agent](https://img.shields.io/badge/Multi--Agent-6%20Specialists-D97706?style=flat-square&logo=openai)](https://github.com/Agions/dramaxis)
-[![LLM](https://img.shields.io/badge/LLM-11%20Providers-F5C842?style=flat-square&logo=openai&logoColor=1A1A20)](https://github.com/Agions/dramaxis)
-[![TTS](https://img.shields.io/badge/TTS-Zero--shot%20Clone-22C55E?style=flat-square&logo=microphone)](https://github.com/Agions/dramaxis)
-[![Export](https://img.shields.io/badge/Export-CapCut%20Draft-EC4899?style=flat-square&logo=video)](https://github.com/Agions/dramaxis)
+[![Multi-Agent](https://img.shields.io/badge/Multi--Agent-6%20Specialists-D97706?style=flat-square&logo=openai)](https://github.com/Agions/soli-lume)
+[![LLM](https://img.shields.io/badge/LLM-11%20Providers-F5C842?style=flat-square&logo=openai&logoColor=1A1A20)](https://github.com/Agions/soli-lume)
+[![TTS](https://img.shields.io/badge/TTS-Zero--shot%20Clone-22C55E?style=flat-square&logo=microphone)](https://github.com/Agions/soli-lume)
+[![Export](https://img.shields.io/badge/Export-CapCut%20Draft-EC4899?style=flat-square&logo=video)](https://github.com/Agions/soli-lume)
 
 </div>
 
-> 📢 **官方声明**：本项目以 MIT 协议开源，官方唯一渠道为 [GitHub 仓库](https://github.com/Agions/dramaxis) 与 [Releases](https://github.com/Agions/dramaxis/releases)；任何第三方付费版本均与本项目无关。
+> 📢 **声明**：本项目以 MIT 协议开源，唯一渠道为 [GitHub 仓库](https://github.com/Agions/soli-lume) 与 [Releases](https://github.com/Agions/soli-lume/releases)；任何第三方付费版本均与本项目无关。
 
 ---
 
 ## 🎬 核心定位与设计理念
 
-**Dramaxis（剧枢）** 是一款基于 **Rust Native 多智能体架构 (`StateGraph` + `Blackboard`) + Tauri 2 + React 19** 深度研发的电影级桌面端 AI 视频叙事与智能解说创作平台。
+**soli-lume（剧枢）** 是一款基于 **Rust Native 多智能体架构 (`StateGraph` + `Blackboard`) + Tauri 2 + React 19** 深度研发的电影级桌面端 AI 视频叙事与智能解说创作平台。
 
 专为微短剧二次创作、影视解说、高光混剪及故事化自媒体创作者打造。通过 **三栏一体化专业集成工作台 (Integrated Cinema Studio)**、**4 大沉浸式创作工坊** 与 **6 大多智能体团队协作体系 (Multi-Agent Team)**，一键完成素材多模态抽帧、黄金 3 秒 Hook 构思、第一人称高潮独白撰写、多引擎语音合成、5 轨毫秒级声画对齐、剪映工程草稿（`.draft`）原生交付与多平台标准母带压制。
 
@@ -39,13 +39,25 @@
 
 | 工坊 1: 控制台仪表盘 (Home Dashboard) | 工坊 2: 项目与资产中心 (Asset Hub) |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/public/branding/home.jpg" width="460" alt="Dramaxis 控制台仪表盘" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/asset.jpg" width="460" alt="Dramaxis 项目与资产中心" style="border-radius: 8px; border: 1px solid #27272A;" /> |
+| <img src="docs/public/branding/home.jpg" width="460" alt="soli-lume 控制台仪表盘" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/asset.jpg" width="460" alt="soli-lume 项目与资产中心" style="border-radius: 8px; border: 1px solid #27272A;" /> |
 
 | 工坊 3: 剧本研磨工坊 (Script Studio) | 工坊 4: 三栏创作工作台 (Cinema Studio) |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/public/branding/script.jpg" width="460" alt="Dramaxis 剧本研磨工坊" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/work.jpg" width="460" alt="Dramaxis 三栏创作工作台" style="border-radius: 8px; border: 1px solid #27272A;" /> |
+| <img src="docs/public/branding/script.jpg" width="460" alt="soli-lume 剧本研磨工坊" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/work.jpg" width="460" alt="soli-lume 三栏创作工作台" style="border-radius: 8px; border: 1px solid #27272A;" /> |
 
 </div>
+
+---
+
+## ✨ 原生桌面体验与工作台升级 (Native Studio Experience)
+
+- **零白屏冷启动与无边框原生壳**：静态 `Splash` 启动窗预热 + Rust 异步非阻塞初始化（`app_ready` 握手切换）+ 全无边框窗口（macOS 自绘垂直居中交通灯 / Windows & Linux 原生控件）+ 中文 macOS 顶部菜单栏（支持 `⌘N`、`⌘O`、`⌘S`、`⌘E`、`⌘K`、`⌘1~3`、`⌘,` 联动）。
+- **60fps 渲染解耦与背压流控**：`PlaybackClockBus` 高频播放时钟脱离 React 渲染树、三栏拖拽缩放采用 `rAF` + CSS 变量零重渲染、`createThrottledIpcChannel` 32ms 流式事件合并防卡顿。
+- **专业化工作台与全站双语**：
+  - **工作台 (`/`)**：Bento 双栏布局，置顶「最近创作工程」并支持防误触二次确认删除。
+  - **Agent 创作 (`/prod`)**：支持工程名原地点击重命名、导入多集自动进入聚合编排视图、全链路真实错误透传（零 Mock 假数据兜底）。
+  - **项目与资产中心 (`/assets`)** & **设置中心 (`/settings`)**：Master-Detail 左右分栏，设置页支持脏状态检测与 `⌘S` 快捷保存。
+  - **全站实时中英双语 (`中 | EN`)**：顶栏分段胶囊一键切换简体中文与英文界面。
 
 ---
 
@@ -53,9 +65,9 @@
 
 ```mermaid
 graph TD
-    User["人类创作者 (Human-in-the-Loop)"] -->|导入素材 + 风格偏好| Director["🎬 总控导演 Agent (DirectorAgent)"]
+    User["创作者 (Human-in-the-Loop)"] -->|导入素材 + 风格偏好| Director["🎬 总控导演 Agent (DirectorAgent)"]
 
-    subgraph MultiAgentTeam ["dramaxis-agent 状态图协同工作群 (StateGraph + Blackboard)"]
+    subgraph MultiAgentTeam ["soli-lume-agent 状态图协同工作群 (StateGraph + Blackboard)"]
         Director -->|并行扇出: 视觉抽样| VisualCritic["👁️ 视觉分析师 (VisualCriticAgent)"]
         Director -->|并行扇出: 声学探测| SoundProbe["🎧 原声 VAD 探测 (SoundEngineerAgent)"]
         VisualCritic -->|SyncBarrier 汇聚镜头预算与关键帧| Screenwriter["✍️ 金牌编剧 (ScreenwriterAgent)"]
@@ -90,7 +102,7 @@ graph TD
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                      Dramaxis (剧枢) 全链路创作工坊                           │
+│                      soli-lume (剧枢) 全链路创作工坊                           │
 ├───────────────────┬───────────────────┬───────────────────┬─────────────────┤
 │ 1. 素材拆条工坊    │ 2. 剧本研磨工坊    │ 3. 剪辑合成工作台  │ 4. 母带交付中心 │
 │   (Asset Hub)     │  (Script Studio)  │    (Workspace)    │  (Export Hub)   │
@@ -113,54 +125,26 @@ graph TD
 
 ---
 
-## 🧠 11 大主流大模型与多引擎语音合成矩阵
-
-### 11 大主流 LLM 引擎支持 (`dramaxis-script`)
-
-- 🇨🇳 **通义千问 (Qwen)**：`qwen3.8-max` (阿里超大规模基座旗舰) / `qwen3.7-plus` / `qwen3.8-omni-flash` (原生全模态流式交互)
-- 🇨🇳 **DeepSeek**：`deepseek-v4-pro` (V4 Pro 影视文学撰稿与高难任务) / `deepseek-flash` (V4.1 全模态混合专家架构)
-- 🇺🇸 **OpenAI**：`gpt-6-astra` (新一代智能旗舰与复杂智能体执行) / `gpt-6.1-sol` / `gpt-6.1-terra` (视觉推理与剧本创作) / `gpt-6-luna`
-- 🇺🇸 **Claude (Anthropic)**：`claude-sonnet-5-5` (自适应混合思考旗舰) / `claude-opus-5-5` (终极智能编程与长程 Agent) / `claude-haiku-5-5` / `claude-fable-5-2`
-- 🇺🇸 **Gemini (Google)**：`gemini-4-argon` (新一代前沿深度推理旗舰·1M上下文) / `gemini-3.8-flash` (多模态高通量主力) / `gemini-3.8-live` (低延迟实时交互)
-- 🇨🇳 **Kimi (月之暗面)**：`kimi-k3.1-pro` (3万亿参数原生视觉旗舰) / `kimi-k3.1-pro-highspeed` / `kimi-k3` 
-- 🇨🇳 **智谱 GLM**：`glm-5.3` (智谱最新基座旗舰·1M上下文深度思考) / `glm-5.3-flash` / `glm-5.2`
-- 🇨🇳 **字节豆包 (Doubao)**：`doubao-seed-2-1-pro-260915` (火山方舟高性能旗舰) / `doubao-seed-2-1-lite-260915`
-- 🇨🇳 **腾讯混元 (Hunyuan)**：`hy4` (腾讯 TokenHub 新一代生产力旗舰·原生视觉理解) / `hy3`
-- 🏠 **本地离线模型 (Local)**：Ollama / LMStudio (`deepseek-r1:14b` / `qwq:32b` / `qwen3:14b` / `llama3.3:70b`)
-- ⚙️ **自定义中转聚合 (Custom)**：兼容 OpenAI 标准协议的中转服务 (SiliconFlow / OpenRouter / OneAPI / 任意私有反代)
-
-### 🎙️ 电影级多引擎语音合成矩阵 (`dramaxis-voice`)
-
-- 🎭 **Mossland 摩斯配音**：`moss-tts-v1` · 影视解说专属电影情绪声线 (`moss-narrator-male` 沉浸解说 / `moss-suspense-narrator` 悬疑反转)
-- 📱 **MiniMax / MiMo**：`speech-02-hd` · 商业旗舰细腻情感自然人声 (`female-shaonv` / `male-qingnian`)
-- 💎 **OpenAI TTS**：`tts-1-hd` / `tts-1` · 电影级情绪声线 (`alloy` / `onyx`)
-- 🎙️ **Edge-TTS**：48kHz 广播级高清采样，免 Key 零成本直连 (`zh-CN-YunxiNeural` 影视云希 / `zh-CN-YunjianNeural` 悬疑云健)
-- 🧬 **GPT-SoVITS**：本地部署 5 秒参考音频零样本声音克隆，100% 还原专属影视解说音色
-
----
-
 ## 🏛️ 项目结构与模块划分
 
 ```text
-dramaxis/
+soli-lume/
 ├── src/                  # React 19 + TypeScript 5.8 三栏专业工作台
-├── packages/             # 前端 Monorepo 模块 (@dramaxis/ipc, @dramaxis/core, @dramaxis/ui, @dramaxis/utils)
-├── public/               # 运行时静态资产与品牌识别 (public/branding/)
+├── packages/             # 前端 Monorepo 模块 (@soli-lume/ipc, @soli-lume/core, @soli-lume/ui, @soli-lume/utils)
+├── public/               # 运行时静态资产与 favicon（文档品牌图位于 docs/public/branding/）
 ├── src-tauri/            # Tauri 2.0 桌面端入口 (Cargo Workspace 根工作区)
-│   ├── src/              # Tauri IPC 命令注册与薄分发层
-│   └── crates/           # 11 个独立 Rust 业务微模块
+│   ├── src/              # Tauri IPC 命令注册、中文原生菜单 (menu.rs) 与薄分发层
+│   └── crates/           # 9 个独立 Rust 业务微模块
 │       ├── agent         # Rust Native 多智能体状态图与版本化黑板引擎 (StateGraph / Blackboard)
-│       ├── core          # 核心基础设施 (AppContext / DramaxisError / 领域实体 domain.rs)
-│       ├── intake        # 媒体导入校验、元数据探针与编排计划
-│       ├── detect        # FFmpeg 智能探针 / 场景切片 / Scene-RAG 多模态感知 / GPU 加速探测
+│       ├── core          # 核心基础设施 (AppContext / SoliLumeError / 领域实体 domain.rs)
+│       ├── detect        # FFmpeg 智能探针 / 代理波形 / 场景切片 / Scene-RAG / 声画对齐
 │       ├── script        # 11 大主流 LLM 客户端 / 黄金 3 秒 Hook 公式 / 留存张力飞轮
 │       ├── voice         # Edge-TTS / OpenAI-TTS / GPT-SoVITS / MiniMax 语音合成
 │       ├── subtitle      # FFmpeg silencedetect VAD 语音端点检测与 SRT/VTT/ASS 字幕生成
-│       ├── compose       # 语义+情绪双驱动声画对齐 (DualDrivenAligner) 与多轨合成算子
-│       ├── export        # 剪映草稿 (.draft) 原生工程导出与多平台标准母带压制
-│       ├── storage       # 本地 SQLite / .dramaxis 工程包持久化与 Keychain 凭证隔离
+│       ├── export        # 剪映草稿 (.draft) / FCPXML / 多平台标准母带压制与策略规划
+│       ├── storage       # 本地 SQLite / .soli-lume 工程包持久化与 Keychain 凭证隔离
 │       └── update        # 跨平台自动更新引擎
-└── docs/                 # VitePress 官方架构与开发文档中心
+└── docs/                 # VitePress 架构与开发文档中心
 ```
 
 ---
@@ -169,8 +153,8 @@ dramaxis/
 
 ```bash
 # 1. 克隆代码仓库
-git clone https://github.com/Agions/dramaxis.git
-cd dramaxis
+git clone https://github.com/Agions/soli-lume.git
+cd soli-lume
 
 # 2. 安装前端依赖
 pnpm install
@@ -184,7 +168,7 @@ pnpm test
 ```
 
 > **💡 macOS 安装提示**：若打开下载的安装包时提示 `“已损坏，无法打开”`，系 macOS Gatekeeper 安全机制对未签名文件的隔离标记，请在终端执行：
-> `sudo xattr -rd com.apple.quarantine /Applications/Dramaxis.app` 即可正常启动。
+> `sudo xattr -rd com.apple.quarantine /Applications/soli-lume.app` 即可正常启动。
 
 ---
 
@@ -193,7 +177,7 @@ pnpm test
 - 🌟 **100% 开源免费**：本项目为遵循 MIT 协议的完全开源项目，客户端下载、全部核心功能与创作工具链路**无需支付任何软件授权或订阅费用**，绝无任何隐藏商业收费或强制付费门槛。
 - 🔑 **API Key 自行配置 (BYOK)**：本项目采用本地优先与端侧隐私保护架构，客户端不内置且不代售任何第三方大模型 Token 或 API 额度。创作过程所需调用的云端 LLM 大语言模型（通义千问、DeepSeek、OpenAI、Claude、Gemini 等）及商业人声语音引擎需要您**自行前往各服务商官网申请并配置专属 API Key**。所有 Key 均保存在本地系统级安全凭证库，绝不上传至任何第三方服务器。
   > **💡 零成本体验提示**：若暂无商业大模型 API Key，可直接选用内置的 **Edge-TTS 广播级语音引擎** 与 **本地 Ollama / LMStudio 离线大模型**，无需配置任何 Key 即可实现全程 0 成本剪辑创作。
-- 💼 **定制开发与需求合作**：如有微短剧商业剧组定制、私有化工作流适配、多智能体深度编排等专属功能定制需求，欢迎随时通过官方邮箱联系沟通：
+- 💼 **定制开发与需求合作**：如有微短剧商业剧组定制、私有化工作流适配、多智能体深度编排等专属功能定制需求，欢迎随时通过邮箱联系沟通：
   - 📧 **联系邮箱**：[`agions@qq.com`](mailto:agions@qq.com)
 
 ---

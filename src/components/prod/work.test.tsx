@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ProductionWorkspace } from "./work";
-import { usePlaybackStore, useWorkshopStore } from "@dramaxis/core";
+import { usePlaybackStore, useWorkshopStore } from "@soli-lume/core";
 
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (path: string) => `asset://localhost/${path}`,
 }));
 
-vi.mock("@dramaxis/ipc", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@dramaxis/ipc")>();
+vi.mock("@soli-lume/ipc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@soli-lume/ipc")>();
   return {
     ...actual,
     assetsIpc: {
@@ -95,7 +95,7 @@ describe("ProductionWorkspace", () => {
     expect(usePlaybackStore.getState().currentTime).toBe(8);
   });
 
-  it("支持切换至实验多集合集视图并返回单视频主干", () => {
+  it("导入多集视频时自动进入多集聚合解说视图", () => {
     render(
       <ProductionWorkspace
         hasUploadedVideo={true}
@@ -109,19 +109,21 @@ describe("ProductionWorkspace", () => {
             file_size_bytes: 1024,
             import_time: "2026-12-04T00:00:00Z",
           },
+          {
+            path: "/tmp/ep2.mp4",
+            duration_seconds: 35,
+            resolution: "1080x1920",
+            codec: "h264",
+            file_size_bytes: 1024,
+            import_time: "2026-12-04T00:00:00Z",
+          },
         ]}
         onImportVideo={vi.fn()}
       />,
     );
 
-    fireEvent.click(screen.getByText("实验: 多集合集"));
     expect(
       screen.getByText("多集聚合解说 · 分镜卡片流（无时间线）"),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("返回单视频主干"));
-    expect(
-      screen.getByText("镜头分镜切片流 (点击即刻预览)"),
     ).toBeInTheDocument();
   });
 });

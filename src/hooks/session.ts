@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · useProductionSession
+ * soli-lume v1.4.0 · useProductionSession
  *
  * 核心生产工作台会话领域 Hook:
  * - 工程生命周期自动管理 (最近打开工程 / 空白工程自初始化)
@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
-import { projectIpc, scriptIpc, type Project, type ProjectRecord } from "@dramaxis/ipc";
+import { projectIpc, scriptIpc, type Project, type ProjectRecord } from "@soli-lume/ipc";
 import { useAssets } from "@hooks/assets";
 import { useAgentWorkflow } from "@hooks/agent";
 import { useProject } from "@hooks/project";
@@ -23,7 +23,7 @@ import {
   usePlaybackStore,
   deriveStandardTimeline,
   type WorkshopSceneCut,
-} from "@dramaxis/core";
+} from "@soli-lume/core";
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 
@@ -33,47 +33,26 @@ export function useProductionSession() {
   const storeProject = useProjectStore((s) => s.current);
   const storePath = useProjectStore((s) => s.currentPath);
   const { importFromPaths, items: mediaItems } = useAssets();
-  const { undo: undoProject, redo: redoProject } = useProject();
+  const { undo: undoProject, redo: redoProject, rename: renameProject } = useProject();
 
   const [showImport, setShowImport] = useState(false);
 
-  // 工坊领域 Store 状态
+  // 工坊领域 Store 状态（仅订阅 UI 渲染所需的少量字段，其余自动保存字段通过 store.subscribe 非响应式监听）
   const hydratedProjectId = useWorkshopStore((s) => s.hydratedProjectId);
   const hydrateFromProject = useWorkshopStore((s) => s.hydrateFromProject);
   const setActiveWorkshop = useWorkshopStore((s) => s.setActiveWorkshop);
   const setActiveTab = useWorkshopStore((s) => s.setActiveTab);
-  const sceneCuts = useWorkshopStore((s) => s.sceneCuts);
   const setSceneCuts = useWorkshopStore((s) => s.setSceneCuts);
-  const scriptText = useWorkshopStore((s) => s.scriptText);
   const setScriptText = useWorkshopStore((s) => s.setScriptText);
-  const voiceEngine = useWorkshopStore((s) => s.voiceEngine);
-  const voiceAudioPath = useWorkshopStore((s) => s.voiceAudioPath);
   const setVoiceAudioPath = useWorkshopStore((s) => s.setVoiceAudioPath);
-  const voiceDuration = useWorkshopStore((s) => s.voiceDuration);
   const setVoiceDuration = useWorkshopStore((s) => s.setVoiceDuration);
-  const subtitleSegments = useWorkshopStore((s) => s.subtitleSegments);
   const setSubtitleSegments = useWorkshopStore((s) => s.setSubtitleSegments);
   const setIsGeneratingScript = useWorkshopStore(
     (s) => s.setIsGeneratingScript,
   );
   const markDirty = useWorkshopStore((s) => s.markDirty);
   const resetAllDirty = useWorkshopStore((s) => s.resetAllDirty);
-
-  const userPrompt = useWorkshopStore((s) => s.userPrompt);
-  const scriptStyle = useWorkshopStore((s) => s.scriptStyle);
-  const llmProvider = useWorkshopStore((s) => s.llmProvider);
   const workflowProfile = useWorkshopStore((s) => s.workflowProfile);
-  const bgmPath = useWorkshopStore((s) => s.bgmPath);
-  const bgmVolume = useWorkshopStore((s) => s.bgmVolume);
-  const ambientPath = useWorkshopStore((s) => s.ambientPath);
-  const ambientVolume = useWorkshopStore((s) => s.ambientVolume);
-  const enableAudioDucking = useWorkshopStore((s) => s.enableAudioDucking);
-  const bgmDuckingLevel = useWorkshopStore((s) => s.bgmDuckingLevel);
-  const subtitleStyle = useWorkshopStore((s) => s.subtitleStyle);
-  const antiDupZoom = useWorkshopStore((s) => s.antiDupZoom);
-  const enableAmbientBlur = useWorkshopStore((s) => s.enableAmbientBlur);
-  const dedupIntensity = useWorkshopStore((s) => s.dedupIntensity);
-  const subtitleMaskMode = useWorkshopStore((s) => s.subtitleMaskMode);
 
   // 真实工程数据同步
   const cachedRecord = qc.getQueryData<ProjectRecord>(["current-project"]);
@@ -205,56 +184,9 @@ export function useProductionSession() {
     },
   });
 
-  // 工坊状态防抖 800ms 自动落盘至 .dramaxis/project.db（同步固化 5 轨 Timeline + settings.workshop）
-  const workshopSnapshotSig = useMemo(
-    () =>
-      JSON.stringify({
-        workflowProfile,
-        llmProvider,
-        scriptStyle,
-        userPrompt,
-        scriptText,
-        voiceEngine,
-        voiceAudioPath,
-        voiceDuration,
-        bgmPath,
-        bgmVolume,
-        ambientPath,
-        ambientVolume,
-        enableAudioDucking,
-        bgmDuckingLevel,
-        subtitleStyle,
-        antiDupZoom,
-        enableAmbientBlur,
-        dedupIntensity,
-        subtitleMaskMode,
-        sceneCuts,
-        subtitleSegments,
-      }),
-    [
-      workflowProfile,
-      llmProvider,
-      scriptStyle,
-      userPrompt,
-      scriptText,
-      voiceEngine,
-      voiceAudioPath,
-      voiceDuration,
-      bgmPath,
-      bgmVolume,
-      ambientPath,
-      ambientVolume,
-      enableAudioDucking,
-      bgmDuckingLevel,
-      subtitleStyle,
-      antiDupZoom,
-      enableAmbientBlur,
-      dedupIntensity,
-      subtitleMaskMode,
-      sceneCuts,
-      subtitleSegments,
-    ],
-  );
+  // 工坊状态防抖 800ms 自动落盘至 .soli-lume/project.db（使用 store.subscribe 避免每次击键/拖动触发 /prod 整树重渲染）
+  const currentProjectRef = useRef(currentProject);
+  currentProjectRef.current = currentProject;
 
   useEffect(() => {
     const rec = currentProject;
@@ -262,67 +194,77 @@ export function useProductionSession() {
       return;
     }
 
-    const fullSig = `${rec.project.id}::${workshopSnapshotSig}`;
-    if (lastSavedSigRef.current === fullSig) {
-      return;
-    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const timer = setTimeout(() => {
-      const workshopPersisted =
-        useWorkshopStore.getState().toWorkshopPersistedState();
-      const cutsSecs = sceneCuts
-        .map((sc) => sc.cutSec)
-        .filter((n): n is number => typeof n === "number");
-      const activeMedia = rec.project.media_files?.[0];
-      const vidDur = activeMedia?.duration_seconds ?? 60.0;
-      const stdTimeline = deriveStandardTimeline({
-        videoPath: activeMedia?.path,
-        videoDuration: vidDur,
-        sceneCuts: cutsSecs,
-        voicePath: voiceAudioPath,
-        voiceDuration,
-        subtitles: subtitleSegments,
-        bgmPath,
-        ambientPath,
-      });
+    const scheduleSaveIfDirty = () => {
+      const latestRec = currentProjectRef.current;
+      if (!latestRec?.path || !latestRec.project) return;
+      const ws = useWorkshopStore.getState();
+      if (ws.hydratedProjectId !== latestRec.project.id) return;
 
-      const nextProject: Project = {
-        ...rec.project,
-        timeline:
-          stdTimeline.tracks.some((t) => t.clips.length > 0)
-            ? stdTimeline
-            : rec.project.timeline,
-        settings: {
-          ...rec.project.settings,
-          workshop: workshopPersisted,
-        },
-      };
+      const workshopPersisted = ws.toWorkshopPersistedState();
+      const fullSig = `${latestRec.project.id}::${JSON.stringify(workshopPersisted)}`;
+      if (lastSavedSigRef.current === fullSig) {
+        return;
+      }
 
-      lastSavedSigRef.current = `${rec.project.id}::${JSON.stringify(workshopPersisted)}`;
-      setCurrentRecord(rec.path, nextProject);
-      qc.setQueryData(["current-project"], {
-        path: rec.path,
-        project: nextProject,
-      });
-      void projectIpc.save(rec.path, nextProject).catch(() => {
-        // 测试或离线临时路径静默忽略自动落盘错误
-      });
-    }, AUTO_SAVE_DEBOUNCE_MS);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const activeRec = currentProjectRef.current;
+        if (!activeRec?.path || !activeRec.project) return;
+        const latestWs = useWorkshopStore.getState();
+        const latestPersisted = latestWs.toWorkshopPersistedState();
+        const latestSig = `${activeRec.project.id}::${JSON.stringify(latestPersisted)}`;
+        if (lastSavedSigRef.current === latestSig) return;
 
-    return () => clearTimeout(timer);
-  }, [
-    currentProject,
-    hydratedProjectId,
-    workshopSnapshotSig,
-    sceneCuts,
-    voiceAudioPath,
-    voiceDuration,
-    subtitleSegments,
-    bgmPath,
-    ambientPath,
-    setCurrentRecord,
-    qc,
-  ]);
+        const cutsSecs = latestWs.sceneCuts
+          .map((sc) => sc.cutSec)
+          .filter((n): n is number => typeof n === "number");
+        const activeMedia = activeRec.project.media_files?.[0];
+        const vidDur = activeMedia?.duration_seconds ?? 60.0;
+        const stdTimeline = deriveStandardTimeline({
+          videoPath: activeMedia?.path,
+          videoDuration: vidDur,
+          sceneCuts: cutsSecs,
+          voicePath: latestWs.voiceAudioPath,
+          voiceDuration: latestWs.voiceDuration,
+          subtitles: latestWs.subtitleSegments,
+          bgmPath: latestWs.bgmPath,
+          ambientPath: latestWs.ambientPath,
+        });
+
+        const nextProject: Project = {
+          ...activeRec.project,
+          timeline:
+            stdTimeline.tracks.some((t) => t.clips.length > 0)
+              ? stdTimeline
+              : activeRec.project.timeline,
+          settings: {
+            ...activeRec.project.settings,
+            workshop: latestPersisted,
+          },
+        };
+
+        lastSavedSigRef.current = latestSig;
+        setCurrentRecord(activeRec.path, nextProject);
+        qc.setQueryData(["current-project"], {
+          path: activeRec.path,
+          project: nextProject,
+        });
+        void projectIpc.save(activeRec.path, nextProject).catch(() => {
+          // 测试或离线临时路径静默忽略自动落盘错误
+        });
+      }, AUTO_SAVE_DEBOUNCE_MS);
+    };
+
+    scheduleSaveIfDirty();
+    const unsubscribe = useWorkshopStore.subscribe(scheduleSaveIfDirty);
+
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [currentProject?.path, currentProject?.project?.id, hydratedProjectId, setCurrentRecord, qc]);
 
   const handleStartMultiAgent = useCallback(
     async (auto: boolean = true) => {
@@ -384,6 +326,8 @@ export function useProductionSession() {
       const videoDuration = activeMedia?.duration_seconds || 30.0;
       const targetWords = Math.max(40, Math.round(videoDuration * 4.3));
 
+      const { userPrompt, scriptStyle, llmProvider } =
+        useWorkshopStore.getState();
       const resp = await scriptIpc.generate({
         prompt: userPrompt || "短剧第一人称独白反转",
         style: scriptStyle,
@@ -414,9 +358,6 @@ export function useProductionSession() {
       setIsGeneratingScript(false);
     }
   }, [
-    userPrompt,
-    scriptStyle,
-    llmProvider,
     currentProject?.project?.media_files,
     mediaPath,
     setIsGeneratingScript,
@@ -466,6 +407,7 @@ export function useProductionSession() {
     blackboard,
     undoProject,
     redoProject,
+    renameProject,
     handleStartMultiAgent,
     handleDirectImportVideo,
     handleApproveBreakpoint,

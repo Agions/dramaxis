@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · BatchImportDialog 组件单测
+ * soli-lume v1.1.0 · BatchImportDialog 组件单测
  *
  * 流程:
  * 1. 打开 dialog (open=true) → 显示空状态
@@ -20,7 +20,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { BatchImportDialog } from "./import";
-import type { ScanResult } from "@dramaxis/ipc";
+import type { ScanResult } from "@soli-lume/ipc";
 
 // ─── shared fixtures ───────────────────────────────────────────────
 const scanMock = vi.fn();

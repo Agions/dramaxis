@@ -1,12 +1,12 @@
 # 快速上手指南 (Getting Started)
 
-欢迎使用 **Dramaxis (剧枢)** —— 工业级短剧 AI 叙事理解与视频工程自动化生产桌面引擎。本文档将指引您在 3 分钟内完成底层环境校验、凭证配置与首部影视剧解说工程的全流程生产。
+欢迎使用 **soli-lume (剧枢)** —— 工业级短剧 AI 叙事理解与视频工程自动化生产桌面引擎。本文档将指引您在 3 分钟内完成底层环境校验、凭证配置与首部影视剧解说工程的全流程生产。
 
 ---
 
 ## 1. 运行环境与硬件要求
 
-Dramaxis 依托 Tauri 2.0 与 Rust 原生运行时构建，对计算资源占用极低，但在音视频硬解码与深度处理场景依赖宿主环境的媒体工具链：
+soli-lume 依托 Tauri 2.0 与 Rust 原生运行时构建，对计算资源占用极低，但在音视频硬解码与深度处理场景依赖宿主环境的媒体工具链：
 
 | 平台环境 | 最低配置要求 | 推荐生产配置 | 硬件加速支持 |
 | :--- | :--- | :--- | :--- |
@@ -16,13 +16,13 @@ Dramaxis 依托 Tauri 2.0 与 Rust 原生运行时构建，对计算资源占用
 | **媒体引擎** | 系统安装 `ffmpeg` 与 `ffprobe` (4.4+) | FFmpeg 6.0+ (启用 libmp3lame 与 hwaccel) | 毫秒级探测与静音端点扫描 (VAD) |
 
 > [!TIP]
-> 引擎在冷启动时将通过 `dramaxis-detect::Ffmpeg::discover()` 自动检索系统 `PATH`。若使用独立绿色版或便携版 FFmpeg，可在客户端「设置 ➔ 环境与依赖」中手动绑定二进制绝对路径。
+> 引擎在冷启动时将通过 `soli-lume-detect::Ffmpeg::discover()` 自动检索系统 `PATH`。若使用独立绿色版或便携版 FFmpeg，可在客户端「设置 ➔ 环境与依赖」中手动绑定二进制绝对路径。
 
 ---
 
 ## 2. 安全凭证与大模型矩阵配置
 
-Dramaxis 采用操作系统级安全保险库存储鉴权凭证（macOS Keychain / Windows Credential Manager），内存运行时隔离脱敏，绝不向 Webview 前端暴露明文密钥。
+soli-lume 采用操作系统级安全保险库存储鉴权凭证（macOS Keychain / Windows Credential Manager），内存运行时隔离脱敏，绝不向 Webview 前端暴露明文密钥。
 
 1. 打开应用左下角 **⚙️ 设置 (Settings)** ➔ **模型与服务 (Providers & Credentials)**。
 2. 配置 **大语言模型 (LLM Providers)**：
@@ -48,7 +48,7 @@ graph LR
 ### 第一步：素材摄取与多模态探针解析
 
 1. 在客户端主界面点击 **「新建项目 (New Project)」** 或直接将待处理的影视剧切片拖入素材监看区。
-2. `dramaxis-intake` 与 `dramaxis-detect` 引擎将在毫秒级内完成媒体流探测：
+2. `soli-lume-intake` 与 `soli-lume-detect` 引擎将在毫秒级内完成媒体流探测：
    - **元数据抽检**：精确探测封装格式、视频编解码（如 H.264 / AV1）、色彩空间、真实帧率与音轨声道数。
    - **场景突变打点**：利用 FFmpeg 场景采样过滤器捕获硬切边界，为后续镜头分镜划分提供骨架基准。
 

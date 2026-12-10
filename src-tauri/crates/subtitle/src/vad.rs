@@ -1,7 +1,7 @@
-//! dramaxis-subtitle · vad — 语音端点检测（Voice Activity Detection）
+//! soli-lume-subtitle · vad — 语音端点检测（Voice Activity Detection）
 
 use crate::SubtitleError;
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 
 /// VAD 配置参数
 #[derive(Debug, Clone)]
@@ -41,7 +41,9 @@ pub async fn detect_segments(
         let _permit = MediaScheduler::global()
             .acquire_cancellable(ResourceSlot::Ffmpeg, &cancel)
             .await;
-        let mut cmd = tokio::process::Command::new("ffmpeg");
+        let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
+            .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
+        let mut cmd = tokio::process::Command::new(&ffmpeg_bin);
         cmd.args([
             "-i",
             &audio_path.to_string_lossy(),

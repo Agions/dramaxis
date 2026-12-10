@@ -5,8 +5,8 @@
 //! - 自适应镜头微变速 (Adaptive Speed Trimming: 0.90x ~ 1.15x)
 //! - 镜头不足时自动推荐 B-roll 特写并生成对齐报告
 
-use dramaxis_core::domain::{ScriptSegment, SegmentKind};
-use dramaxis_detect::SceneVisualFeature;
+use soli_lume_core::domain::{ScriptSegment, SegmentKind};
+use crate::SceneVisualFeature;
 use serde::{Deserialize, Serialize};
 
 /// 混排声画对齐块（支持解说旁白、原片原声金句与叙事停顿）

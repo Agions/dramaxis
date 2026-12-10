@@ -1,6 +1,6 @@
 # 多 Agent 协同中枢与状态图引擎 (Multi-Agent Engine)
 
-Dramaxis 的多智能体系统基于 **声明式动态状态图 (`StateGraph`)**、**全节点持久化检查点 (`Checkpointer`)**、**强类型版本化黑板总线 (`Blackboard`)** 与 **实时事件广播总线 (`agent://event`)** 构建，统一收口全流程编排（`dramaxis-compose` 降维为无状态领域算子），实现并发扇出、声明式 EDL 剪辑决策、局部拓扑失效重算 (`invalidate_subgraph`) 与全节点人机协同干预 (`HITL`)。
+soli-lume 的多智能体系统基于 **声明式动态状态图 (`StateGraph`)**、**全节点持久化检查点 (`Checkpointer`)**、**强类型版本化黑板总线 (`Blackboard`)** 与 **实时事件广播总线 (`agent://event`)** 构建，统一收口全流程编排（`soli-lume-compose` 降维为无状态领域算子），实现并发扇出、声明式 EDL 剪辑决策、局部拓扑失效重算 (`invalidate_subgraph`) 与全节点人机协同干预 (`HITL`)。
 
 ---
 
@@ -78,7 +78,7 @@ pub enum AgentStatus {
 各智能体摒弃弱类型字符串哈希表，统一通过 `Blackboard` (`crates/agent/src/blackboard.rs`) 读写强类型领域产物，并遵循**无锁快照读取 + 增量原子归约**原则：
 
 - **视觉感知产物 (`VisualBriefArtifact`)**：记录视频总时长、场景切点列表、关键帧本地缓存路径及镜头级标注 `Vec<ShotAnnotation>`（含运动强度、冲突得分、情绪标签与单镜目标字数预算 `target_word_budget`）。
-- **听觉感知产物 (`AudioBriefArtifact`)**：基于 `dramaxis-subtitle::vad` 提取的原片人声区间 `Vec<SpeechInterval>` 与声学能量峰值。
+- **听觉感知产物 (`AudioBriefArtifact`)**：基于 `soli-lume-subtitle::vad` 提取的原片人声区间 `Vec<SpeechInterval>` 与声学能量峰值。
 - **剧本版本链 (`Vec<ScriptArtifact>`)**：完整保留自反思与人工批注产生的 `v1, v2, v3...` 历史版本、使用的 Hook 公式、留存张力分项得分（`hook_score` / `pacing_score` / `conflict_score`）及质检修改建议，支持一键版本回滚 (`rollback_script_to_version`)。
 - **配音与时间轴产物 (`VoiceArtifact` & `TimelineArtifact`)**：记录经过真实文件校验与 `ffprobe` 测长的配音文件路径，以及经 `DualDrivenAligner` 装配生成的 5 轨时间线摘要。
 - **声明式剪辑决策产物 (`EdlArtifact`)**：由 `RoughCutEditor` 产出的 Timeline IR（含片段 `in/out`、变速、B-Roll 替换、转场指令），作为人工审核、前端拖拽微调与底层渲染之间的统一中间层。
@@ -88,7 +88,7 @@ pub enum AgentStatus {
 
 ## 4. 全节点 Checkpointer 与人机协同干预 (HITL)
 
-1. **全节点快照持久化**：每个 DAG 节点执行前/后自动将 `Blackboard` 与 `DagSnapshot` 落盘至 `dramaxis-storage` (`agent_checkpoints` 表，支持 `parent_checkpoint_id` 树状分叉)。
+1. **全节点快照持久化**：每个 DAG 节点执行前/后自动将 `Blackboard` 与 `DagSnapshot` 落盘至 `soli-lume-storage` (`agent_checkpoints` 表，支持 `parent_checkpoint_id` 树状分叉)。
 2. **协作式安全中断**：`DagOrchestrator` 绑定 `CancellationToken`，支持任意时刻安全暂停/取消当前外部 I/O 节点而不污染黑板。
 3. **双模结果修正与局部重算**：支持前端结构化 `Patch`（`EdlOp` / `ScriptPatch`）与自然语言靶向指令，经 `invalidate_subgraph` 仅重算受影响的下游节点。
 4. **Time-Travel 任意节点回退**：支持从任意历史 Checkpoint 分叉恢复 `Blackboard` 与 `Project` SSOT，并通过 `project://sync` 增量同步至前端工作台。

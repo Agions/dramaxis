@@ -1,6 +1,6 @@
-# @dramaxis/ui · 电影调色台设计系统与原子组件库
+# @soli-lume/ui · 电影调色台设计系统与原子组件库
 
-`@dramaxis/ui` 位于 `packages/ui`，承载 Dramaxis 专业电影级非编调色台视觉规范下的高保真、无状态原子组件与基础交互图元。
+`@soli-lume/ui` 位于 `packages/ui`，承载 soli-lume 专业电影级非编调色台视觉规范下的高保真、无状态原子组件与基础交互图元。
 
 ---
 

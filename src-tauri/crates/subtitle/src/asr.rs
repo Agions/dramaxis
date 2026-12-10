@@ -1,4 +1,4 @@
-//! dramaxis-subtitle::asr · 原片听觉理解与 ASR 语音转写引擎
+//! soli-lume-subtitle::asr · 原片听觉理解与 ASR 语音转写引擎
 //!
 //! ## 核心定位 (P0-1)
 //! 彻底解决影视解说中“编剧 Agent 听不到原片台词”的致命短板，按 Local-First 优先级提供三级转写链路：
@@ -11,7 +11,7 @@
 
 use crate::SubtitleError;
 use async_trait::async_trait;
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
@@ -153,6 +153,34 @@ impl Default for AsrConfig {
     }
 }
 
+impl AsrConfig {
+    /// 从系统配置快照构造 ASR 配置（支持单次任务语言覆盖）
+    pub fn from_config(
+        snap: &soli_lume_core::services::ConfigSnapshot,
+        language_override: Option<String>,
+    ) -> Self {
+        let mut cfg = Self {
+            whisper_cli_path: snap.asr_whisper_cli_path.clone().map(PathBuf::from),
+            whisper_model_path: snap.asr_whisper_model_path.clone().map(PathBuf::from),
+            api_base_url: snap.asr_api_base_url.clone(),
+            api_key: snap.asr_api_key.clone(),
+            ..Default::default()
+        };
+        if let Some(ref model) = snap.asr_api_model {
+            if !model.trim().is_empty() {
+                cfg.api_model = model.clone();
+            }
+        }
+        if let Some(lang) = language_override
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| snap.asr_language.clone().filter(|s| !s.trim().is_empty()))
+        {
+            cfg.language = lang;
+        }
+        cfg
+    }
+}
+
 /// 统一 ASR 算子抽象 Trait
 #[async_trait]
 pub trait AsrProvider: Send + Sync {
@@ -208,15 +236,15 @@ impl AutoAsrEngine {
             .await
             .ok_or_else(|| SubtitleError::AsrError("音频抽取已取消".into()))?;
 
+        static ASR_WAV_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = ASR_WAV_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let out_wav = std::env::temp_dir().join(format!(
-            "dramaxis_asr_{}.wav",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis())
-                .unwrap_or(0)
+            "soli_lume_asr_{}_{}.wav",
+            std::process::id(),
+            seq
         ));
 
-        let ffmpeg_bin = dramaxis_core::tools::resolve_binary("ffmpeg")
+        let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
             .unwrap_or_else(|| PathBuf::from("ffmpeg"));
         let mut cmd = Command::new(ffmpeg_bin);
         cmd.args([
@@ -264,7 +292,7 @@ impl AutoAsrEngine {
             .filter(|p| p.exists())
         {
             Some(p) => p.clone(),
-            None => dramaxis_core::tools::resolve_default_whisper_model()?,
+            None => soli_lume_core::tools::resolve_default_whisper_model()?,
         };
         let cli_bin = self
             .config
@@ -273,8 +301,8 @@ impl AutoAsrEngine {
             .filter(|p| p.exists() || !p.as_os_str().is_empty())
             .cloned()
             .or_else(|| {
-                dramaxis_core::tools::resolve_binary("whisper-cli")
-                    .or_else(|| dramaxis_core::tools::resolve_binary("whisper-cpp"))
+                soli_lume_core::tools::resolve_binary("whisper-cli")
+                    .or_else(|| soli_lume_core::tools::resolve_binary("whisper-cpp"))
             })
             .unwrap_or_else(|| PathBuf::from("whisper-cli"));
 
@@ -348,7 +376,7 @@ impl AutoAsrEngine {
             .await?;
 
         // 手工构造标准 multipart/form-data 请求体（零额外 reqwest feature 依赖）
-        let boundary = "----DramaxisAsrBoundary7MA4YWxkTrZu0gW";
+        let boundary = "----soli-lumeAsrBoundary7MA4YWxkTrZu0gW";
         let mut body: Vec<u8> = Vec::with_capacity(audio_bytes.len() + 1024);
 
         let append_field = |buf: &mut Vec<u8>, name: &str, val: &str| {
@@ -370,7 +398,7 @@ impl AutoAsrEngine {
         body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
 
         let url = format!("{base_url}/audio/transcriptions");
-        let client = dramaxis_core::http::shared_http_client();
+        let client = soli_lume_core::http::shared_http_client();
         let mut req = client
             .post(&url)
             .header(
@@ -534,7 +562,7 @@ mod tests {
     #[tokio::test]
     async fn test_auto_asr_loads_sidecar_srt() {
         let tmp_dir =
-            std::env::temp_dir().join(format!("dramaxis_asr_test_{}", std::process::id()));
+            std::env::temp_dir().join(format!("soli_lume_asr_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&tmp_dir);
         let mp4 = tmp_dir.join("ep01.mp4");
         let srt = tmp_dir.join("ep01.srt");

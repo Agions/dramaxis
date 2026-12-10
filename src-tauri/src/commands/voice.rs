@@ -1,13 +1,10 @@
-//! dramaxis v1.1.0 · TTS 试听与合成 Tauri 命令
+//! soli-lume v1.1.0 · TTS 试听与合成 Tauri 命令
 
 use crate::path_guard::{allow_asset_file, ensure_readable_file, ensure_writable_target};
-use dramaxis_core::error::DramaxisError;
-use dramaxis_core::services::ConfigService;
-use dramaxis_core::AppContext;
-use dramaxis_voice::{
-    engine, EdgeTtsOptions, GptSovitsOptions, MimoTtsOptions, OpenAiTtsOptions, TtsEngineConfig,
-    TtsRequest,
-};
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_core::services::ConfigService;
+use soli_lume_core::AppContext;
+use soli_lume_voice::{TtsFactoryParams, TtsRequest};
 use std::path::PathBuf;
 use tauri::Manager;
 
@@ -33,86 +30,29 @@ pub struct VoicePreviewResult {
     pub bytes_written: u64,
 }
 
-fn build_tts_engine(params: &VoicePreviewParams) -> Box<dyn dramaxis_voice::TtsEngine> {
-    let config = match params.provider.as_str() {
-        "mossland" => TtsEngineConfig::OpenAi(OpenAiTtsOptions {
-            api_key: params.api_key.clone().unwrap_or_default(),
-            base_url: params
-                .base_url
-                .clone()
-                .filter(|u| !u.trim().is_empty())
-                .unwrap_or_else(|| "https://api.mossland.studio/v1".into()),
-            model: params
-                .model
-                .clone()
-                .filter(|m| !m.trim().is_empty())
-                .unwrap_or_else(|| "moss-tts-v1".into()),
-            voice: params
-                .voice
-                .clone()
-                .filter(|v| !v.trim().is_empty())
-                .unwrap_or_else(|| "moss-narrator-male".into()),
-        }),
-        "custom" | "open-ai" => TtsEngineConfig::OpenAi(OpenAiTtsOptions {
-            api_key: params.api_key.clone().unwrap_or_default(),
-            base_url: params
-                .base_url
-                .clone()
-                .filter(|u| !u.trim().is_empty())
-                .unwrap_or_else(|| "https://api.openai.com/v1".into()),
-            model: params
-                .model
-                .clone()
-                .filter(|m| !m.trim().is_empty())
-                .unwrap_or_else(|| "tts-1".into()),
-            voice: params
-                .voice
-                .clone()
-                .filter(|v| !v.trim().is_empty())
-                .unwrap_or_else(|| "alloy".into()),
-        }),
-        "mimo" => TtsEngineConfig::Mimo(MimoTtsOptions {
-            api_key: params.api_key.clone().unwrap_or_default(),
-            base_url: params
-                .base_url
-                .clone()
-                .unwrap_or_else(|| "https://api.minimax.chat/v1".into()),
-            model: params
-                .model
-                .clone()
-                .unwrap_or_else(|| "speech-02-hd".into()),
-            voice: params
-                .voice
-                .clone()
-                .unwrap_or_else(|| "male-qn-qingse".into()),
-        }),
-        "gpt-sovits" => TtsEngineConfig::GptSovits(GptSovitsOptions {
-            base_url: params
-                .base_url
-                .clone()
-                .unwrap_or_else(|| "http://127.0.0.1:9880".into()),
-            ref_audio_path: params.ref_audio_path.clone().unwrap_or_default(),
-            prompt_text: params.prompt_text.clone().unwrap_or_default(),
-            prompt_lang: "zh".into(),
-        }),
-        _ => TtsEngineConfig::Edge(EdgeTtsOptions {
-            voice: params
-                .voice
-                .clone()
-                .unwrap_or_else(|| "zh-CN-YunxiNeural".into()),
-        }),
-    };
-    engine(config)
+fn build_tts_engine(params: &VoicePreviewParams) -> Box<dyn soli_lume_voice::TtsEngine> {
+    soli_lume_voice::from_params(TtsFactoryParams {
+        provider: Some(params.provider.clone()),
+        api_key: params.api_key.clone(),
+        fallback_api_key: None,
+        base_url: params.base_url.clone(),
+        model: params.model.clone(),
+        voice: params.voice.clone(),
+        ref_audio_path: params.ref_audio_path.clone(),
+        prompt_text: params.prompt_text.clone(),
+        default_edge_voice: "zh-CN-YunxiNeural".into(),
+    })
+    .0
 }
 
-/// 快捷试听生成: 将试听文本生成音频并存入 App 临时缓存目录 `~/.dramaxis/cache/tts/`
+/// 快捷试听生成: 将试听文本生成音频并存入 App 临时缓存目录 `~/.soli-lume/cache/tts/`
 #[tauri::command]
 pub async fn voice_preview(
     app_handle: tauri::AppHandle,
     params: VoicePreviewParams,
-) -> Result<VoicePreviewResult, DramaxisError> {
+) -> Result<VoicePreviewResult, SoliLumeError> {
     if params.text.trim().is_empty() {
-        return Err(DramaxisError::InvalidInput("试听文本不能为空".into()));
+        return Err(SoliLumeError::InvalidInput("试听文本不能为空".into()));
     }
 
     // 回退已保存的配置
@@ -148,11 +88,11 @@ pub async fn voice_preview(
     let cache_dir = app_handle
         .path()
         .app_cache_dir()
-        .unwrap_or_else(|_| PathBuf::from("/tmp/dramaxis/cache"));
+        .unwrap_or_else(|_| PathBuf::from("/tmp/soli-lume/cache"));
     let tts_cache_dir = cache_dir.join("tts");
     tokio::fs::create_dir_all(&tts_cache_dir)
         .await
-        .map_err(|e| DramaxisError::Io(format!("创建 TTS 缓存目录失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("创建 TTS 缓存目录失败: {e}")))?;
 
     let file_id = chrono::Utc::now().timestamp_millis();
     let ext = if resolved_params.provider == "gpt-sovits" {
@@ -171,7 +111,7 @@ pub async fn voice_preview(
             output_path: output_path.clone(),
         })
         .await
-        .map_err(|e| DramaxisError::Tts(format!("TTS 试听合成失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Tts(format!("TTS 试听合成失败: {e}")))?;
 
     allow_asset_file(&app_handle, &output_path);
 
@@ -188,9 +128,9 @@ pub async fn voice_synthesize(
     app_handle: tauri::AppHandle,
     params: VoicePreviewParams,
     output_path: String,
-) -> Result<VoicePreviewResult, DramaxisError> {
+) -> Result<VoicePreviewResult, SoliLumeError> {
     if params.text.trim().is_empty() {
-        return Err(DramaxisError::InvalidInput("合成文本不能为空".into()));
+        return Err(SoliLumeError::InvalidInput("合成文本不能为空".into()));
     }
 
     // 回退已保存的配置
@@ -239,7 +179,7 @@ pub async fn voice_synthesize(
             output_path: out_path.clone(),
         })
         .await
-        .map_err(|e| DramaxisError::Tts(format!("TTS 完整合成失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Tts(format!("TTS 完整合成失败: {e}")))?;
 
     allow_asset_file(&app_handle, &out_path);
 

@@ -1,12 +1,8 @@
 /**
- * dramaxis v1.1.0 · 素材 probe 转换 (纯函数,可单测)
- *
- * 设计:
- * - 不依赖 React/Store/IPC
- * - 由 useAssets.ts 调用,也由测试单独验证
+ * soli-lume v1.1.0 · 素材 probe 转换 (纯函数,可单测)
  */
 
-import type { FfmpegProbe, MediaFile } from "@dramaxis/ipc";
+import type { FfmpegProbe, MediaFile } from "@soli-lume/ipc";
 
 /** 把 path 转成最小可用的 MediaFile (fallback,probe 失败时使用) */
 export function pathToMediaFileEmpty(path: string): MediaFile {
@@ -32,9 +28,4 @@ export function applyProbe(mf: MediaFile, probe: FfmpegProbe): MediaFile {
     codec: probe.videoCodec ?? probe.audioCodec ?? mf.codec,
     file_size_bytes: probe.sizeBytes || mf.file_size_bytes,
   };
-}
-
-/** 文件路径 basename (跨平台分隔符) */
-export function basename(path: string): string {
-  return path.split(/[/\\]/).pop() ?? path;
 }

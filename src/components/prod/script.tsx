@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · ScriptStudioPanel · AI 独白与剧本创作工坊 (瘦身聚合器)
+ * soli-lume v1.3.0 · ScriptStudioPanel · AI 独白与剧本创作工坊 (瘦身聚合器)
  *
  * 核心功能:
  * - 11 大主流 LLM 大模型选择 (Qwen 3.8 / GPT-5.6 / DeepSeek V4...) 与连通性极速测速
@@ -8,13 +8,14 @@
  * - 流式文案编辑与一键复制
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@dramaxis/ui";
-import { settingsIpc, subtitleIpc, type Blackboard } from "@dramaxis/ipc";
+import { Button } from "@soli-lume/ui";
+import { settingsIpc, subtitleIpc, type Blackboard } from "@soli-lume/ipc";
+import { summarizeErrorMessage } from "@soli-lume/utils";
 import { HookEngineCard } from "./script/hook";
 import { ReferenceDeconstructCard } from "./script/decon";
 import { RetentionArcCard } from "./script/arc";
@@ -146,7 +147,7 @@ export const ScriptStudioPanel = memo(function ScriptStudioPanel({
         toast.success(`✓ ${llmProvider} 连通正常 (${res.latencyMs}ms)`);
       } else {
         setModelLatency(null);
-        toast.error(`连通失败: ${res.message}，请在「设置」中检查 API Key`);
+        toast.error(`连通失败：${summarizeErrorMessage(res.message)}`);
       }
     } catch (e: unknown) {
       toast.error(`测试异常: ${e instanceof Error ? e.message : String(e)}`);

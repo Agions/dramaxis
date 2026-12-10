@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-detect"
+name = "soli-lume-detect"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,13 +10,12 @@ homepage.workspace = true
 description = "FFmpeg 包装: 命令行调用 + 进度解析 + 探针"
 
 [dependencies]
-dramaxis-core = { path = "../core" }
-dramaxis-subtitle = { path = "../subtitle" }
+soli-lume-core = { path = "../core" }
+soli-lume-subtitle = { path = "../subtitle" }
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
-tracing = "0.1"
+tracing = { workspace = true }
 
 [lints]
 workspace = true

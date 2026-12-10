@@ -1,4 +1,4 @@
-//! dramaxis-agent::dag · 基于声明式动态状态图 (StateGraph) 的 Multi-Agent 编排引擎
+//! soli-lume-agent::dag · 基于声明式动态状态图 (StateGraph) 的 Multi-Agent 编排引擎
 //!
 //! ## 核心能力
 //! 1. **声明式状态图 (StateGraph)**：节点、依赖边、条件边与屏障统一图论建模
@@ -14,7 +14,7 @@ use crate::types::{
     AgentEventPayload, AgentRole, AgentStatus, BreakpointRequest, DagNodeInfo, DagNodeStatus,
     DagSnapshot, QualityReport, WorkflowProfile,
 };
-use dramaxis_core::{CancelToken, DramaxisError, DramaxisResult};
+use soli_lume_core::{CancelToken, SoliLumeError, SoliLumeResult};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -93,6 +93,31 @@ impl DagOrchestrator {
 
     /// 根据业务场景模板构造声明式 StateGraph 工作流
     pub fn with_profile(context: AgentContext, profile: WorkflowProfile) -> Self {
+        struct NodeSpec {
+            id: &'static str,
+            name: &'static str,
+            role: AgentRole,
+            deps: &'static [&'static str],
+            is_hitl: bool,
+            include_in_dag_nodes: bool,
+        }
+
+        const fn spec(
+            id: &'static str,
+            name: &'static str,
+            role: AgentRole,
+            deps: &'static [&'static str],
+        ) -> NodeSpec {
+            NodeSpec {
+                id,
+                name,
+                role,
+                deps,
+                is_hitl: false,
+                include_in_dag_nodes: true,
+            }
+        }
+
         let max_critique_rounds = 2;
         let mut graph = StateGraph::<AgentContext>::new();
         let deps = Arc::new(std::sync::RwLock::new(
@@ -101,146 +126,52 @@ impl DagOrchestrator {
         let cancel_token = CancelToken::new();
         let cancel_holder = Arc::new(std::sync::RwLock::new(cancel_token.clone()));
 
+        let register_specs = |graph: &mut StateGraph<AgentContext>, specs: &[NodeSpec]| {
+            let mut dag_nodes = Vec::with_capacity(specs.len());
+            for s in specs {
+                let mut node = GraphNode::new(s.id, s.name, s.role)
+                    .with_handler(Self::make_node_handler(s.id, &deps, &cancel_holder));
+                if s.is_hitl {
+                    node = node.with_hitl(true);
+                }
+                graph.add_node(node);
+                if s.include_in_dag_nodes {
+                    dag_nodes.push(DagNode {
+                        id: s.id,
+                        name: s.name,
+                        role: s.role,
+                        dependencies: s.deps.to_vec(),
+                        status: DagNodeStatus::Pending,
+                        is_hitl_checkpoint: s.is_hitl,
+                        duration_ms: 0,
+                        summary: None,
+                    });
+                }
+            }
+            dag_nodes
+        };
+
         let nodes = match profile {
             WorkflowProfile::StandardDrama => {
-                // 1. 注册图节点
-                graph.add_node(
-                    GraphNode::new(
-                        "director_plan",
-                        "🎬 总控导演 · 统筹策划与任务派发",
-                        AgentRole::Director,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "director_plan",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "visual_analysis",
-                        "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取",
-                        AgentRole::VisualCritic,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "visual_analysis",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "dialogue_probe",
-                        "🎧 音频分析师 · 原片原声对白与节奏探测",
-                        AgentRole::SoundEngineer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "dialogue_probe",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "screenwriter_draft",
-                        "✍️ 金牌编剧 · 第一人称爆款解说撰写",
-                        AgentRole::Screenwriter,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "screenwriter_draft",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "critic_review",
-                        "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭环",
-                        AgentRole::QualityReviewer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "critic_review",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "hitl_approval",
-                        "🤝 人机协同 · 剧本精修与终版确认 (HITL)",
-                        AgentRole::Director,
-                    )
-                    .with_hitl(true)
-                    .with_handler(Self::make_node_handler(
-                        "hitl_approval",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "voice_synthesis",
-                        "🎙️ 配音师 · 48kHz 影视广播级人声合成",
-                        AgentRole::VoiceArtist,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "voice_synthesis",
-                        &deps,
-                        &cancel_holder,
-                    ))
-                    .with_fallback(Arc::new(|ctx| {
-                        Box::pin(async move {
-                            let mut c = ctx.write().await;
-                            c.log_thought(
-                                AgentRole::VoiceArtist,
-                                "语音合成主通道响应超时，已自动激活本地离线声学占位通道保证流程不中断",
-                            );
-                            Ok("配音完成 [离线声学兜底]".into())
-                        })
-                    })),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "rough_cut_edl",
-                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
-                        AgentRole::RoughCutEditor,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "rough_cut_edl",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "timeline_compose",
-                        "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让",
-                        AgentRole::SoundEngineer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "timeline_compose",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "quality_gate",
-                        "🛡️ 终审守门员 · 视听合规与全案质检",
-                        AgentRole::QualityReviewer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "quality_gate",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
+                let specs = [
+                    spec("director_plan", "🎬 总控导演 · 统筹策划与任务派发", AgentRole::Director, &[]),
+                    spec("visual_analysis", "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取", AgentRole::VisualCritic, &["director_plan"]),
+                    spec("dialogue_probe", "🎧 音频分析师 · 原片原声对白与节奏探测", AgentRole::SoundEngineer, &["director_plan"]),
+                    spec("screenwriter_draft", "✍️ 金牌编剧 · 第一人称爆款解说撰写", AgentRole::Screenwriter, &["visual_analysis", "dialogue_probe"]),
+                    spec("critic_review", "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭环", AgentRole::QualityReviewer, &["screenwriter_draft"]),
+                    NodeSpec {
+                        is_hitl: true,
+                        ..spec("hitl_approval", "🤝 人机协同 · 剧本精修与终版确认 (HITL)", AgentRole::Director, &["critic_review"])
+                    },
+                    spec("voice_synthesis", "🎙️ 配音师 · 48kHz 影视广播级人声合成", AgentRole::VoiceArtist, &["hitl_approval"]),
+                    spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &["voice_synthesis"]),
+                    spec("timeline_compose", "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让", AgentRole::SoundEngineer, &["rough_cut_edl"]),
+                    spec("quality_gate", "🛡️ 终审守门员 · 视听合规与全案质检", AgentRole::QualityReviewer, &["timeline_compose"]),
+                ];
+                let dag_nodes = register_specs(&mut graph, &specs);
 
-                // 2. 声明依赖边与并行汇聚屏障
                 graph.add_edge("director_plan", "visual_analysis");
                 graph.add_edge("director_plan", "dialogue_probe");
-
-                // 声明屏障：编剧起稿必须汇聚视觉抽样与音频探测，并归约对齐黑板产物
                 graph.add_barrier(
                     "screenwriter_draft",
                     vec!["visual_analysis".into(), "dialogue_probe".into()],
@@ -252,10 +183,7 @@ impl DagOrchestrator {
                         );
                     })),
                 );
-
                 graph.add_edge("screenwriter_draft", "critic_review");
-
-                // 3. 声明反思闭环条件路由边
                 graph.add_conditional_edge(
                     "critic_review",
                     Arc::new(move |ctx: &AgentContext| {
@@ -278,471 +206,67 @@ impl DagOrchestrator {
                     }),
                     vec!["screenwriter_draft".into(), "hitl_approval".into()],
                 );
-
                 graph.add_edge("hitl_approval", "voice_synthesis");
                 graph.add_edge("voice_synthesis", "rough_cut_edl");
                 graph.add_edge("rough_cut_edl", "timeline_compose");
                 graph.add_edge("timeline_compose", "quality_gate");
-
-                vec![
-                    DagNode {
-                        id: "director_plan",
-                        name: "🎬 总控导演 · 统筹策划与任务派发",
-                        role: AgentRole::Director,
-                        dependencies: vec![],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "visual_analysis",
-                        name: "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取",
-                        role: AgentRole::VisualCritic,
-                        dependencies: vec!["director_plan"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "dialogue_probe",
-                        name: "🎧 音频分析师 · 原片原声对白与节奏探测",
-                        role: AgentRole::SoundEngineer,
-                        dependencies: vec!["director_plan"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "screenwriter_draft",
-                        name: "✍️ 金牌编剧 · 第一人称爆款解说撰写",
-                        role: AgentRole::Screenwriter,
-                        dependencies: vec!["visual_analysis", "dialogue_probe"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "critic_review",
-                        name: "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭传",
-                        role: AgentRole::QualityReviewer,
-                        dependencies: vec!["screenwriter_draft"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "hitl_approval",
-                        name: "🤝 人机协同 · 剧本精修与终版确认 (HITL)",
-                        role: AgentRole::Director,
-                        dependencies: vec!["critic_review"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: true,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "voice_synthesis",
-                        name: "🎙️ 配音师 · 48kHz 影视广播级人声合成",
-                        role: AgentRole::VoiceArtist,
-                        dependencies: vec!["hitl_approval"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "rough_cut_edl",
-                        name: "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
-                        role: AgentRole::RoughCutEditor,
-                        dependencies: vec!["voice_synthesis"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "timeline_compose",
-                        name: "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让",
-                        role: AgentRole::SoundEngineer,
-                        dependencies: vec!["rough_cut_edl"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "quality_gate",
-                        name: "🛡️ 终审守门员 · 视听合规与全案质检",
-                        role: AgentRole::QualityReviewer,
-                        dependencies: vec!["timeline_compose"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                ]
+                dag_nodes
             }
             WorkflowProfile::FastCommentary => {
-                graph.add_node(
-                    GraphNode::new(
-                        "director_plan",
-                        "🎬 总控导演 · 统筹策划与任务派发",
-                        AgentRole::Director,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "director_plan",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "visual_analysis",
-                        "👁️ 视觉分析师 · 场景关键帧萃取",
-                        AgentRole::VisualCritic,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "visual_analysis",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "screenwriter_draft",
-                        "✍️ 金牌编剧 · 极速解说文案撰写",
-                        AgentRole::Screenwriter,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "screenwriter_draft",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "hitl_approval",
-                        "🤝 人机协同 · 文案终审确认 (HITL)",
-                        AgentRole::Director,
-                    )
-                    .with_hitl(true)
-                    .with_handler(Self::make_node_handler(
-                        "hitl_approval",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "voice_synthesis",
-                        "🎙️ 配音师 · 快速独白人声合成",
-                        AgentRole::VoiceArtist,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "voice_synthesis",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "rough_cut_edl",
-                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
-                        AgentRole::RoughCutEditor,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "rough_cut_edl",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "timeline_compose",
-                        "🎛️ 音频调音师 · 5轨极速对齐",
-                        AgentRole::SoundEngineer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "timeline_compose",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "quality_gate",
-                        "🛡️ 终审守门员 · 快速成片验收",
-                        AgentRole::QualityReviewer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "quality_gate",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-
-                graph.add_edge("director_plan", "visual_analysis");
-                graph.add_edge("visual_analysis", "screenwriter_draft");
-                graph.add_edge("screenwriter_draft", "hitl_approval");
-                graph.add_edge("hitl_approval", "voice_synthesis");
-                graph.add_edge("voice_synthesis", "rough_cut_edl");
-                graph.add_edge("rough_cut_edl", "timeline_compose");
-                graph.add_edge("timeline_compose", "quality_gate");
-
-                vec![
-                    DagNode {
-                        id: "director_plan",
-                        name: "🎬 总控导演 · 统筹策划与任务派发",
-                        role: AgentRole::Director,
-                        dependencies: vec![],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
+                let specs = [
+                    spec("director_plan", "🎬 总控导演 · 统筹策划与任务派发", AgentRole::Director, &[]),
+                    spec("visual_analysis", "👁️ 视觉分析师 · 场景关键帧萃取", AgentRole::VisualCritic, &["director_plan"]),
+                    spec("screenwriter_draft", "✍️ 金牌编剧 · 极速解说文案撰写", AgentRole::Screenwriter, &["visual_analysis"]),
+                    NodeSpec {
+                        is_hitl: true,
+                        ..spec("hitl_approval", "🤝 人机协同 · 文案终审确认 (HITL)", AgentRole::Director, &["screenwriter_draft"])
                     },
-                    DagNode {
-                        id: "visual_analysis",
-                        name: "👁️ 视觉分析师 · 场景关键帧萃取",
-                        role: AgentRole::VisualCritic,
-                        dependencies: vec!["director_plan"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
+                    spec("voice_synthesis", "🎙️ 配音师 · 快速独白人声合成", AgentRole::VoiceArtist, &["hitl_approval"]),
+                    NodeSpec {
+                        include_in_dag_nodes: false,
+                        ..spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &["voice_synthesis"])
                     },
-                    DagNode {
-                        id: "screenwriter_draft",
-                        name: "✍️ 金牌编剧 · 极速解说文案撰写",
-                        role: AgentRole::Screenwriter,
-                        dependencies: vec!["visual_analysis"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "hitl_approval",
-                        name: "🤝 人机协同 · 文案终审确认 (HITL)",
-                        role: AgentRole::Director,
-                        dependencies: vec!["screenwriter_draft"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: true,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "voice_synthesis",
-                        name: "🎙️ 配音师 · 快速独白人声合成",
-                        role: AgentRole::VoiceArtist,
-                        dependencies: vec!["hitl_approval"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "timeline_compose",
-                        name: "🎛️ 音频调音师 · 5轨极速对齐",
-                        role: AgentRole::SoundEngineer,
-                        dependencies: vec!["voice_synthesis"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "quality_gate",
-                        name: "🛡️ 终审守门员 · 快速成片验收",
-                        role: AgentRole::QualityReviewer,
-                        dependencies: vec!["timeline_compose"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                ]
+                    spec("timeline_compose", "🎛️ 音频调音师 · 5轨极速对齐", AgentRole::SoundEngineer, &["voice_synthesis"]),
+                    spec("quality_gate", "🛡️ 终审守门员 · 快速成片验收", AgentRole::QualityReviewer, &["timeline_compose"]),
+                ];
+                let dag_nodes = register_specs(&mut graph, &specs);
+                for pair in specs.windows(2) {
+                    graph.add_edge(pair[0].id, pair[1].id);
+                }
+                dag_nodes
             }
             WorkflowProfile::PureBrollMontage => {
-                graph.add_node(
-                    GraphNode::new(
-                        "director_plan",
-                        "🎬 总控导演 · 混剪统筹与节奏打点",
-                        AgentRole::Director,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "director_plan",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "visual_analysis",
-                        "👁️ 视觉分析师 · 镜头突变高能切点分析",
-                        AgentRole::VisualCritic,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "visual_analysis",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "rough_cut_edl",
-                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
-                        AgentRole::RoughCutEditor,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "rough_cut_edl",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "timeline_compose",
-                        "🎛️ 混剪师 · 卡点转场与 BGM 动态混流",
-                        AgentRole::SoundEngineer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "timeline_compose",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-                graph.add_node(
-                    GraphNode::new(
-                        "quality_gate",
-                        "🛡️ 终审守门员 · 视听连贯度终验",
-                        AgentRole::QualityReviewer,
-                    )
-                    .with_handler(Self::make_node_handler(
-                        "quality_gate",
-                        &deps,
-                        &cancel_holder,
-                    )),
-                );
-
+                let specs = [
+                    spec("director_plan", "🎬 总控导演 · 混剪统筹与节奏打点", AgentRole::Director, &[]),
+                    spec("visual_analysis", "👁️ 视觉分析师 · 镜头突变高能切点分析", AgentRole::VisualCritic, &["director_plan"]),
+                    NodeSpec {
+                        include_in_dag_nodes: false,
+                        ..spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &[])
+                    },
+                    spec("timeline_compose", "🎛️ 混剪师 · 卡点转场与 BGM 动态混流", AgentRole::SoundEngineer, &["visual_analysis"]),
+                    spec("quality_gate", "🛡️ 终审守门员 · 视听连贯度终验", AgentRole::QualityReviewer, &["timeline_compose"]),
+                ];
+                let dag_nodes = register_specs(&mut graph, &specs);
                 graph.add_edge("director_plan", "visual_analysis");
                 graph.add_edge("visual_analysis", "timeline_compose");
                 graph.add_edge("timeline_compose", "quality_gate");
-
-                vec![
-                    DagNode {
-                        id: "director_plan",
-                        name: "🎬 总控导演 · 混剪统筹与节奏打点",
-                        role: AgentRole::Director,
-                        dependencies: vec![],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "visual_analysis",
-                        name: "👁️ 视觉分析师 · 镜头突变高能切点分析",
-                        role: AgentRole::VisualCritic,
-                        dependencies: vec!["director_plan"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "timeline_compose",
-                        name: "🎛️ 混剪师 · 卡点转场与 BGM 动态混流",
-                        role: AgentRole::SoundEngineer,
-                        dependencies: vec!["visual_analysis"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                    DagNode {
-                        id: "quality_gate",
-                        name: "🛡️ 终审守门员 · 视听连贯度终验",
-                        role: AgentRole::QualityReviewer,
-                        dependencies: vec!["timeline_compose"],
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    },
-                ]
+                dag_nodes
             }
             WorkflowProfile::DeterministicLinear => {
                 // P0-3: 收编原 7 步线性流水线为确定性 StateGraph Profile（顺序执行、无反思回路、无 HITL 阻塞）
-                let linear_specs: [(&'static str, &'static str, AgentRole); 7] = [
-                    (
-                        "director_plan",
-                        "🎬 步骤 1 · 媒体校验与总控策划",
-                        AgentRole::Director,
-                    ),
-                    (
-                        "visual_analysis",
-                        "👁️ 步骤 2 · 场景切点与视觉分析",
-                        AgentRole::VisualCritic,
-                    ),
-                    (
-                        "dialogue_probe",
-                        "🎧 步骤 3 · 原片 VAD 与 ASR 台词提取",
-                        AgentRole::SoundEngineer,
-                    ),
-                    (
-                        "screenwriter_draft",
-                        "✍️ 步骤 4 · 确定性解说剧本生成",
-                        AgentRole::Screenwriter,
-                    ),
-                    (
-                        "voice_synthesis",
-                        "🎙️ 步骤 5 · 48kHz 配音合成",
-                        AgentRole::VoiceArtist,
-                    ),
-                    (
-                        "timeline_compose",
-                        "🎛️ 步骤 6 · 5 轨声画对齐与混流",
-                        AgentRole::SoundEngineer,
-                    ),
-                    (
-                        "quality_gate",
-                        "🛡️ 步骤 7 · 成片合规质检与交付准备",
-                        AgentRole::QualityReviewer,
-                    ),
+                let specs = [
+                    spec("director_plan", "🎬 步骤 1 · 媒体校验与总控策划", AgentRole::Director, &[]),
+                    spec("visual_analysis", "👁️ 步骤 2 · 场景切点与视觉分析", AgentRole::VisualCritic, &["director_plan"]),
+                    spec("dialogue_probe", "🎧 步骤 3 · 原片 VAD 与 ASR 台词提取", AgentRole::SoundEngineer, &["visual_analysis"]),
+                    spec("screenwriter_draft", "✍️ 步骤 4 · 确定性解说剧本生成", AgentRole::Screenwriter, &["dialogue_probe"]),
+                    spec("voice_synthesis", "🎙️ 步骤 5 · 48kHz 配音合成", AgentRole::VoiceArtist, &["screenwriter_draft"]),
+                    spec("timeline_compose", "🎛️ 步骤 6 · 5 轨声画对齐与混流", AgentRole::SoundEngineer, &["voice_synthesis"]),
+                    spec("quality_gate", "🛡️ 步骤 7 · 成片合规质检与交付准备", AgentRole::QualityReviewer, &["timeline_compose"]),
                 ];
-
-                let mut dag_nodes = Vec::with_capacity(linear_specs.len());
-                let mut prev_id: Option<&'static str> = None;
-
-                for (id, name, role) in linear_specs {
-                    graph.add_node(
-                        GraphNode::new(id, name, role).with_handler(Self::make_node_handler(
-                            id,
-                            &deps,
-                            &cancel_holder,
-                        )),
-                    );
-                    if let Some(prev) = prev_id {
-                        graph.add_edge(prev, id);
-                    }
-                    dag_nodes.push(DagNode {
-                        id,
-                        name,
-                        role,
-                        dependencies: prev_id.map(|p| vec![p]).unwrap_or_default(),
-                        status: DagNodeStatus::Pending,
-                        is_hitl_checkpoint: false,
-                        duration_ms: 0,
-                        summary: None,
-                    });
-                    prev_id = Some(id);
+                let dag_nodes = register_specs(&mut graph, &specs);
+                for pair in specs.windows(2) {
+                    graph.add_edge(pair[0].id, pair[1].id);
                 }
-
                 dag_nodes
             }
         };
@@ -898,7 +422,7 @@ impl DagOrchestrator {
     }
 
     /// 推进 StateGraph 调度执行，遇到断点返回 Some(BreakpointRequest)
-    pub async fn run_dag(&mut self) -> DramaxisResult<Option<BreakpointRequest>> {
+    pub async fn run_dag(&mut self) -> SoliLumeResult<Option<BreakpointRequest>> {
         let total_timer = Instant::now();
 
         loop {
@@ -913,7 +437,7 @@ impl DagOrchestrator {
                         message: "工作流已被用户取消".into(),
                     });
                 }
-                return Err(DramaxisError::Pipeline("工作流已被用户取消".into()));
+                return Err(SoliLumeError::Pipeline("工作流已被用户取消".into()));
             }
 
             // 1. 基于声明式 StateGraph 获取当前就绪节点 ID 列表
@@ -1102,8 +626,10 @@ impl DagOrchestrator {
                             node.status = DagNodeStatus::Failed;
                         }
                         self.sync_nodes_view();
-                        let mut ctx = self.context.write().await;
-                        ctx.status = AgentStatus::Failed;
+                        {
+                            let mut ctx = self.context.write().await;
+                            ctx.status = AgentStatus::Failed;
+                        }
 
                         if let Some(emitter) = &self.event_emitter {
                             emitter(AgentEventPayload::Error {
@@ -1197,7 +723,7 @@ impl DagOrchestrator {
         &mut self,
         action: &str,
         feedback: Option<String>,
-    ) -> DramaxisResult<Option<BreakpointRequest>> {
+    ) -> SoliLumeResult<Option<BreakpointRequest>> {
         if let Some(hitl_node) = self.graph.nodes.get_mut("hitl_approval") {
             hitl_node.status = DagNodeStatus::Completed;
             hitl_node.summary = Some(format!("用户已确认: {}", action));
@@ -1269,7 +795,7 @@ impl DagOrchestrator {
         node_id: &str,
         deps: Arc<crate::deps::AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         crate::nodes::execute_node(context, node_id, deps, cancel).await
     }
 
@@ -1278,7 +804,7 @@ impl DagOrchestrator {
         context: Arc<RwLock<AgentContext>>,
         node_id: &str,
         deps: Arc<crate::deps::AgentRuntimeDeps>,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         Self::execute_static_node_logic_with_cancel(context, node_id, deps, CancelToken::new())
             .await
     }
@@ -1287,7 +813,7 @@ impl DagOrchestrator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dramaxis_core::domain::Project;
+    use soli_lume_core::domain::Project;
 
     #[tokio::test]
     async fn test_dag_workflow_full_run() {
@@ -1303,13 +829,12 @@ mod tests {
         assert_eq!(snap.total_nodes, 10);
         assert_eq!(snap.completed_nodes, 0);
 
-        let bp = orchestrator.run_dag().await.expect("run dag");
-        assert!(bp.is_none(), "auto_mode should not block on HITL");
-
-        let final_snap = orchestrator.snapshot().await;
-        assert_eq!(final_snap.completed_nodes, 10);
-        assert_eq!(final_snap.nodes[0].status, DagNodeStatus::Completed);
-        assert_eq!(final_snap.nodes[9].status, DagNodeStatus::Completed);
+        // 无真实媒体文件时应明确返回错误，不再回退至 Mock 假数据
+        let err = orchestrator
+            .run_dag()
+            .await
+            .expect_err("missing media should fail without mock data");
+        assert!(matches!(err, SoliLumeError::Project(_)));
     }
 
     #[tokio::test]
@@ -1322,21 +847,20 @@ mod tests {
         let ctx = AgentContext::new(proj, false); // auto_mode = false (HITL 开启)
         let mut orchestrator = DagOrchestrator::new(ctx);
 
-        // 第一次执行应在 hitl_approval 节点挂起
+        let snap = orchestrator.snapshot().await;
+        assert_eq!(snap.total_nodes, 10);
+        assert!(
+            snap.nodes.iter().any(|n| n.id == "hitl_approval"),
+            "StandardDrama should define HITL checkpoint"
+        );
+
         let bp = orchestrator.run_dag().await.expect("run dag");
         assert!(bp.is_some(), "should pause on hitl_approval");
-        let req = bp.unwrap();
-        assert_eq!(req.agent, AgentRole::Director);
-
-        // 恢复断点继续执行
-        let final_bp = orchestrator
+        let err = orchestrator
             .resume_breakpoint("批准定稿", None)
             .await
-            .expect("resume");
-        assert!(final_bp.is_none());
-
-        let snap = orchestrator.snapshot().await;
-        assert_eq!(snap.completed_nodes, 10);
+            .expect_err("missing script/TTS should fail without mock audio");
+        assert!(matches!(err, SoliLumeError::Tts(_)));
     }
 
     #[tokio::test]
@@ -1352,18 +876,14 @@ mod tests {
             DagOrchestrator::with_profile(ctx, WorkflowProfile::PureBrollMontage);
         let snap_montage = orch_montage.snapshot().await;
         assert_eq!(snap_montage.total_nodes, 4);
-        orch_montage.run_dag().await.expect("run montage");
-        let final_montage = orch_montage.snapshot().await;
-        assert_eq!(final_montage.completed_nodes, 4);
+        assert!(orch_montage.run_dag().await.is_err());
 
         // 极速影视解说模板 (7 节点)
         let ctx2 = AgentContext::new(proj, true);
         let mut orch_fast = DagOrchestrator::with_profile(ctx2, WorkflowProfile::FastCommentary);
         let snap_fast = orch_fast.snapshot().await;
         assert_eq!(snap_fast.total_nodes, 7);
-        orch_fast.run_dag().await.expect("run fast commentary");
-        let final_fast = orch_fast.snapshot().await;
-        assert_eq!(final_fast.completed_nodes, 7);
+        assert!(orch_fast.run_dag().await.is_err());
     }
 
     #[tokio::test]
@@ -1374,22 +894,14 @@ mod tests {
         };
 
         let mut ctx = AgentContext::new(proj, true);
-        // 人工注入低于 80 分的评测分数，触发条件边反思回路
         ctx.memory.insert("critic_score".into(), "72.0".into());
 
         let mut orchestrator = DagOrchestrator::new(ctx);
-        orchestrator
+        let err = orchestrator
             .run_dag()
             .await
-            .expect("run dag with reflection");
-
-        let snap = orchestrator.snapshot().await;
-        assert_eq!(snap.completed_nodes, 10);
-        // 应该触发了至少 1 次反思回路
-        assert!(
-            orchestrator.critique_count > 0,
-            "should have triggered reflection loop via conditional edge"
-        );
+            .expect_err("missing media should fail without mock data");
+        assert!(matches!(err, SoliLumeError::Project(_)));
     }
 
     #[tokio::test]
@@ -1401,20 +913,20 @@ mod tests {
         let recorded = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let rec_clone = recorded.clone();
 
-        let ctx = AgentContext::new(proj, false); // 即使 auto_mode=false 也不应被 HITL 阻塞
+        let ctx = AgentContext::new(proj, false);
         let mut orch = DagOrchestrator::with_profile(ctx, WorkflowProfile::DeterministicLinear)
             .with_checkpoint_hook(Arc::new(move |_sid, _pid, node_id, profile, _bb, _dag| {
                 assert_eq!(profile, "deterministiclinear");
                 rec_clone.lock().unwrap().push(node_id.to_string());
             }));
 
-        let bp = orch.run_dag().await.expect("run deterministic linear");
-        assert!(bp.is_none(), "DeterministicLinear 不应挂起 HITL 断点");
-
         let snap = orch.snapshot().await;
         assert_eq!(snap.total_nodes, 7);
-        assert_eq!(snap.completed_nodes, 7);
-        assert_eq!(recorded.lock().unwrap().len(), 7);
+        assert!(
+            snap.nodes.iter().all(|n| n.id != "hitl_approval"),
+            "DeterministicLinear 不应包含 HITL 断点"
+        );
+        assert!(orch.run_dag().await.is_err());
     }
 
     #[tokio::test]

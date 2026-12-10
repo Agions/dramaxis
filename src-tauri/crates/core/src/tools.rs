@@ -1,7 +1,7 @@
-//! dramaxis-core::tools · 跨平台外部工具链（FFmpeg / FFprobe / Whisper）路径探测与托管注册
+//! soli-lume-core::tools · 跨平台外部工具链（FFmpeg / FFprobe / Whisper）路径探测与托管注册
 //!
 //! 统一收口 `AppData/tools/bin` 托管目录、系统 `PATH`、Sidecar 与常见包管理目录探测逻辑，
-//! 供 `dramaxis-detect`、`dramaxis-subtitle` 与宿主命令层共享，消除重复的 `which` 实现。
+//! 供 `soli-lume-detect`、`soli-lume-subtitle` 与宿主命令层共享，消除重复的 `which` 实现。
 
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -28,7 +28,7 @@ pub fn managed_tool_bin_dirs() -> Vec<PathBuf> {
         dirs_out.extend(guard.iter().cloned());
     }
     if let Some(local_data) = dirs::data_local_dir() {
-        for app_id in ["com.dramaxis.desktop", "dramaxis"] {
+        for app_id in ["com.soli-lume.desktop", "soli-lume"] {
             let candidate = local_data.join(app_id).join("tools").join("bin");
             if !dirs_out.contains(&candidate) {
                 dirs_out.push(candidate);
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn test_register_and_resolve_managed_binary_and_model() {
         let root = std::env::temp_dir().join(format!(
-            "dramaxis_tools_test_{}",
+            "soli_lume_tools_test_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
@@ -194,9 +194,9 @@ mod tests {
         std::fs::create_dir_all(&model_dir).unwrap();
 
         let fake_bin_name = if cfg!(target_os = "windows") {
-            "dramaxis-fake-tool.exe"
+            "soli-lume-fake-tool.exe"
         } else {
-            "dramaxis-fake-tool"
+            "soli-lume-fake-tool"
         };
         let fake_bin = bin_dir.join(fake_bin_name);
         std::fs::write(&fake_bin, b"ok").unwrap();
@@ -206,7 +206,7 @@ mod tests {
 
         register_tool_bin_dir(bin_dir.clone());
 
-        let resolved = resolve_binary_origin("dramaxis-fake-tool").expect("should find tool");
+        let resolved = resolve_binary_origin("soli-lume-fake-tool").expect("should find tool");
         assert_eq!(resolved.0, fake_bin);
         assert!(resolved.1, "should mark registered dir as managed");
 

@@ -5,74 +5,52 @@ use crate::board::{ShotAnnotation, VisualBriefArtifact};
 use crate::context::AgentContext;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
-use dramaxis_detect::Ffmpeg;
-use std::path::Path;
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
+use soli_lume_detect::Ffmpeg;
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
 #[derive(Debug)]
 pub struct VisualCriticAgent;
 
-#[async_trait]
-impl Agent for VisualCriticAgent {
-    fn role(&self) -> AgentRole {
-        AgentRole::VisualCritic
-    }
+impl VisualCriticAgent {
+    async fn run_visual_io(
+        first_media: Option<std::path::PathBuf>,
+    ) -> SoliLumeResult<(Vec<f64>, f64, Vec<std::path::PathBuf>)> {
+        let media_path = first_media
+            .filter(|p| p.exists())
+            .ok_or_else(|| SoliLumeError::Project("未找到有效视频文件，无法执行视觉场景分析".into()))?;
 
-    fn name(&self) -> &str {
-        "👁️ 画面视觉分析师 (VisualCritic)"
-    }
+        let ffmpeg = Ffmpeg::discover()
+            .map_err(|e| SoliLumeError::Ffmpeg(format!("未检测到可用 FFmpeg: {e}")))?;
 
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
-        let first_media = ctx.project.media_files.first().map(|m| m.path.clone());
+        let path_obj = media_path.as_path();
+        let probe = ffmpeg.probe(path_obj).await?;
+        let cuts = ffmpeg.detect_scenes(path_obj, 0.3).await.unwrap_or_default();
 
-        let (cuts_vec, duration, keyframes_b64) = if let Some(media_path) = first_media {
-            let path_obj = Path::new(&media_path);
-            if path_obj.exists() {
-                if let Ok(ffmpeg) = Ffmpeg::discover() {
-                    let probe =
-                        ffmpeg
-                            .probe(path_obj)
-                            .await
-                            .unwrap_or(dramaxis_detect::FfmpegProbe {
-                                duration_seconds: 60.0,
-                                width: 1080,
-                                height: 1920,
-                                video_codec: Some("h264".into()),
-                                audio_codec: Some("aac".into()),
-                                size_bytes: 1024 * 1024 * 10,
-                            });
-                    let cuts = ffmpeg
-                        .detect_scenes(path_obj, 0.3)
-                        .await
-                        .unwrap_or_else(|_| vec![5.0, 15.0, 30.0, 45.0]);
-                    let cuts = if cuts.is_empty() {
-                        vec![5.0, 15.0, 30.0, 45.0]
-                    } else {
-                        cuts
-                    };
-
-                    let temp_frames_dir = std::env::temp_dir()
-                        .join(format!("dramaxis_frames_{}", uuid::Uuid::new_v4()));
-                    let sample_cuts: Vec<f64> = cuts.iter().take(4).cloned().collect();
-                    let mut saved_paths = Vec::new();
-
-                    if let Ok(saved_frames) = ffmpeg
-                        .extract_scene_keyframes(path_obj, &sample_cuts, &temp_frames_dir)
-                        .await
-                    {
-                        saved_paths = saved_frames;
-                    }
-
-                    (cuts, probe.duration_seconds, saved_paths)
-                } else {
-                    (vec![5.0, 15.0, 30.0, 45.0], 60.0, Vec::new())
-                }
-            } else {
-                (vec![5.0, 15.0, 30.0, 45.0], 60.0, Vec::new())
-            }
+        let temp_frames_dir = std::env::temp_dir()
+            .join(format!("soli_lume_frames_{}", uuid::Uuid::new_v4()));
+        let sample_cuts: Vec<f64> = if cuts.is_empty() {
+            vec![(probe.duration_seconds * 0.1).max(0.0)]
         } else {
-            (vec![5.0, 15.0, 30.0, 45.0], 60.0, Vec::new())
+            cuts.iter().take(4).cloned().collect()
         };
+
+        let saved_paths = ffmpeg
+            .extract_scene_keyframes(path_obj, &sample_cuts, &temp_frames_dir)
+            .await
+            .unwrap_or_default();
+
+        Ok((cuts, probe.duration_seconds, saved_paths))
+    }
+
+    fn commit_visual_output(
+        &self,
+        ctx: &mut AgentContext,
+        cuts_vec: Vec<f64>,
+        duration: f64,
+        keyframes_b64: Vec<std::path::PathBuf>,
+    ) -> Option<String> {
 
         let cuts_json = serde_json::to_string(&cuts_vec).unwrap_or_else(|_| "[]".into());
         let cuts_count = cuts_vec.len();
@@ -188,9 +166,40 @@ impl Agent for VisualCriticAgent {
                 keyframe_paths.len()
             ),
         );
-        Ok(Some(format!(
+        Some(format!(
             "完成 {} 个镜头分镜切片与多模态帧提取",
             cuts_count
-        )))
+        ))
+    }
+
+    /// 无锁执行视觉分析：短读锁获取媒体路径 -> 无锁执行 FFmpeg 探测/切点/抽帧 -> 短写锁提交黑板
+    pub async fn execute_lock_free(
+        &self,
+        context: &Arc<RwLock<AgentContext>>,
+    ) -> SoliLumeResult<Option<String>> {
+        let first_media = {
+            let ctx = context.read().await;
+            ctx.project.media_files.first().map(|m| m.path.clone())
+        };
+        let (cuts_vec, duration, keyframes_b64) = Self::run_visual_io(first_media).await?;
+        let mut ctx = context.write().await;
+        Ok(self.commit_visual_output(&mut ctx, cuts_vec, duration, keyframes_b64))
+    }
+}
+
+#[async_trait]
+impl Agent for VisualCriticAgent {
+    fn role(&self) -> AgentRole {
+        AgentRole::VisualCritic
+    }
+
+    fn name(&self) -> &str {
+        "👁️ 画面视觉分析师 (VisualCritic)"
+    }
+
+    async fn execute(&self, ctx: &mut AgentContext) -> SoliLumeResult<Option<String>> {
+        let first_media = ctx.project.media_files.first().map(|m| m.path.clone());
+        let (cuts_vec, duration, keyframes_b64) = Self::run_visual_io(first_media).await?;
+        Ok(self.commit_visual_output(ctx, cuts_vec, duration, keyframes_b64))
     }
 }

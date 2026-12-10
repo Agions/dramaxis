@@ -1,12 +1,13 @@
 /**
- * dramaxis v1.3.0 · useLlmConnectionTest
+ * soli-lume v1.3.0 · useLlmConnectionTest
  *
  * LLM 连通性测试与延迟探测领域 Hook
  */
 
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
-import { settingsIpc, type LlmTestResult } from "@dramaxis/ipc";
+import { settingsIpc, type LlmTestResult } from "@soli-lume/ipc";
+import { summarizeErrorMessage } from "@soli-lume/utils";
 
 export function useLlmConnectionTest() {
   const [testing, setTesting] = useState(false);
@@ -41,7 +42,9 @@ export function useLlmConnectionTest() {
             id: toastId,
           });
         } else {
-          toast.error(`连通失败: ${res.message}`, { id: toastId });
+          toast.error(`连通失败：${summarizeErrorMessage(res.message)}`, {
+            id: toastId,
+          });
         }
       } catch (err: unknown) {
         toast.error(

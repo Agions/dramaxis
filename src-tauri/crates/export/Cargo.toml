@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-export"
+name = "soli-lume-export"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,6 +21,6 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 uuid = { workspace = true }
 tracing = { workspace = true }
-dramaxis-core = { path = "../core" }
-dramaxis-detect = { path = "../detect" }
-dramaxis-subtitle = { path = "../subtitle" }
+soli-lume-core = { path = "../core" }
+soli-lume-detect = { path = "../detect" }
+soli-lume-subtitle = { path = "../subtitle" }

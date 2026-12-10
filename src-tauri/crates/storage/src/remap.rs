@@ -1,11 +1,11 @@
-//! dramaxis-storage::remap · 工作室 NAS 跨平台路径重映射与素材重定位引擎
+//! soli-lume-storage::remap · 工作室 NAS 跨平台路径重映射与素材重定位引擎
 //!
 //! ## 核心定位 (P2-2)
-//! 解决工作室团队多机协同共享 `.dramaxis` 工程包时，因操作系统挂载点不同
+//! 解决工作室团队多机协同共享 `.soli-lume` 工程包时，因操作系统挂载点不同
 //! （macOS `/Volumes/Share/...`、Windows `Z:\Share\...`、Linux `/mnt/share/...`）
 //! 导致的素材脱机红屏问题。
 
-use dramaxis_core::domain::Project;
+use soli_lume_core::domain::Project;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn test_nas_path_auto_locate_fallback() {
         let remapper = NasPathRemapper::new();
-        let temp_dir = std::env::temp_dir().join("dramaxis_remap_test");
+        let temp_dir = std::env::temp_dir().join("soli_lume_remap_test");
         let _ = std::fs::create_dir_all(&temp_dir);
         let actual_file = temp_dir.join("sample_clip.mp4");
         let _ = std::fs::write(&actual_file, b"video");

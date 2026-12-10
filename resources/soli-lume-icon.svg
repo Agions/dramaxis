@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="68%" fx="45%" fy="28%">
+      <stop offset="0%" stop-color="#1E2235" />
+      <stop offset="55%" stop-color="#0F111A" />
+      <stop offset="100%" stop-color="#07080D" />
+    </radialGradient>
+    <radialGradient id="spotCone" cx="46%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldRing" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="45%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+    <linearGradient id="prismTop" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="35%" stop-color="#FEF08A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <linearGradient id="prismBot" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#78350F" />
+    </linearGradient>
+    <linearGradient id="auroraRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#818CF8" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- 黑曜石圆角底板 -->
+  <rect width="512" height="512" rx="116" ry="116" fill="url(#bgGlow)" />
+  <rect x="4" y="4" width="504" height="504" rx="112" ry="112" fill="none" stroke="url(#goldRing)" stroke-width="2.5" opacity="0.4" />
+
+  <!-- 聚光灯晕 -->
+  <circle cx="256" cy="256" r="196" fill="url(#spotCone)" />
+
+  <!-- 外圈光学刻度环 -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#FDE047" stroke-width="2" stroke-dasharray="4 14" opacity="0.25" />
+
+  <!-- 主光学光圈环 (Aperture Ring) -->
+  <circle cx="256" cy="256" r="144" fill="none" stroke="url(#goldRing)" stroke-width="14" opacity="0.92" />
+  <path d="M 154 154 A 144 144 0 0 1 358 154" fill="none" stroke="url(#auroraRim)" stroke-width="4" stroke-linecap="round" opacity="0.75" />
+
+  <!-- 中心电影独白棱镜 (Solitary Spotlight Play Prism) -->
+  <path d="M 206 168 L 352 256 L 206 256 Z" fill="url(#prismTop)" />
+  <path d="M 206 256 L 352 256 L 206 344 Z" fill="url(#prismBot)" />
+  <path d="M 188 184 L 206 168 L 206 344 L 188 328 Z" fill="url(#goldRing)" opacity="0.92" />
+  <circle cx="352" cy="256" r="5.5" fill="#FFFFFF" />
+
+  <!-- 右上角星芒光学点缀 -->
+  <g transform="translate(384, 128)">
+    <path d="M 0 -20 Q 0 -4 16 0 Q 0 4 0 20 Q 0 4 -16 0 Q 0 -4 0 -20 Z" fill="url(#prismTop)" />
+    <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+  </g>
+</svg>

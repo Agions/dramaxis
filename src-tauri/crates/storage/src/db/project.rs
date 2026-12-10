@@ -1,7 +1,7 @@
 //! 工程主实体增量保存与读取
 
 use chrono::{DateTime, Utc};
-use dramaxis_core::domain::{
+use soli_lume_core::domain::{
     Clip, ExportRecord, ExportStrategy, MediaFile, Project, ProjectSettings, ScriptSegment,
     Timeline, Track, TrackKind,
 };
@@ -10,11 +10,14 @@ use serde::Serialize;
 use std::path::PathBuf;
 
 fn section_hash<T: Serialize>(value: &T) -> String {
-    use sha2::{Digest, Sha256};
     let bytes = serde_json::to_vec(value).unwrap_or_default();
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    format!("{:x}", hasher.finalize())
+    let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
+    let mut hex = String::with_capacity(digest.as_ref().len() * 2);
+    for b in digest.as_ref() {
+        use std::fmt::Write;
+        let _ = write!(&mut hex, "{b:02x}");
+    }
+    hex
 }
 
 /// 原子化保存整个 Project 状态到 SQLite（分片哈希增量对比，避免未改动表的写放大）

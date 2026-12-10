@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · 单视频分镜与解说联动卡片流 (SceneScriptStrip)
+ * soli-lume v1.4.0 · 单视频分镜与解说联动卡片流 (SceneScriptStrip)
  *
  * - 将左侧 Scene-RAG 镜头切片与右侧编剧/字幕分段汇总至中栏中心舞台
  * - 点击任意分镜或解说卡片即刻驱动 CinemaMonitor 跳转对应时间点
@@ -15,12 +15,13 @@ import {
   IconPlus,
   IconScript,
   IconSparkles,
-} from "@dramaxis/ui";
+} from "@soli-lume/ui";
 import {
   usePlaybackStore,
   useWorkshopStore,
   type WorkshopSceneCut,
-} from "@dramaxis/core";
+} from "@soli-lume/core";
+import { formatTime } from "@soli-lume/utils";
 
 export interface SceneScriptStripProps {
   hasUploadedVideo: boolean;
@@ -37,13 +38,6 @@ function parseStartSeconds(cut: WorkshopSceneCut): number {
   return 0;
 }
 
-function formatSeconds(sec: number): string {
-  const safe = Math.max(0, Math.floor(sec));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
 export const SceneScriptStrip = memo(function SceneScriptStrip({
   hasUploadedVideo,
   onImportVideo,
@@ -55,8 +49,31 @@ export const SceneScriptStrip = memo(function SceneScriptStrip({
   const setActiveTab = useWorkshopStore((s) => s.setActiveTab);
   const setActiveWorkshop = useWorkshopStore((s) => s.setActiveWorkshop);
 
-  const currentTime = usePlaybackStore((s) => s.currentTime);
   const setCurrentTime = usePlaybackStore((s) => s.setCurrentTime);
+
+  const cutRanges = useMemo(
+    () =>
+      sceneCuts.map((cut, idx) => {
+        const startSec = parseStartSeconds(cut);
+        const nextCut = sceneCuts[idx + 1];
+        const nextSec = nextCut ? parseStartSeconds(nextCut) : startSec + 8;
+        return { startSec, nextSec };
+      }),
+    [sceneCuts],
+  );
+
+  // 仅在跨越分镜或字幕边界时触发重渲染，避免毫秒级播放时钟驱动整组卡片重绘
+  const activeCutIndex = usePlaybackStore((s) => {
+    const t = s.currentTime;
+    return cutRanges.findIndex((r) => t >= r.startSec && t < r.nextSec);
+  });
+
+  const activeSubtitleIndex = usePlaybackStore((s) => {
+    const t = s.currentTime;
+    return subtitleSegments.findIndex(
+      (sub) => t >= sub.start && t < sub.start + sub.duration,
+    );
+  });
 
   const scriptLines = useMemo(
     () =>
@@ -131,13 +148,8 @@ export const SceneScriptStrip = memo(function SceneScriptStrip({
         {sceneCuts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
             {sceneCuts.map((cut, idx) => {
-              const startSec = parseStartSeconds(cut);
-              const nextCut = sceneCuts[idx + 1];
-              const nextSec = nextCut
-                ? parseStartSeconds(nextCut)
-                : startSec + 8;
-              const isActive =
-                currentTime >= startSec && currentTime < nextSec;
+              const startSec = cutRanges[idx]?.startSec ?? parseStartSeconds(cut);
+              const isActive = idx === activeCutIndex;
               const matchedNarration =
                 subtitleSegments[idx]?.text || scriptLines[idx] || "";
 
@@ -163,7 +175,7 @@ export const SceneScriptStrip = memo(function SceneScriptStrip({
                     </div>
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] text-text-muted group-hover:text-gold tabular-nums shrink-0">
                       <IconPlay size={9} />
-                      <span>{formatSeconds(startSec)}</span>
+                      <span>{formatTime(startSec)}</span>
                     </span>
                   </div>
 
@@ -226,9 +238,7 @@ export const SceneScriptStrip = memo(function SceneScriptStrip({
         {subtitleSegments.length > 0 ? (
           <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
             {subtitleSegments.map((sub, i) => {
-              const active =
-                currentTime >= sub.start &&
-                currentTime < sub.start + sub.duration;
+              const active = i === activeSubtitleIndex;
               return (
                 <button
                   key={sub.id}
@@ -247,7 +257,7 @@ export const SceneScriptStrip = memo(function SceneScriptStrip({
                     <span className="text-xs leading-relaxed">{sub.text}</span>
                   </div>
                   <span className="shrink-0 font-mono text-[10px] text-text-muted tabular-nums">
-                    {formatSeconds(sub.start)}–{formatSeconds(sub.start + sub.duration)}
+                    {formatTime(sub.start)}–{formatTime(sub.start + sub.duration)}
                   </span>
                 </button>
               );

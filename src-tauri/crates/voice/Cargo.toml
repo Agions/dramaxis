@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-voice"
+name = "soli-lume-voice"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,17 +10,16 @@ homepage.workspace = true
 description = "TTS 引擎 (Edge-TTS / OpenAI-TTS / GPT-SoVITS)"
 
 [dependencies]
-dramaxis-core = { path = "../core" }
+soli-lume-core = { path = "../core" }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 reqwest = { workspace = true }
-thiserror = { workspace = true }
 futures = { workspace = true }
 tokio-tungstenite = { workspace = true }
 chrono = { workspace = true }
-tracing = "0.1"
+tracing = { workspace = true }
 
 [lints]
 workspace = true

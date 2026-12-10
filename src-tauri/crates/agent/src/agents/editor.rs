@@ -9,7 +9,7 @@ use crate::board::{EdlArtifact, EdlClip, EdlTrack, TransitionKind};
 use crate::context::AgentContext;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 
 #[derive(Debug)]
 pub struct RoughCutEditorAgent;
@@ -24,7 +24,7 @@ impl Agent for RoughCutEditorAgent {
         "✂️ 剪辑决策师 (RoughCutEditor)"
     }
 
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
+    async fn execute(&self, ctx: &mut AgentContext) -> SoliLumeResult<Option<String>> {
         let target_duration_ms = ctx
             .blackboard
             .voice_artifact

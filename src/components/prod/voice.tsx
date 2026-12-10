@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · VoiceStudioPanel · 48kHz 配音与零样本人声克隆工坊
+ * soli-lume v1.3.0 · VoiceStudioPanel · 48kHz 配音与零样本人声克隆工坊
  *
  * 核心功能:
  * - 6 大主流 TTS 引擎切换 (Edge-TTS / Mossland / OpenAI / MiniMax / GPT-SoVITS / Custom)
@@ -9,7 +9,7 @@
  * - VoiceArtistAgent 48kHz 沉浸配音直通 A1 轨道
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo, useState, type ComponentType } from "react";
@@ -23,8 +23,8 @@ import {
   IconSparkles,
   IconWave,
   type IconProps,
-} from "@dramaxis/ui";
-import { voiceIpc } from "@dramaxis/ipc";
+} from "@soli-lume/ui";
+import { voiceIpc } from "@soli-lume/ipc";
 import { CloneReferenceCard } from "./voice/clone";
 
 export interface VoiceOption {
@@ -167,7 +167,7 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
               {
                 id: "edge",
                 label: "Edge-TTS",
-                sub: "微软官方 · 免密钥",
+                sub: "微软 · 免密钥",
                 Icon: IconMic,
               },
               {
@@ -213,11 +213,10 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
               <label
                 key={e.id}
                 title={`${e.label} — ${e.sub}`}
-                className={`group relative flex min-w-0 w-full overflow-hidden items-center gap-2 rounded-xl border p-2 cursor-pointer transition-all duration-150 ${
-                  selected
+                className={`group relative flex min-w-0 w-full overflow-hidden items-center gap-2 rounded-xl border p-2 cursor-pointer transition-all duration-150 ${selected
                     ? "border-gold/60 bg-gold-muted text-gold shadow-[var(--studio-inset-highlight)]"
                     : "border-border bg-bg text-text-secondary hover:border-border-strong hover:text-text-primary"
-                }`}
+                  }`}
               >
                 <input
                   type="radio"
@@ -228,11 +227,10 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
                   className="sr-only"
                 />
                 <div
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                    selected
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${selected
                       ? "border-gold/40 bg-surface text-gold"
                       : "border-border bg-surface-elevated text-text-muted group-hover:text-text-secondary"
-                  }`}
+                    }`}
                 >
                   <IconComp size={13} />
                 </div>
@@ -241,9 +239,8 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
                     {e.label}
                   </span>
                   <span
-                    className={`text-[9.5px] leading-tight truncate mt-0.5 ${
-                      selected ? "text-gold/80" : "text-text-muted"
-                    }`}
+                    className={`text-[9.5px] leading-tight truncate mt-0.5 ${selected ? "text-gold/80" : "text-text-muted"
+                      }`}
                   >
                     {e.sub}
                   </span>
@@ -335,11 +332,10 @@ export const VoiceStudioPanel = memo(function VoiceStudioPanel({
               key={item.rate}
               type="button"
               onClick={() => setRatePercent(item.rate)}
-              className={`min-w-0 rounded-lg border px-1.5 py-1.5 text-[10.5px] font-semibold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
-                ratePercent === item.rate
+              className={`min-w-0 rounded-lg border px-1.5 py-1.5 text-[10.5px] font-semibold whitespace-nowrap tabular-nums transition-all cursor-pointer ${ratePercent === item.rate
                   ? "border-gold/55 bg-gold-muted text-gold font-bold shadow-[var(--studio-inset-highlight)]"
                   : "border-border bg-bg text-text-secondary hover:border-border-strong hover:text-text-primary"
-              }`}
+                }`}
             >
               {item.label}
             </button>

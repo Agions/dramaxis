@@ -1,17 +1,18 @@
 /**
- * dramaxis v1.3.0 · 媒体资产网格展示组件 (AssetMediaGrid)
+ * soli-lume v1.3.0 · 媒体资产网格展示组件 (AssetMediaGrid)
  *
  * 核心升级:
  * - 电影级鼠标悬停动态滑擦审片 (Hover Scrubbing Preview)
- * - 统一采用 @dramaxis/ui 之 EmptyState / Card / Badge 原子组件
+ * - 统一采用 @soli-lume/ui 之 EmptyState / Card / Badge 原子组件
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { useState } from "react";
-import type { MediaFile } from "@dramaxis/ipc";
-import { Badge, Card, EmptyState, IconFilm, IconTrash } from "@dramaxis/ui";
+import type { MediaFile } from "@soli-lume/ipc";
+import { Badge, Card, EmptyState, IconFilm, IconTrash } from "@soli-lume/ui";
+import { basename, formatTime } from "@soli-lume/utils";
 import { ThumbnailImage } from "@components/common/thumb";
 
 export interface AssetMediaGridProps {
@@ -32,10 +33,8 @@ function MediaAssetCard({
   const [scrubPercent, setScrubPercent] = useState<number | null>(null);
 
   const durationSec = Math.round(media.duration_seconds || 0);
-  const mins = Math.floor(durationSec / 60);
-  const secs = durationSec % 60;
-  const timeStr = `${mins}:${secs.toString().padStart(2, "0")}`;
-  const fileName = media.path.split(/[/\\]/).pop() ?? media.path;
+  const timeStr = formatTime(durationSec);
+  const fileName = basename(media.path) || media.path;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -51,12 +50,7 @@ function MediaAssetCard({
 
   const scrubTimeStr =
     scrubPercent !== null
-      ? (() => {
-          const s = Math.round(scrubPercent * durationSec);
-          const m = Math.floor(s / 60);
-          const sec = s % 60;
-          return `${m}:${sec.toString().padStart(2, "0")}`;
-        })()
+      ? formatTime(Math.round(scrubPercent * durationSec))
       : null;
 
   return (

@@ -1,4 +1,4 @@
-//! 创作者资产模板包 (.dramaxis-pack) 打包与导入模块
+//! 创作者资产模板包 (.soli-lume-pack) 打包与导入模块
 //!
 //! 承载爆款短剧工作室资产复用：
 //! - 爆款 Hook 与高转化黄金 3 秒文案提示词预设
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 /// 资产包元数据与配置主体
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct DramaxisPack {
+pub struct SoliLumePack {
     /// 资产包协议版本 (当前 1.0)
     pub schema_version: String,
     /// 资产包名称 (e.g. "逆袭战神爽剧爆发模版")
@@ -41,12 +41,12 @@ pub struct DramaxisPack {
     pub master_options: Option<MasterOptions>,
 }
 
-impl Default for DramaxisPack {
+impl Default for SoliLumePack {
     fn default() -> Self {
         Self {
             schema_version: "1.0".to_string(),
             name: "默认短剧爆款模版".to_string(),
-            author: "Dramaxis Studio".to_string(),
+            author: "soli-lume Studio".to_string(),
             version: "1.0.0".to_string(),
             description: "全流程爆款文案 + 黄金 Hook + 母带消重资产包".to_string(),
             tags: vec!["短剧".into(), "解说".into(), "爽剧".into()],
@@ -65,12 +65,12 @@ impl Default for DramaxisPack {
 }
 
 /// 将资产包导出为标准 JSON 字符串
-pub fn export_pack_to_string(pack: &DramaxisPack) -> Result<String, ExportError> {
+pub fn export_pack_to_string(pack: &SoliLumePack) -> Result<String, ExportError> {
     serde_json::to_string_pretty(pack).map_err(|e| ExportError::Pack(e.to_string()))
 }
 
-/// 将资产包写入目标 `.dramaxis-pack` 文件
-pub fn export_pack_file(pack: &DramaxisPack, path: &Path) -> Result<PathBuf, ExportError> {
+/// 将资产包写入目标 `.soli-lume-pack` 文件
+pub fn export_pack_file(pack: &SoliLumePack, path: &Path) -> Result<PathBuf, ExportError> {
     let json = export_pack_to_string(pack)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -80,12 +80,12 @@ pub fn export_pack_file(pack: &DramaxisPack, path: &Path) -> Result<PathBuf, Exp
 }
 
 /// 从 JSON 字符串解析创作者资产包
-pub fn import_pack_from_string(content: &str) -> Result<DramaxisPack, ExportError> {
-    serde_json::from_str::<DramaxisPack>(content).map_err(|e| ExportError::Pack(e.to_string()))
+pub fn import_pack_from_string(content: &str) -> Result<SoliLumePack, ExportError> {
+    serde_json::from_str::<SoliLumePack>(content).map_err(|e| ExportError::Pack(e.to_string()))
 }
 
 /// 从目标文件导入创作者资产包
-pub fn import_pack_file(path: &Path) -> Result<DramaxisPack, ExportError> {
+pub fn import_pack_file(path: &Path) -> Result<SoliLumePack, ExportError> {
     let content = fs::read_to_string(path)?;
     import_pack_from_string(&content)
 }
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn test_pack_serde_roundtrip() {
-        let original = DramaxisPack::default();
+        let original = SoliLumePack::default();
         let serialized = export_pack_to_string(&original).expect("pack serialization should work");
         let restored =
             import_pack_from_string(&serialized).expect("pack deserialization should work");

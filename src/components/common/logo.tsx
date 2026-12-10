@@ -1,15 +1,15 @@
 /**
- * Dramaxis (剧枢) · 统一品牌识别视觉组件
+ * soli-lume (剧枢) · 统一品牌识别视觉组件
  * - 电影级琥珀黑金美学体系
  * - 结合戏剧透镜 (Drama Lens)、时间轴中枢 (Timeline Axis) 与高能 Play 核心棱镜
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import React from "react";
 
-export interface DramaxisLogoProps {
+export interface SoliLumeLogoProps {
   /** 呈现形态：mark (纯徽标), horizontal (横向全称), icon (极简图标) */
   variant?: "mark" | "horizontal" | "icon";
   /** 尺寸大小 (像素宽度或高度比例) */
@@ -20,7 +20,7 @@ export interface DramaxisLogoProps {
   showFlare?: boolean;
 }
 
-export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
+export const SoliLumeLogo: React.FC<SoliLumeLogoProps> = ({
   variant = "mark",
   size = 32,
   className = "",
@@ -35,7 +35,7 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className={`select-none ${className}`}
-        aria-label="Dramaxis 剧枢 Logo"
+        aria-label="soli-lume 剧枢 Logo"
       >
         <defs>
           <linearGradient id="hzGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -67,16 +67,16 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
           </filter>
         </defs>
 
-        {/* 左侧徽标微缩 */}
+        {/* 左侧徽标微缩 (soli-lume 光学光圈 + 聚光棱镜) */}
         <g transform="translate(20, 20) scale(0.2734375)">
-          <rect width="512" height="512" rx="112" ry="112" fill="#0E1018" />
+          <rect width="512" height="512" rx="116" ry="116" fill="#0E1018" />
           <rect
-            x="3"
-            y="3"
-            width="506"
-            height="506"
-            rx="110"
-            ry="110"
+            x="4"
+            y="4"
+            width="504"
+            height="504"
+            rx="112"
+            ry="112"
             fill="none"
             stroke="url(#hzGoldGrad)"
             strokeWidth="3"
@@ -85,28 +85,26 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
           <circle
             cx="256"
             cy="256"
-            r="216"
+            r="176"
             fill="none"
             stroke="#FDE047"
             strokeWidth="2.5"
-            strokeDasharray="6 12"
-            opacity="0.2"
+            strokeDasharray="4 14"
+            opacity="0.24"
           />
-          <rect
-            x="114"
-            y="120"
-            width="34"
-            height="272"
-            rx="17"
-            fill="url(#hzGoldGrad)"
+          <circle
+            cx="256"
+            cy="256"
+            r="144"
+            fill="none"
+            stroke="url(#hzGoldGrad)"
+            strokeWidth="14"
+            opacity="0.92"
           />
-          <path
-            d="M 134 120 C 270 120, 396 174, 396 256 C 396 338, 270 392, 134 392 C 172 376, 212 360, 240 342 C 328 286, 332 226, 240 170 C 212 152, 172 136, 134 120 Z"
-            fill="url(#hzGoldGrad)"
-          />
-          <path d="M 194 186 L 326 256 L 194 256 Z" fill="#FFFFFF" />
-          <path d="M 194 256 L 326 256 L 194 326 Z" fill="#D97706" />
-          <circle cx="326" cy="256" r="6" fill="#FFFFFF" />
+          <path d="M 206 168 L 352 256 L 206 256 Z" fill="#FFFFFF" />
+          <path d="M 206 256 L 352 256 L 206 344 Z" fill="#D97706" />
+          <path d="M 188 184 L 206 168 L 206 344 L 188 328 Z" fill="url(#hzGoldGrad)" opacity="0.92" />
+          <circle cx="352" cy="256" r="6" fill="#FFFFFF" />
         </g>
 
         {/* 右侧文本 */}
@@ -121,7 +119,7 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
             fill="url(#hzTextGrad)"
             filter="url(#hzSoftGlow)"
           >
-            Dramaxis
+            soli-lume
           </text>
           <g transform="translate(276, 14)">
             <rect
@@ -181,7 +179,7 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`select-none ${className}`}
-      aria-label="Dramaxis Emblem"
+      aria-label="soli-lume Emblem"
     >
       <defs>
         <radialGradient
@@ -251,64 +249,44 @@ export const DramaxisLogo: React.FC<DramaxisLogoProps> = ({
       <circle
         cx="256"
         cy="256"
-        r="216"
+        r="176"
         fill="none"
         stroke="#FDE047"
         strokeWidth="2"
-        strokeDasharray="6 10"
-        opacity="0.15"
+        strokeDasharray="4 14"
+        opacity="0.24"
       />
 
-      {/* 图腾核心 */}
+      {/* soli-lume 图腾核心：光学光圈环 + 聚光棱镜 */}
       <g filter={`url(#cineGlow-${size})`}>
-        {/* 左侧垂直时间轴柱 */}
-        <rect
-          x="114"
-          y="120"
-          width="34"
-          height="272"
-          rx="17"
-          fill={`url(#goldBeam-${size})`}
-        />
-        <g fill="#0D0E15" opacity="0.55">
-          <rect x="122" y="152" width="18" height="6" rx="3" />
-          <rect x="122" y="174" width="18" height="6" rx="3" />
-          <rect x="122" y="196" width="18" height="6" rx="3" />
-          <rect x="122" y="310" width="18" height="6" rx="3" />
-          <rect x="122" y="332" width="18" height="6" rx="3" />
-          <rect x="122" y="354" width="18" height="6" rx="3" />
-        </g>
-
-        {/* 电影 D 拱桥弧线 */}
-        <path
-          d="M 134 120 
-             C 270 120, 396 174, 396 256 
-             C 396 338, 270 392, 134 392
-             C 172 376, 212 360, 240 342
-             C 328 286, 332 226, 240 170
-             C 212 152, 172 136, 134 120 Z"
-          fill={`url(#goldSec-${size})`}
+        <circle
+          cx="256"
+          cy="256"
+          r="144"
+          fill="none"
+          stroke={`url(#goldBeam-${size})`}
+          strokeWidth="14"
+          opacity="0.92"
         />
 
-        {/* 拱桥内极光轨道线 */}
         <path
-          d="M 152 144 C 256 144, 364 190, 364 256 C 364 322, 256 368, 152 368"
+          d="M 154 154 A 144 144 0 0 1 358 154"
           fill="none"
           stroke={`url(#aiAurora-${size})`}
-          strokeWidth="3"
+          strokeWidth="4"
           strokeLinecap="round"
-          opacity="0.8"
+          opacity="0.78"
         />
 
-        {/* 核心 Play 棱镜 */}
-        <path d="M 194 186 L 326 256 L 194 256 Z" fill={`url(#prismLight-${size})`} />
-        <path d="M 194 256 L 326 256 L 194 326 Z" fill="#92400E" />
+        {/* 核心 Play 聚光棱镜 */}
+        <path d="M 206 168 L 352 256 L 206 256 Z" fill={`url(#prismLight-${size})`} />
+        <path d="M 206 256 L 352 256 L 206 344 Z" fill="#92400E" />
         <path
-          d="M 178 200 L 194 186 L 194 326 L 178 312 Z"
+          d="M 188 184 L 206 168 L 206 344 L 188 328 Z"
           fill={`url(#goldBeam-${size})`}
-          opacity="0.9"
+          opacity="0.92"
         />
-        <circle cx="326" cy="256" r="4.5" fill="#FFFFFF" />
+        <circle cx="352" cy="256" r="5.5" fill="#FFFFFF" />
       </g>
 
       {/* 右上角 AI 宽荧幕炫光 */}

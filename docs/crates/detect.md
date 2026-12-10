@@ -1,6 +1,6 @@
-# dramaxis-detect · FFmpeg 原生编解码探针与 Scene-RAG 视觉检索
+# soli-lume-detect · FFmpeg 原生编解码探针与 Scene-RAG 视觉检索
 
-`dramaxis-detect` 是 Dramaxis 的视觉感知中枢。它不仅深度封装了宿主 FFmpeg 的元数据探针与帧间场景突变检测，更内建了面向多模态大模型的 **`SceneRagEngine` (镜头图文语义检索架构)** 与 **硬件编解码加速探针**。
+`soli-lume-detect` 是 soli-lume 的视觉感知中枢。它不仅深度封装了宿主 FFmpeg 的元数据探针与帧间场景突变检测，更内建了面向多模态大模型的 **`SceneRagEngine` (镜头图文语义检索架构)** 与 **硬件编解码加速探针**。
 
 ---
 

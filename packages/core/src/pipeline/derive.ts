@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 响应式标准 5 轨自动编译引擎 (Reactive Timeline Compilation)
+ * soli-lume v1.3.0 · 响应式标准 5 轨自动编译引擎 (Reactive Timeline Compilation)
  *
  * - 纯函数，不依赖 React / IPC Runtime，便于测试与端侧复算
  * - 根据工坊 / Agent 产物生成规范 5 轨 Timeline (V1/A1/A2/A3/SUB)
@@ -10,7 +10,7 @@ import type {
   Clip,
   Timeline,
   Track,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 
 export interface StandardTimelineInput {
   videoPath?: string | null;

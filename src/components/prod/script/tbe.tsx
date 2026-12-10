@@ -1,5 +1,5 @@
 /**
- * dramaxis P1-2 · 以文剪片 (Text-Based Editing) 双向联动编辑器
+ * soli-lume P1-2 · 以文剪片 (Text-Based Editing) 双向联动编辑器
  *
  * 支持：
  * - 解说旁白 (narration)、原片原声金句 (original_clip) 与气口停顿 (pause) 混排编辑

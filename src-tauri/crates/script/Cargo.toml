@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-script"
+name = "soli-lume-script"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,11 +15,9 @@ async-trait = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 reqwest = { workspace = true }
-thiserror = { workspace = true }
 tracing = { workspace = true }
-futures = { workspace = true }
 
-[dependencies.dramaxis-core]
+[dependencies.soli-lume-core]
 path = "../core"
 
 [lints]

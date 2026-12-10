@@ -1,11 +1,11 @@
-//! dramaxis-intake::proxy · 代理剪辑 (720p GOP=15 Proxy) 与音频波形峰值缓存引擎
+//! soli-lume-intake::proxy · 代理剪辑 (720p GOP=15 Proxy) 与音频波形峰值缓存引擎
 //!
 //! ## 核心目标 (P1-3)
 //! 1. 为 4K / 高码率 / 多集大视频生成轻量化 720p 关键帧密集型（GOP=15）代理流，消除 WebView 拖拽卡顿；
 //! 2. 预计算归一化音频波形峰值 `.peaks.json`，供时间轴 Canvas 零延迟渲染；
 //! 3. 基于文件头尾采样 + 尺寸的毫秒级内容指纹去重，并内置可配置上限的 LRU 磁盘自动回收。
 
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -112,7 +112,9 @@ pub async fn generate_proxy_video(
     let gop_str = config.gop_size.to_string();
     let crf_str = config.crf.to_string();
 
-    let mut cmd = Command::new("ffmpeg");
+    let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
+        .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
+    let mut cmd = Command::new(&ffmpeg_bin);
     cmd.args([
         "-y",
         "-i",
@@ -223,7 +225,9 @@ pub async fn extract_audio_peaks(
         .await
         .ok_or_else(|| "波形峰值提取已取消".to_string())?;
 
-    let mut cmd = Command::new("ffmpeg");
+    let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
+        .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
+    let mut cmd = Command::new(&ffmpeg_bin);
     cmd.args([
         "-i",
         &source_path.to_string_lossy(),
@@ -322,7 +326,7 @@ mod tests {
 
     #[test]
     fn test_evict_cache_lru_respects_budget() {
-        let dir = std::env::temp_dir().join(format!("dramaxis_lru_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("soli_lume_lru_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 

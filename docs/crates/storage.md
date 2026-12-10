@@ -1,6 +1,6 @@
-# dramaxis-storage · SQLite/WAL 资产持久化与凭证安全保险库
+# soli-lume-storage · SQLite/WAL 资产持久化与凭证安全保险库
 
-`dramaxis-storage` 负责 Dramaxis 本地资产索引、嵌入式 SQLite/WAL 数据库持久化、撤销重做版本栈 (`Undo/Redo`)、打包工程包 (`.dramaxis Bundle`) 以及操作系统级安全凭证保险库 (`CredentialVault`)。
+`soli-lume-storage` 负责 soli-lume 本地资产索引、嵌入式 SQLite/WAL 数据库持久化、撤销重做版本栈 (`Undo/Redo`)、打包工程包 (`.soli-lume Bundle`) 以及操作系统级安全凭证保险库 (`CredentialVault`)。
 
 ---
 
@@ -8,8 +8,8 @@
 
 ```mermaid
 graph TD
-    subgraph StorageLayer ["dramaxis-storage 存储分层架构"]
-        Bundle["1. .dramaxis 工程包 (Bundle ZIP) · 跨机协同与项目归档"]
+    subgraph StorageLayer ["soli-lume-storage 存储分层架构"]
+        Bundle["1. .soli-lume 工程包 (Bundle ZIP) · 跨机协同与项目归档"]
         DB["2. SQLite 嵌入式数据库 (WAL 模式) · 毫秒级 Checkpoint 与 Undo/Redo"]
         Assets["3. 资产索引与缩略图缓存 · SHA-256 内容寻址与 MIME 白名单"]
         Vault["4. 操作系统安全凭证保险库 (CredentialVault) · AES 加密 / OS Keychain"]
@@ -47,19 +47,19 @@ pub fn redo(conn: &Connection, project_id: &str) -> Result<Option<Project>, rusq
 
 ---
 
-## 3. 标准工程归档包 (`.dramaxis Bundle`) (`bundle.rs`)
+## 3. 标准工程归档包 (`.soli-lume Bundle`) (`bundle.rs`)
 
-除了本地关系型数据库，Dramaxis 提供了跨机器流转与项目冻结的标准工程归档文件格式 `.dramaxis`：
+除了本地关系型数据库，soli-lume 提供了跨机器流转与项目冻结的标准工程归档文件格式 `.soli-lume`：
 
 ```text
-my_project.dramaxis (ZIP 容器)
+my_project.soli-lume (ZIP 容器)
 ├── project.json        # 核心工程实体 (Project 元数据、设置与参数)
 ├── timeline.json       # 5 轨毫秒级时间轴与片段剪辑点
 ├── checkpoints/        # 智能体推演历史与分段剧本版本链 (v1, v2...)
 └── assets_manifest.json# 素材 SHA-256 校验和与相对路径索引
 ```
 
-- **单文件便携性**：创作者可直接通过邮件、网盘分发 `.dramaxis` 工程包给后期团队；
+- **单文件便携性**：创作者可直接通过邮件、网盘分发 `.soli-lume` 工程包给后期团队；
 - **增量打包与版本迁移**：提供向后兼容的版本适配与平滑迁移机制。
 
 ---

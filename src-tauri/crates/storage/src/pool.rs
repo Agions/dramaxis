@@ -1,4 +1,4 @@
-//! dramaxis-storage::pool · 进程级 SQLite 连接池与异步阻塞隔离执行器
+//! soli-lume-storage::pool · 进程级 SQLite 连接池与异步阻塞隔离执行器
 //!
 //! 解决每次 IPC 命令重复 `Connection::open()` + 全量 `init_database()` DDL
 //! 导致的锁竞争与 Tokio 异步工作线程阻塞问题。
@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use dramaxis_core::error::DramaxisError;
+use soli_lume_core::error::SoliLumeError;
 use rusqlite::{Connection, Result as SqlResult};
 
 use crate::db::init_database;
@@ -92,7 +92,7 @@ impl DbPool {
     }
 
     /// 在 Tokio `spawn_blocking` 线程池中异步执行 SQLite 操作，避免阻塞 async executor
-    pub async fn exec<F, R>(&self, db_path: PathBuf, f: F) -> Result<R, DramaxisError>
+    pub async fn exec<F, R>(&self, db_path: PathBuf, f: F) -> Result<R, SoliLumeError>
     where
         F: FnOnce(&mut Connection) -> SqlResult<R> + Send + 'static,
         R: Send + 'static,
@@ -100,8 +100,8 @@ impl DbPool {
         let pool = self.clone();
         tokio::task::spawn_blocking(move || pool.with_conn(&db_path, f))
             .await
-            .map_err(|e| DramaxisError::Project(format!("SQLite 异步任务执行失败: {e}")))?
-            .map_err(|e| DramaxisError::Project(format!("SQLite 操作失败: {e}")))
+            .map_err(|e| SoliLumeError::Project(format!("SQLite 异步任务执行失败: {e}")))?
+            .map_err(|e| SoliLumeError::Project(format!("SQLite 操作失败: {e}")))
     }
 
     /// 驱逐并关闭指定路径的缓存连接（删除数据库/工程包前调用）
@@ -113,7 +113,7 @@ impl DbPool {
         }
     }
 
-    /// 驱逐指定目录前缀下的所有缓存连接（删除 `.dramaxis` 工程包前调用）
+    /// 驱逐指定目录前缀下的所有缓存连接（删除 `.soli-lume` 工程包前调用）
     pub fn evict_prefix(&self, dir: &Path) {
         let norm_dir = Self::normalize_path(dir);
         if let Ok(mut guard) = self.conns.write() {
@@ -139,7 +139,7 @@ mod tests {
         save_series, search_script_segments_fts,
     };
     use chrono::Utc;
-    use dramaxis_core::domain::{
+    use soli_lume_core::domain::{
         BatchJob, BatchJobStatus, BatchJobType, Episode, Project, ScriptSegment, Series,
     };
     use std::collections::HashSet;
@@ -147,7 +147,7 @@ mod tests {
     #[tokio::test]
     async fn test_db_pool_reuse_async_exec_and_evict() {
         let tmp_dir = std::env::temp_dir().join(format!(
-            "dramaxis_pool_test_{}",
+            "soli_lume_pool_test_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -194,7 +194,7 @@ mod tests {
     #[tokio::test]
     async fn test_high_load_100_episodes_and_concurrent_batch_claims() {
         let tmp_dir = std::env::temp_dir().join(format!(
-            "dramaxis_stress_test_{}",
+            "soli_lume_stress_test_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

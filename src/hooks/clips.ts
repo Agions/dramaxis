@@ -1,14 +1,14 @@
 /**
- * dramaxis v1.3.0 · useTimelineDerivedClips
+ * soli-lume v1.3.0 · useTimelineDerivedClips
  *
  * 领域纯计算 Hook:
  * 将 Workshop 产物 (分镜切片、配音时长、对齐规划、字幕) 转化为 5 轨磁性时间轴片段数据
  */
 
 import { useMemo } from "react";
-import { parseClock, parseTimeRange } from "@dramaxis/utils";
-import type { AlignmentPlan, SceneVisualFeature } from "@dramaxis/ipc";
-import type { SubtitleSegment, WorkshopSceneCut } from "@dramaxis/core";
+import { parseClock, parseTimeRange } from "@soli-lume/utils";
+import type { AlignmentPlan, SceneVisualFeature } from "@soli-lume/ipc";
+import type { SubtitleSegment, WorkshopSceneCut } from "@soli-lume/core";
 
 export interface TimelineVideoClip {
   id: string;

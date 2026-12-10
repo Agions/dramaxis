@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 素材资产管理 Hook
+ * soli-lume v1.3.0 · 素材资产管理 Hook
  *
  * 数据源:
  * - 单一真相源 = project.media_files (从 useProjectStore.current 派生)
@@ -30,9 +30,13 @@ import {
   type Project,
   type ScanResult,
   type ThumbnailResult,
-} from "@dramaxis/ipc";
-import { useAssetsStore, useProjectStore } from "@dramaxis/core";
-import { pathToMediaFileEmpty, applyProbe } from "@dramaxis/utils";
+} from "@soli-lume/ipc";
+import {
+  useAssetsStore,
+  useProjectStore,
+  pathToMediaFileEmpty,
+  applyProbe,
+} from "@soli-lume/core";
 
 /** QueryClient 缓存中的项目记录结构 (必须与 ProjectRecord 一致) */
 interface CachedProjectRecord {
@@ -64,7 +68,7 @@ export interface UseAssetsReturn {
 
   /**
    * 生成首帧缩略图
-   * - 写入 ~/.cache/dramaxis/thumb/<sha256>.jpg
+   * - 写入 ~/.cache/soli-lume/thumb/<sha256>.jpg
    * - 返回本地路径,前端用 file:// 或 convertFileSrc 加载
    */
   thumbnail: (path: string, width?: number) => Promise<ThumbnailResult>;
@@ -95,7 +99,7 @@ export interface UseAssetsReturn {
 
   /** 异步操作状态 */
   loading: boolean;
-  /** 最近一次失败信息 (DramaxisError 或 Error) */
+  /** 最近一次失败信息 (SoliLumeError 或 Error) */
   error: unknown;
 }
 
@@ -103,7 +107,7 @@ export interface UseAssetsReturn {
  * 素材资产管理 Hook — 接通 assets 4 个 Tauri command
  *
  * 注意:
- * - pathToMediaFileEmpty / applyProbe 位于 @dramaxis/utils (纯函数,可单测)
+ * - pathToMediaFileEmpty / applyProbe 位于 @soli-lume/utils (纯函数,可单测)
  */
 export function useAssets(): UseAssetsReturn {
   const qc = useQueryClient();
@@ -214,7 +218,7 @@ export function useAssets(): UseAssetsReturn {
             path = rec.path;
             setCurrentRecord(path, proj);
             qc.setQueryData(["current-project"], rec);
-            void qc.invalidateQueries({ queryKey: ["assets-recent"] });
+            void qc.invalidateQueries({ queryKey: ["recent-projects"] });
           }
         }
 

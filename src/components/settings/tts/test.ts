@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { voiceIpc } from "@dramaxis/ipc";
+import { voiceIpc } from "@soli-lume/ipc";
 import { toast } from "sonner";
 import type { TtsMeta } from "./opt";
 

@@ -1,6 +1,6 @@
-# dramaxis-agent · 6-Agent 状态图与版本化黑板协同中枢
+# soli-lume-agent · 6-Agent 状态图与版本化黑板协同中枢
 
-`dramaxis-agent` 负责总控导演 (`Director`)、视觉分析师 (`VisualCritic`)、金牌编剧 (`Screenwriter`)、声乐调音师 (`VoiceArtist`)、混音剪辑师 (`SoundEngineer`) 与质量守门员 (`QualityReviewer`) 6 大智能体的声明式状态图 (`StateGraph`) 编排、版本化黑板 (`Blackboard`) 通信、自反思闭环 (`Critique Loop`) 与人机协同断点 (`HITL`) 管理。
+`soli-lume-agent` 负责总控导演 (`Director`)、视觉分析师 (`VisualCritic`)、金牌编剧 (`Screenwriter`)、声乐调音师 (`VoiceArtist`)、混音剪辑师 (`SoundEngineer`) 与质量守门员 (`QualityReviewer`) 6 大智能体的声明式状态图 (`StateGraph`) 编排、版本化黑板 (`Blackboard`) 通信、自反思闭环 (`Critique Loop`) 与人机协同断点 (`HITL`) 管理。
 
 ---
 

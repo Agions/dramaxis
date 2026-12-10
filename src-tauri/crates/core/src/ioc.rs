@@ -1,4 +1,4 @@
-//! dramaxis-core · ServiceContainer
+//! soli-lume-core · ServiceContainer
 //!
 //! 19 个核心服务的注册与解析。设计上故意不引入 DI 框架,
 //! 直接用 `Arc<dyn Any + Send + Sync>` 做 type-erased storage,
@@ -15,13 +15,12 @@
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::Mutex;
+use std::sync::{Arc, RwLock};
 
 #[derive(Debug, Default)]
 pub struct ServiceContainer {
     /// type_id -> 实例的映射。仅注册一次 (重复注册 panic)。
-    services: Mutex<HashMap<TypeId, Arc<dyn Any + Send + Sync>>>,
+    services: RwLock<HashMap<TypeId, Arc<dyn Any + Send + Sync>>>,
 }
 
 impl ServiceContainer {
@@ -32,7 +31,7 @@ impl ServiceContainer {
     /// 注册一个服务。重复注册同一类型会 panic (显式优于隐式)。
     pub async fn register<T: Any + Send + Sync>(&self, service: Arc<T>) {
         let id = TypeId::of::<T>();
-        let mut map = self.services.lock().await;
+        let mut map = self.services.write().unwrap_or_else(|e| e.into_inner());
         if map.contains_key(&id) {
             panic!(
                 "service {:?} already registered",
@@ -45,19 +44,19 @@ impl ServiceContainer {
     /// 注册或覆盖一个服务（安全无 panic，适用于重新初始化或测试）。
     pub async fn register_or_replace<T: Any + Send + Sync>(&self, service: Arc<T>) {
         let id = TypeId::of::<T>();
-        let mut map = self.services.lock().await;
+        let mut map = self.services.write().unwrap_or_else(|e| e.into_inner());
         map.insert(id, service);
     }
 
     /// 解析一个服务 (返回克隆的 Arc)。
-    /// 未注册返回 `DramaxisError::Config`。
-    pub async fn resolve<T: Any + Send + Sync>(&self) -> Result<Arc<T>, super::DramaxisError> {
+    /// 未注册返回 `SoliLumeError::Config`。
+    pub async fn resolve<T: Any + Send + Sync>(&self) -> Result<Arc<T>, super::SoliLumeError> {
         let id = TypeId::of::<T>();
-        let map = self.services.lock().await;
+        let map = self.services.read().unwrap_or_else(|e| e.into_inner());
         map.get(&id)
             .and_then(|s| s.clone().downcast::<T>().ok())
             .ok_or_else(|| {
-                super::DramaxisError::Config(format!(
+                super::SoliLumeError::Config(format!(
                     "service {:?} not registered",
                     std::any::type_name::<T>()
                 ))
@@ -67,13 +66,13 @@ impl ServiceContainer {
     /// 解析一个服务,未注册返回 None (用于可选服务)。
     pub async fn try_resolve<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
         let id = TypeId::of::<T>();
-        let map = self.services.lock().await;
+        let map = self.services.read().unwrap_or_else(|e| e.into_inner());
         map.get(&id).and_then(|s| s.clone().downcast::<T>().ok())
     }
 
     /// 当前已注册服务数 (主要用于单元测试断言)。
     pub async fn len(&self) -> usize {
-        self.services.lock().await.len()
+        self.services.read().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     pub async fn is_empty(&self) -> bool {

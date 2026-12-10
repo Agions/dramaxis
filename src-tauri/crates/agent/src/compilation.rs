@@ -1,4 +1,4 @@
-//! dramaxis-agent::compilation · 多集聚合解说引擎 (Multi-Episode Compilation Commentary)
+//! soli-lume-agent::compilation · 多集聚合解说引擎 (Multi-Episode Compilation Commentary)
 //!
 //! 区别于传统多轨时间线模型，本模块以 `GlobalShotIndex` + `StoryboardCard[]` 为核心：
 //! 1. 多集原片统一编址 (`EpisodeSource` -> `EpisodeShotRef`)

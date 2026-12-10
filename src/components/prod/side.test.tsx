@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ProductionLeftSidebar } from "./side";
-import type { DagSnapshot } from "@dramaxis/ipc";
+import type { DagSnapshot } from "@soli-lume/ipc";
 
-vi.mock("@dramaxis/core", () => ({
+vi.mock("@soli-lume/core", () => ({
   usePlaybackStore: () => vi.fn(),
   useWorkshopStore: () => [],
 }));

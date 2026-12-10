@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 剧枢 — 4 大工坊分阶流转与响应式创作中心 (声明式总装路由)
+ * soli-lume v1.3.0 · 剧枢 — 4 大工坊分阶流转与响应式创作中心 (声明式总装路由)
  *
  * 工业级影视智能体创作全流程体系:
  * - W1: 素材与对白摄取工坊 (Asset Hub: 视频摄取 / 场景拆条 / 格式探测)
@@ -9,7 +9,7 @@
  * - 纯声明式架构: 会话数据与快捷键下沉至 useProductionSession
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -51,6 +51,7 @@ function ProductionCinemaStudio() {
     blackboard,
     undoProject,
     redoProject,
+    renameProject,
     handleStartMultiAgent,
     handleDirectImportVideo,
     handleApproveBreakpoint,
@@ -62,20 +63,50 @@ function ProductionCinemaStudio() {
   const [focusMode, setFocusMode] = useState<StudioFocusMode>("balanced");
   const [mobilePane, setMobilePane] = useState<MobileStudioPane>("workspace");
   const dragSideRef = useRef<"left" | "right" | null>(null);
+  const leftColRef = useRef<HTMLDivElement>(null);
+  const rightColRef = useRef<HTMLDivElement>(null);
+  const pendingWidthRef = useRef<number | null>(null);
+  const resizeRafRef = useRef<number | null>(null);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (dragSideRef.current === "left") {
-      setLeftWidth(Math.min(380, Math.max(200, e.clientX)));
-    } else if (dragSideRef.current === "right") {
-      setRightWidth(
-        Math.min(480, Math.max(290, window.innerWidth - e.clientX)),
-      );
-    }
+    const side = dragSideRef.current;
+    if (!side) return;
+    const next =
+      side === "left"
+        ? Math.min(380, Math.max(200, e.clientX))
+        : Math.min(480, Math.max(290, window.innerWidth - e.clientX));
+    pendingWidthRef.current = next;
+    if (resizeRafRef.current !== null) return;
+    resizeRafRef.current = requestAnimationFrame(() => {
+      resizeRafRef.current = null;
+      const w = pendingWidthRef.current;
+      if (w === null) return;
+      if (side === "left" && leftColRef.current) {
+        leftColRef.current.style.setProperty("--left-w", `${w}px`);
+      } else if (side === "right" && rightColRef.current) {
+        rightColRef.current.style.setProperty("--right-w", `${w}px`);
+      }
+    });
   }, []);
 
   const handleMouseUp = useCallback(() => {
+    const side = dragSideRef.current;
+    if (!side) return;
     dragSideRef.current = null;
     document.body.style.cursor = "";
+    if (resizeRafRef.current !== null) {
+      cancelAnimationFrame(resizeRafRef.current);
+      resizeRafRef.current = null;
+    }
+    const finalWidth = pendingWidthRef.current;
+    pendingWidthRef.current = null;
+    if (finalWidth !== null) {
+      if (side === "left") {
+        setLeftWidth(finalWidth);
+      } else {
+        setRightWidth(finalWidth);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -118,20 +149,48 @@ function ProductionCinemaStudio() {
         onRedo={() =>
           void redoProject().then(() => toast.info("已重做 (Redo)"))
         }
+        onRenameProject={(nextName) =>
+          void renameProject(nextName)
+            .then(() => toast.success(`已重命名为「${nextName}」`))
+            .catch((e) =>
+              toast.error("重命名失败", {
+                description: e instanceof Error ? e.message : String(e),
+              }),
+            )
+        }
         onStartAgent={() => void handleStartMultiAgent(agentAutoMode)}
         isAgentRunning={isAgentRunning}
       />
 
-      {/* ── 1b. 轻量布局聚焦模式切换条（桌面端显示三栏视角，iOS/窄屏切换单栏视图） ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/75 px-3 py-1.5 text-[11px] text-text-muted lg:px-3.5">
-        <span className="hidden lg:inline-flex items-center gap-1.5 font-mono text-[10px] text-text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-gold/80" />
-          <span>单视频 6-Agent 闭环 · 48kHz 声画磁吸工作台</span>
-        </span>
+      {/* ── 1b. 轻量布局聚焦模式与遥测控制条（桌面端三栏视角 + 快捷键，窄屏分段切换） ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/80 px-3 py-1.5 text-[11px] text-text-muted backdrop-blur-sm lg:px-4">
+        <div className="hidden lg:flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-elevated/80 px-2 py-0.5 font-mono text-[10px] text-text-secondary">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isAgentRunning
+                  ? "bg-amber-400 animate-pulse shadow-[0_0_6px_rgba(251,191,36,0.7)]"
+                  : hasUploadedVideo
+                    ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]"
+                    : "bg-gold/80"
+              }`}
+            />
+            <span>
+              {isAgentRunning
+                ? "6-Agent 流水线运行中"
+                : hasUploadedVideo
+                  ? "单视频 6-Agent 就绪"
+                  : "等待导入原片"}
+            </span>
+          </span>
+          <span className="font-mono text-[10px] text-text-muted tabular-nums">
+            48kHz 声画磁吸 · 媒体 {currentProject?.project?.media_files?.length ?? 0} 项
+          </span>
+        </div>
 
         {/* iPhone / iPad 竖屏分段面板切换器 */}
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-lg border border-border bg-bg p-0.5 lg:hidden"
+          className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-bg p-0.5 lg:hidden"
           role="tablist"
           aria-label="移动端工作区视图切换"
         >
@@ -148,9 +207,9 @@ function ProductionCinemaStudio() {
               role="tab"
               aria-selected={mobilePane === pane}
               onClick={() => setMobilePane(pane)}
-              className={`rounded-md py-1 text-[11px] font-medium transition-all ${
+              className={`rounded-lg py-1 text-[11px] font-medium transition-all ${
                 mobilePane === pane
-                  ? "border border-gold/35 bg-surface text-gold font-semibold"
+                  ? "border border-gold/35 bg-surface text-gold font-semibold shadow-[var(--studio-inset-highlight)]"
                   : "border border-transparent text-text-secondary"
               }`}
             >
@@ -159,8 +218,10 @@ function ProductionCinemaStudio() {
           ))}
         </div>
 
-        <div className="ml-auto hidden lg:flex items-center gap-2">
-          <span className="text-[10.5px] font-medium text-text-muted">工作区视角</span>
+        <div className="ml-auto hidden lg:flex items-center gap-2.5">
+          <span className="text-[10.5px] font-medium text-text-muted">
+            工作区视角
+          </span>
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-bg p-0.5 shadow-[var(--studio-inset-highlight)]">
             {(
               [
@@ -187,13 +248,14 @@ function ProductionCinemaStudio() {
       </div>
 
       {/* ── 2. 中间可拖拽三栏主体架构（< lg 自动切换单栏全宽视窗） ── */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden bg-bg">
         {/* ── 左栏: Multi-Agent 动态 DAG 机架 & 场景切片 ── */}
         <div
+          ref={leftColRef}
           style={{ "--left-w": `${leftWidth}px` } as CSSProperties}
           className={`${
             mobilePane === "pipeline" ? "flex w-full" : "hidden"
-          } h-full min-h-0 shrink-0 overflow-hidden lg:flex lg:w-[var(--left-w)]`}
+          } h-full min-h-0 shrink-0 overflow-hidden bg-surface/35 lg:flex lg:w-[var(--left-w)]`}
         >
           <ProductionLeftSidebar
             currentStepIndex={currentStepIndex}
@@ -204,21 +266,23 @@ function ProductionCinemaStudio() {
           />
         </div>
 
-        {/* 左分隔拖拽条（桌面端） */}
+        {/* 左分隔拖拽条（桌面端 NLE 握把） */}
         <div
           role="separator"
           aria-orientation="vertical"
           title="拖拽调整左栏宽度，双击重置"
           onMouseDown={() => startResize("left")}
           onDoubleClick={() => setLeftWidth(DEFAULT_LEFT_WIDTH)}
-          className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
-        />
+          className="group relative hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-border-subtle bg-surface/50 hover:bg-gold/25 transition-colors"
+        >
+          <span className="h-8 w-0.5 rounded-full bg-border-strong group-hover:bg-gold transition-colors" />
+        </div>
 
         {/* ── 中栏: CinemaMonitor + 剧本/分镜联动条 ── */}
         <div
           className={`${
             mobilePane === "workspace" ? "flex w-full" : "hidden"
-          } h-full min-h-0 min-w-0 flex-1 overflow-hidden lg:flex`}
+          } h-full min-h-0 min-w-0 flex-1 overflow-hidden bg-bg lg:flex`}
         >
           <ProductionWorkspace
             hasUploadedVideo={hasUploadedVideo}
@@ -229,22 +293,25 @@ function ProductionCinemaStudio() {
           />
         </div>
 
-        {/* 右分隔拖拽条（桌面端） */}
+        {/* 右分隔拖拽条（桌面端 NLE 握把） */}
         <div
           role="separator"
           aria-orientation="vertical"
           title="拖拽调整右栏宽度，双击重置"
           onMouseDown={() => startResize("right")}
           onDoubleClick={() => setRightWidth(DEFAULT_RIGHT_WIDTH)}
-          className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
-        />
+          className="group relative hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-border-subtle bg-surface/50 hover:bg-gold/25 transition-colors"
+        >
+          <span className="h-8 w-0.5 rounded-full bg-border-strong group-hover:bg-gold transition-colors" />
+        </div>
 
         {/* ── 右栏: Multi-Agent 控制台与创作工坊 ── */}
         <div
+          ref={rightColRef}
           style={{ "--right-w": `${rightWidth}px` } as CSSProperties}
           className={`${
             mobilePane === "inspector" ? "flex w-full" : "hidden"
-          } h-full min-h-0 shrink-0 overflow-hidden lg:flex lg:w-[var(--right-w)]`}
+          } h-full min-h-0 shrink-0 overflow-hidden bg-surface/35 lg:flex lg:w-[var(--right-w)]`}
         >
           <ProductionInspector
             currentProject={currentProject}

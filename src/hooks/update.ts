@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 应用更新器 hook (M4 完整实装)
+ * soli-lume v1.1.0 · 应用更新器 hook (M4 完整实装)
  *
  * 数据源:
  * - `updateIpc.getState()` 短轮询 (downloading/checking 时 500ms,其他 60s)
@@ -15,13 +15,13 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   updateIpc,
   type UpdateInstallResult,
   type UpdateState,
-} from "@dramaxis/ipc";
-import { useUpdateStore } from "@dramaxis/core";
+} from "@soli-lume/ipc";
+import { useUpdateStore } from "@soli-lume/core";
+import { useTauriEvent } from "./event";
 
 export interface UseUpdateReturn {
   state: UpdateState;
@@ -82,29 +82,9 @@ export function useUpdate(opts: UseUpdateOptions = {}): UseUpdateReturn {
   });
 
   // listen 兜底 (Tauri 端 `updater:event` 主动 emit)
-  useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
-    let mounted = true;
-    (async () => {
-      try {
-        const fn = await listen("updater:event", () => {
-          if (mounted) void refetch();
-        });
-        if (!mounted) {
-          fn();
-        } else {
-          unlisten = fn;
-        }
-      } catch (e) {
-        // webview only: ignore
-        console.debug("listen updater:event unavailable", e);
-      }
-    })();
-    return () => {
-      mounted = false;
-      if (unlisten) unlisten();
-    };
-  }, [refetch]);
+  useTauriEvent("updater:event", () => {
+    void refetch();
+  });
 
   // 初始化 currentVersion (通过 prop 注入,只执行一次)
   const initRef = useRef(false);

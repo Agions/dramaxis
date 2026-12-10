@@ -15,7 +15,7 @@ export const TTS_OPTIONS: TtsMeta[] = [
     id: "edge",
     label: "Edge TTS",
     tag: "免费免Key",
-    hint: "微软官方 · 48kHz 高清采样 · 50+ 电影声优",
+    hint: "微软 · 48kHz 高清采样 · 50+ 电影声优",
     icon: "🎙️",
     needApiKey: false,
     defaultVoice: "zh-CN-YunxiNeural",

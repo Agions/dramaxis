@@ -1,11 +1,11 @@
 /**
- * dramaxis v1.3.0 · LlmProviderGrid
+ * soli-lume v1.3.0 · LlmProviderGrid
  *
  * 模型厂商卡片矩阵选择器
  */
 
 import { memo } from "react";
-import { Badge, Card } from "@dramaxis/ui";
+import { Badge, Card } from "@soli-lume/ui";
 import { LLM_OPTIONS, type LlmMeta } from "./opt";
 
 interface LlmProviderGridProps {

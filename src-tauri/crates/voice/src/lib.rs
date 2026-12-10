@@ -1,4 +1,4 @@
-//! dramaxis-voice v1.0.0 · TTS 配音与语音克隆引擎
+//! soli-lume-voice v1.0.0 · TTS 配音与语音克隆引擎
 //!
 //! ## 责任范围 (严格遵循文件名 <= 8 字母规范)
 //! - `openai`: OpenAI 兼容 `/v1/audio/speech` (openai.rs)
@@ -17,11 +17,11 @@ pub use openai::{OpenAiTtsEngine, OpenAiTtsOptions};
 pub use sovits::{GptSovitsOptions, GptSovitsTtsEngine};
 
 use async_trait::async_trait;
-use dramaxis_core::error::{DramaxisError, DramaxisResult};
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
 use std::path::{Path, PathBuf};
 
-pub use dramaxis_core::error::TtsProviderKind;
-pub use dramaxis_core::error::TtsProviderKind as ProviderKind;
+pub use soli_lume_core::error::TtsProviderKind;
+pub use soli_lume_core::error::TtsProviderKind as ProviderKind;
 
 /// 一次合成请求。
 #[derive(Debug, Clone)]
@@ -47,14 +47,14 @@ pub struct TtsOutcome {
 #[async_trait]
 pub trait TtsEngine: Send + Sync {
     fn kind(&self) -> TtsProviderKind;
-    async fn synthesize(&self, req: &TtsRequest) -> DramaxisResult<TtsOutcome>;
+    async fn synthesize(&self, req: &TtsRequest) -> SoliLumeResult<TtsOutcome>;
 }
 
-pub(crate) fn tts_err(provider: TtsProviderKind, message: impl Into<String>) -> DramaxisError {
-    DramaxisError::Tts(format!("{provider:?}: {}", message.into()))
+pub(crate) fn tts_err(provider: TtsProviderKind, message: impl Into<String>) -> SoliLumeError {
+    SoliLumeError::Tts(format!("{provider:?}: {}", message.into()))
 }
 
-pub(crate) async fn write_output(path: &Path, bytes: &[u8]) -> DramaxisResult<u64> {
+pub(crate) async fn write_output(path: &Path, bytes: &[u8]) -> SoliLumeResult<u64> {
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
@@ -91,6 +91,132 @@ pub fn engine(config: TtsEngineConfig) -> Box<dyn TtsEngine> {
 /// 便捷构造: 免费 Edge 引擎 (无密钥场景默认)
 pub fn edge_engine() -> Box<dyn TtsEngine> {
     engine(TtsEngineConfig::Edge(EdgeTtsOptions::default()))
+}
+
+/// 统一 TTS 引擎构建入参（供 ConfigSnapshot 与 VoicePreviewParams 共享）
+#[derive(Debug, Default, Clone)]
+pub struct TtsFactoryParams {
+    pub provider: Option<String>,
+    pub api_key: Option<String>,
+    pub fallback_api_key: Option<String>,
+    pub base_url: Option<String>,
+    pub model: Option<String>,
+    pub voice: Option<String>,
+    pub ref_audio_path: Option<String>,
+    pub prompt_text: Option<String>,
+    pub default_edge_voice: String,
+}
+
+fn non_empty(s: Option<&str>) -> Option<String> {
+    s.map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(ToString::to_string)
+}
+
+/// 从统一参数构造 TTS 引擎，返回 `(engine, resolved_voice_id, normalized_provider)`
+pub fn from_params(params: TtsFactoryParams) -> (Box<dyn TtsEngine>, String, String) {
+    let provider = non_empty(params.provider.as_deref())
+        .unwrap_or_else(|| "edge".into())
+        .to_lowercase();
+    let default_edge = if params.default_edge_voice.is_empty() {
+        "zh-CN-YunxiNeural"
+    } else {
+        params.default_edge_voice.as_str()
+    };
+
+    let (cfg, resolved_voice) = match provider.as_str() {
+        "mossland" => {
+            let voice =
+                non_empty(params.voice.as_deref()).unwrap_or_else(|| "moss-narrator-male".into());
+            (
+                TtsEngineConfig::OpenAi(OpenAiTtsOptions {
+                    api_key: non_empty(params.api_key.as_deref()).unwrap_or_default(),
+                    base_url: non_empty(params.base_url.as_deref())
+                        .unwrap_or_else(|| "https://api.mossland.studio/v1".into()),
+                    model: non_empty(params.model.as_deref())
+                        .unwrap_or_else(|| "moss-tts-v1".into()),
+                    voice: voice.clone(),
+                }),
+                voice,
+            )
+        }
+        "open-ai" | "openai" | "custom" => {
+            let voice = non_empty(params.voice.as_deref()).unwrap_or_else(|| "alloy".into());
+            (
+                TtsEngineConfig::OpenAi(OpenAiTtsOptions {
+                    api_key: non_empty(params.api_key.as_deref())
+                        .or_else(|| non_empty(params.fallback_api_key.as_deref()))
+                        .unwrap_or_default(),
+                    base_url: non_empty(params.base_url.as_deref())
+                        .unwrap_or_else(|| "https://api.openai.com/v1".into()),
+                    model: non_empty(params.model.as_deref()).unwrap_or_else(|| "tts-1".into()),
+                    voice: voice.clone(),
+                }),
+                voice,
+            )
+        }
+        "mimo" => {
+            let voice =
+                non_empty(params.voice.as_deref()).unwrap_or_else(|| "male-qn-qingse".into());
+            (
+                TtsEngineConfig::Mimo(MimoTtsOptions {
+                    api_key: non_empty(params.api_key.as_deref()).unwrap_or_default(),
+                    base_url: non_empty(params.base_url.as_deref())
+                        .unwrap_or_else(|| "https://api.xiaomimimo.com/v1".into()),
+                    model: non_empty(params.model.as_deref())
+                        .unwrap_or_else(|| "mimo-v2.5-tts".into()),
+                    voice: voice.clone(),
+                }),
+                voice,
+            )
+        }
+        "gpt-sovits" => {
+            let voice =
+                non_empty(params.voice.as_deref()).unwrap_or_else(|| default_edge.to_string());
+            (
+                TtsEngineConfig::GptSovits(GptSovitsOptions {
+                    base_url: non_empty(params.base_url.as_deref())
+                        .unwrap_or_else(|| "http://127.0.0.1:9880".into()),
+                    ref_audio_path: non_empty(params.ref_audio_path.as_deref()).unwrap_or_default(),
+                    prompt_text: non_empty(params.prompt_text.as_deref()).unwrap_or_default(),
+                    prompt_lang: "zh".into(),
+                }),
+                voice,
+            )
+        }
+        _ => {
+            let voice =
+                non_empty(params.voice.as_deref()).unwrap_or_else(|| default_edge.to_string());
+            (
+                TtsEngineConfig::Edge(EdgeTtsOptions {
+                    voice: voice.clone(),
+                }),
+                voice,
+            )
+        }
+    };
+
+    (engine(cfg), resolved_voice, provider)
+}
+
+/// 从系统配置快照构造 TTS 引擎，返回 `(engine, resolved_voice_id, normalized_provider)`
+pub fn from_config(
+    config: &soli_lume_core::services::ConfigSnapshot,
+    voice_override: Option<&str>,
+) -> (Box<dyn TtsEngine>, String, String) {
+    from_params(TtsFactoryParams {
+        provider: config.tts_provider.clone(),
+        api_key: config.tts_api_key.clone(),
+        fallback_api_key: config.llm_api_key.clone(),
+        base_url: config.tts_base_url.clone(),
+        model: config.tts_model.clone(),
+        voice: voice_override
+            .map(ToString::to_string)
+            .or_else(|| config.tts_voice.clone()),
+        ref_audio_path: config.tts_ref_audio_path.clone(),
+        prompt_text: config.tts_prompt_text.clone(),
+        default_edge_voice: "zh-CN-YunxiNeural".into(),
+    })
 }
 
 #[cfg(test)]
@@ -135,7 +261,7 @@ mod tests {
         let err = r.unwrap_err();
         assert!(matches!(
             err,
-            DramaxisError::Tts(msg) if msg.contains("GptSovits")
+            SoliLumeError::Tts(msg) if msg.contains("GptSovits")
         ));
     }
 

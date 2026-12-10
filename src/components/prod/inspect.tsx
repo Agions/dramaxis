@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 生产工作台右侧多智能体与创作工坊检视器 (ProductionInspector)
+ * soli-lume v1.3.0 · 生产工作台右侧多智能体与创作工坊检视器 (ProductionInspector)
  *
  * 核心功能:
  * - 4 大标签页切换 (Agent 协同 / 剧本策划 / 配音克隆 / 矩阵交付)
@@ -8,28 +8,41 @@
  * - 统一通过 useWorkshopStore 进行跨工坊参数驱动与脏标记联动
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
-import { memo, useState } from "react";
+import { lazy, memo, Suspense, useState } from "react";
 import { AgentStudioRack } from "@components/prod/rack";
-import { ScriptStudioPanel } from "@components/prod/script";
-import { VoiceStudioPanel } from "@components/prod/voice";
-import { ExportStudioPanel } from "@components/prod/export";
+
+const ScriptStudioPanel = lazy(() =>
+  import("@components/prod/script").then((m) => ({
+    default: m.ScriptStudioPanel,
+  })),
+);
+const VoiceStudioPanel = lazy(() =>
+  import("@components/prod/voice").then((m) => ({
+    default: m.VoiceStudioPanel,
+  })),
+);
+const ExportStudioPanel = lazy(() =>
+  import("@components/prod/export").then((m) => ({
+    default: m.ExportStudioPanel,
+  })),
+);
 import {
   IconExport,
   IconMic,
   IconScript,
   IconSparkles,
   IconSplit,
-} from "@dramaxis/ui";
-import { useWorkshopStore, type WorkshopTab } from "@dramaxis/core";
+} from "@soli-lume/ui";
+import { useWorkshopStore, type WorkshopTab } from "@soli-lume/core";
 import type {
   AgentMessage,
   Blackboard,
   BreakpointRequest,
   ProjectRecord,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 
 interface ProductionInspectorProps {
   currentProject: ProjectRecord | null;
@@ -96,6 +109,27 @@ export const ProductionInspector = memo(function ProductionInspector({
     else if (t === "voice") setActiveWorkshop("timeline");
     else if (t === "export") setActiveWorkshop("export");
   };
+
+  const renderScriptPanel = () => (
+    <ScriptStudioPanel
+      llmProvider={llmProvider}
+      onLlmProviderChange={setLlmProvider}
+      scriptStyle={scriptStyle}
+      onScriptStyleChange={setScriptStyle}
+      userPrompt={userPrompt}
+      onUserPromptChange={setUserPrompt}
+      scriptText={scriptText}
+      onScriptTextChange={(text) => {
+        setScriptText(text);
+        markDirty("voiceDirty", Boolean(voiceAudioPath));
+        markDirty("exportDirty", true);
+      }}
+      isGeneratingScript={isGeneratingScript}
+      onGenerateScript={onGenerateScript}
+      blackboard={blackboard}
+      mediaPath={currentProject?.project.media_files[0]?.path ?? null}
+    />
+  );
 
   return (
     <aside className="flex h-full flex-col border-l border-border bg-surface p-3.5 gap-3 overflow-y-auto">
@@ -164,24 +198,7 @@ export const ProductionInspector = memo(function ProductionInspector({
               </span>
               <span className="text-[10px] text-text-muted font-mono">Panel 1</span>
             </div>
-            <ScriptStudioPanel
-              llmProvider={llmProvider}
-              onLlmProviderChange={setLlmProvider}
-              scriptStyle={scriptStyle}
-              onScriptStyleChange={setScriptStyle}
-              userPrompt={userPrompt}
-              onUserPromptChange={setUserPrompt}
-              scriptText={scriptText}
-              onScriptTextChange={(text) => {
-                setScriptText(text);
-                markDirty("voiceDirty", Boolean(voiceAudioPath));
-                markDirty("exportDirty", true);
-              }}
-              isGeneratingScript={isGeneratingScript}
-              onGenerateScript={onGenerateScript}
-              blackboard={blackboard}
-              mediaPath={currentProject?.project.media_files[0]?.path ?? null}
-            />
+            <Suspense fallback={null}>{renderScriptPanel()}</Suspense>
           </div>
 
           <div className="rounded-xl border border-gold/30 bg-surface-elevated/45 p-2.5 space-y-2 shadow-[var(--studio-inset-highlight)]">
@@ -192,16 +209,18 @@ export const ProductionInspector = memo(function ProductionInspector({
               </span>
               <span className="text-[10px] text-text-muted font-mono">Panel 2</span>
             </div>
-            <VoiceStudioPanel
-              voiceEngine={voiceEngine}
-              onVoiceEngineChange={setVoiceEngine}
-              scriptText={scriptText}
-              onAudioGenerated={setVoiceAudioPath}
-            />
+            <Suspense fallback={null}>
+              <VoiceStudioPanel
+                voiceEngine={voiceEngine}
+                onVoiceEngineChange={setVoiceEngine}
+                scriptText={scriptText}
+                onAudioGenerated={setVoiceAudioPath}
+              />
+            </Suspense>
           </div>
         </div>
       ) : (
-        <>
+        <Suspense fallback={null}>
           {/* Tab 0: Multi-Agent 协同视窗 */}
           {activeTab === "agent" && (
             <AgentStudioRack
@@ -218,26 +237,7 @@ export const ProductionInspector = memo(function ProductionInspector({
           )}
 
           {/* Tab 1: AI 独白剧本工坊 */}
-          {activeTab === "script" && (
-            <ScriptStudioPanel
-              llmProvider={llmProvider}
-              onLlmProviderChange={setLlmProvider}
-              scriptStyle={scriptStyle}
-              onScriptStyleChange={setScriptStyle}
-              userPrompt={userPrompt}
-              onUserPromptChange={setUserPrompt}
-              scriptText={scriptText}
-              onScriptTextChange={(text) => {
-                setScriptText(text);
-                markDirty("voiceDirty", Boolean(voiceAudioPath));
-                markDirty("exportDirty", true);
-              }}
-              isGeneratingScript={isGeneratingScript}
-              onGenerateScript={onGenerateScript}
-              blackboard={blackboard}
-              mediaPath={currentProject?.project.media_files[0]?.path ?? null}
-            />
-          )}
+          {activeTab === "script" && renderScriptPanel()}
 
           {/* Tab 2: 人声克隆与 TTS */}
           {activeTab === "voice" && (
@@ -263,7 +263,7 @@ export const ProductionInspector = memo(function ProductionInspector({
               sceneCuts={sceneCuts}
             />
           )}
-        </>
+        </Suspense>
       )}
     </aside>
   );

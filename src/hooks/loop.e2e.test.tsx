@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · 单视频 6-Agent 闭环端到端测试 (E2E)
+ * soli-lume v1.4.0 · 单视频 6-Agent 闭环端到端测试 (E2E)
  *
  * 完整覆盖真实创作闭环链路：
  * 新建空白工程 → 导入本地原片 → 生成第一人称独白脚本 → 启动 Multi-Agent DAG
@@ -12,7 +12,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { useProjectStore, useWorkshopStore } from "@dramaxis/core";
+import { useProjectStore, useWorkshopStore } from "@soli-lume/core";
 import {
   agentIpc,
   assetsIpc,
@@ -22,7 +22,7 @@ import {
   type AgentContext,
   type Blackboard,
   type Project,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { useProductionSession } from "./session";
 import { useExportController } from "./export";
 
@@ -40,9 +40,9 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@dramaxis/ipc", async () => {
+vi.mock("@soli-lume/ipc", async () => {
   const actual =
-    await vi.importActual<Record<string, unknown>>("@dramaxis/ipc");
+    await vi.importActual<Record<string, unknown>>("@soli-lume/ipc");
   return {
     ...actual,
     projectIpc: {
@@ -156,7 +156,7 @@ describe("单视频 6-Agent 闭环端到端测试", () => {
 
     vi.mocked(projectIpc.listRecent).mockResolvedValue([]);
     vi.mocked(projectIpc.createBlank).mockResolvedValue({
-      path: "/tmp/proj-e2e-001.dramaxis",
+      path: "/tmp/proj-e2e-001.soli-lume",
       project: blank,
     });
     vi.mocked(openDialog).mockResolvedValueOnce(["/media/ep01.mp4"]);
@@ -341,7 +341,7 @@ describe("单视频 6-Agent 闭环端到端测试", () => {
     await waitFor(
       () => {
         expect(projectIpc.save).toHaveBeenCalledWith(
-          "/tmp/proj-e2e-001.dramaxis",
+          "/tmp/proj-e2e-001.soli-lume",
           expect.objectContaining({
             settings: expect.objectContaining({
               workshop: expect.objectContaining({

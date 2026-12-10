@@ -5,7 +5,7 @@
 //! - 自动打标视听情绪（"激烈动作", "悬疑对峙", "情绪爆发", "绝望痛点", "温情舒缓"）
 //! - 基于语义线索 (Semantic Cues) 从视频库中检索最契合的镜头切片
 
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
@@ -180,7 +180,9 @@ impl SceneRagEngine {
         std::fs::write(&list_path, list_body).map_err(|e| format!("写入拼图清单失败: {e}"))?;
 
         let tile_filter = format!("scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile={cols}x{rows}");
-        let mut cmd = Command::new("ffmpeg");
+        let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
+            .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
+        let mut cmd = Command::new(&ffmpeg_bin);
         cmd.args([
             "-y",
             "-f",

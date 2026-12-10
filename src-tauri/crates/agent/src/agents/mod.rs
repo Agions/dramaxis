@@ -27,7 +27,7 @@ pub use writer::ScreenwriterAgent;
 use crate::context::AgentContext;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::error::{DramaxisResult, LlmProviderKind};
+use soli_lume_core::error::{SoliLumeResult, LlmProviderKind};
 
 /// 非敏感模型路由元数据解析器（仅读取 `AgentContext.memory` 中的模型与端点配置，不读取任何密钥）；
 /// 带 API Key 执行请统一通过 `AgentRuntimeDeps::resolve_agent_llm` 注入。
@@ -54,5 +54,5 @@ pub fn resolve_agent_llm(
 pub trait Agent: Send + Sync {
     fn role(&self) -> AgentRole;
     fn name(&self) -> &str;
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>>;
+    async fn execute(&self, ctx: &mut AgentContext) -> SoliLumeResult<Option<String>>;
 }

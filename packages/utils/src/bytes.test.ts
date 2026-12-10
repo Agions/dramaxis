@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · formatBytes 单元测试
+ * soli-lume v1.1.0 · formatBytes 单元测试
  *
  * 验证 src/lib/format/bytes.ts 统一接口
  */

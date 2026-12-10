@@ -1,8 +1,8 @@
 /**
- * dramaxis v1.3.0 · script/index.tsx · 剧本创作核心工坊子组件
+ * soli-lume v1.3.0 · script/index.tsx · 剧本创作核心工坊子组件
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 export * from "./hook";

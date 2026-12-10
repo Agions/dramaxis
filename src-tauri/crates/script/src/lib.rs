@@ -1,4 +1,4 @@
-//! dramaxis-llm v1.0.0  · LlmProvider trait + 11 provider 真实实现 + LlmManager 故障切换
+//! soli-lume-llm v1.0.0  · LlmProvider trait + 11 provider 真实实现 + LlmManager 故障切换
 //!
 //! ## 11 个 Provider
 //! - Qwen (Qwen3-Max / Qwen-Plus / Qwen-Turbo)        — OpenAI 兼容
@@ -30,7 +30,7 @@ pub mod hooks;
 pub use flywheel::*;
 pub use hooks::*;
 
-pub use dramaxis_core::error::{DramaxisError, DramaxisResult, LlmProviderKind};
+pub use soli_lume_core::error::{SoliLumeError, SoliLumeResult, LlmProviderKind};
 
 // ════════════════════════════════════════════════════════════════════════
 // 输入 / 输出契约
@@ -64,7 +64,7 @@ pub struct LlmResponse {
 pub trait LlmProvider: Send + Sync {
     fn kind(&self) -> LlmProviderKind;
     fn default_model(&self) -> &'static str;
-    async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse>;
+    async fn chat(&self, req: &LlmRequest) -> SoliLumeResult<LlmResponse>;
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -93,7 +93,7 @@ impl OpenAiCompatible {
             api_key: api_key.into(),
             base_url: base_url.into(),
             default_model,
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -108,7 +108,7 @@ impl LlmProvider for OpenAiCompatible {
         self.default_model
     }
 
-    async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse> {
+    async fn chat(&self, req: &LlmRequest) -> SoliLumeResult<LlmResponse> {
         let start = std::time::Instant::now();
 
         let user_content = if req.images_base64.is_empty() {
@@ -140,9 +140,9 @@ impl LlmProvider for OpenAiCompatible {
             "stream": false,
         });
 
-        let _ = dramaxis_core::http::validate_endpoint_url(&self.base_url, true)?;
+        let _ = soli_lume_core::http::validate_endpoint_url(&self.base_url, true)?;
 
-        let resp = dramaxis_core::http::send_with_retry(
+        let resp = soli_lume_core::http::send_with_retry(
             || {
                 self.client
                     .post(&self.base_url)
@@ -152,7 +152,7 @@ impl LlmProvider for OpenAiCompatible {
             2,
         )
         .await
-        .map_err(|e| DramaxisError::Llm {
+        .map_err(|e| SoliLumeError::Llm {
             provider: self.kind,
             message: format!("request send failed: {e}"),
         })?;
@@ -160,7 +160,7 @@ impl LlmProvider for OpenAiCompatible {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
-            return Err(DramaxisError::Llm {
+            return Err(SoliLumeError::Llm {
                 provider: self.kind,
                 message: format!("HTTP {status}: {body}"),
             });
@@ -187,7 +187,7 @@ impl LlmProvider for OpenAiCompatible {
             usage: Option<Usage>,
         }
 
-        let api: ApiResp = resp.json().await.map_err(|e| DramaxisError::Llm {
+        let api: ApiResp = resp.json().await.map_err(|e| SoliLumeError::Llm {
             provider: self.kind,
             message: format!("response json parse failed: {e}"),
         })?;
@@ -229,7 +229,7 @@ impl ClaudeProvider {
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -244,7 +244,7 @@ impl LlmProvider for ClaudeProvider {
         "claude-sonnet-5-5"
     }
 
-    async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse> {
+    async fn chat(&self, req: &LlmRequest) -> SoliLumeResult<LlmResponse> {
         let start = std::time::Instant::now();
 
         let body = serde_json::json!({
@@ -265,7 +265,7 @@ impl LlmProvider for ClaudeProvider {
             .json(&body)
             .send()
             .await
-            .map_err(|e| DramaxisError::Llm {
+            .map_err(|e| SoliLumeError::Llm {
                 provider: LlmProviderKind::Claude,
                 message: format!("request send failed: {e}"),
             })?;
@@ -273,7 +273,7 @@ impl LlmProvider for ClaudeProvider {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
-            return Err(DramaxisError::Llm {
+            return Err(SoliLumeError::Llm {
                 provider: LlmProviderKind::Claude,
                 message: format!("HTTP {status}: {body}"),
             });
@@ -300,7 +300,7 @@ impl LlmProvider for ClaudeProvider {
             usage: Option<ClaudeUsage>,
         }
 
-        let api: ApiResp = resp.json().await.map_err(|e| DramaxisError::Llm {
+        let api: ApiResp = resp.json().await.map_err(|e| SoliLumeError::Llm {
             provider: LlmProviderKind::Claude,
             message: format!("response json parse failed: {e}"),
         })?;
@@ -344,7 +344,7 @@ impl GeminiProvider {
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -359,7 +359,7 @@ impl LlmProvider for GeminiProvider {
         "gemini-3.8-flash"
     }
 
-    async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse> {
+    async fn chat(&self, req: &LlmRequest) -> SoliLumeResult<LlmResponse> {
         let start = std::time::Instant::now();
 
         let model = req
@@ -395,7 +395,7 @@ impl LlmProvider for GeminiProvider {
             .json(&body)
             .send()
             .await
-            .map_err(|e| DramaxisError::Llm {
+            .map_err(|e| SoliLumeError::Llm {
                 provider: LlmProviderKind::Gemini,
                 message: format!("request send failed: {e}"),
             })?;
@@ -403,7 +403,7 @@ impl LlmProvider for GeminiProvider {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
-            return Err(DramaxisError::Llm {
+            return Err(SoliLumeError::Llm {
                 provider: LlmProviderKind::Gemini,
                 message: format!("HTTP {status}: {body}"),
             });
@@ -437,7 +437,7 @@ impl LlmProvider for GeminiProvider {
             usage_metadata: Option<UsageMetadata>,
         }
 
-        let api: ApiResp = resp.json().await.map_err(|e| DramaxisError::Llm {
+        let api: ApiResp = resp.json().await.map_err(|e| SoliLumeError::Llm {
             provider: LlmProviderKind::Gemini,
             message: format!("response json parse failed: {e}"),
         })?;
@@ -612,12 +612,57 @@ pub fn factory_custom(
 // LlmManager — 故障切换链
 // ════════════════════════════════════════════════════════════════════════
 
+const MAX_LLM_CACHE_ENTRIES: usize = 128;
+
+#[derive(Default)]
+struct LlmCache {
+    entries: std::collections::HashMap<u64, LlmResponse>,
+    order: std::collections::VecDeque<u64>,
+}
+
+impl LlmCache {
+    fn get(&self, key: &u64) -> Option<&LlmResponse> {
+        self.entries.get(key)
+    }
+
+    fn insert(&mut self, key: u64, value: LlmResponse) {
+        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.entries.entry(key) {
+            entry.insert(value);
+            return;
+        }
+        while self.entries.len() >= MAX_LLM_CACHE_ENTRIES {
+            if let Some(oldest) = self.order.pop_front() {
+                self.entries.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        self.order.push_back(key);
+        self.entries.insert(key, value);
+    }
+}
+
+fn compute_cache_key(req: &LlmRequest) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    req.system.hash(&mut hasher);
+    req.user.hash(&mut hasher);
+    req.model.hash(&mut hasher);
+    req.temperature.map(f32::to_bits).hash(&mut hasher);
+    req.max_tokens.hash(&mut hasher);
+    req.images_base64.len().hash(&mut hasher);
+    for img in &req.images_base64 {
+        img.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// 多个 provider 链式调用,失败 fallback 至下一个。
 ///
 /// 设计: 顺序尝试 `chain` 中的 provider,第一个成功的返回;全部失败返回最后一次错误。
 pub struct LlmManager {
     chain: Vec<Box<dyn LlmProvider>>,
-    cache: std::sync::Arc<tokio::sync::RwLock<std::collections::HashMap<String, LlmResponse>>>,
+    cache: std::sync::Arc<tokio::sync::RwLock<LlmCache>>,
 }
 
 impl std::fmt::Debug for LlmManager {
@@ -631,21 +676,21 @@ impl LlmManager {
     pub fn new(chain: Vec<Box<dyn LlmProvider>>) -> Self {
         Self {
             chain,
-            cache: std::sync::Arc::new(tokio::sync::RwLock::new(std::collections::HashMap::new())),
+            cache: std::sync::Arc::new(tokio::sync::RwLock::new(LlmCache::default())),
         }
     }
 
     /// 顺序尝试所有 provider,直到有成功响应 (包含 Prompt 缓存与容灾降级)。
-    pub async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse> {
+    pub async fn chat(&self, req: &LlmRequest) -> SoliLumeResult<LlmResponse> {
         if self.chain.is_empty() {
-            return Err(DramaxisError::Llm {
+            return Err(SoliLumeError::Llm {
                 provider: LlmProviderKind::OpenAi, // 占位
                 message: "no LLM provider configured".into(),
             });
         }
 
-        // 检查 Prompt 语义缓存
-        let cache_key = format!("{}:{}:{:?}", req.system, req.user, req.model);
+        // 检查 Prompt + 多模态图像语义缓存
+        let cache_key = compute_cache_key(req);
         {
             let cache_read = self.cache.read().await;
             if let Some(cached) = cache_read.get(&cache_key) {
@@ -657,7 +702,7 @@ impl LlmManager {
             }
         }
 
-        let mut last_err: Option<DramaxisError> = None;
+        let mut last_err: Option<SoliLumeError> = None;
         for provider in &self.chain {
             match provider.chat(req).await {
                 Ok(resp) => {
@@ -688,7 +733,7 @@ impl LlmManager {
         }
 
         Err(last_err.unwrap_or_else(|| {
-            DramaxisError::Other("LlmManager: chain empty after iteration".into())
+            SoliLumeError::Other("LlmManager: chain empty after iteration".into())
         }))
     }
 }
@@ -778,5 +823,25 @@ mod tests {
             })
             .await;
         assert!(r.is_err());
+    }
+
+    #[test]
+    fn cache_key_distinguishes_images_and_temperature() {
+        let base = LlmRequest {
+            system: "sys".into(),
+            user: "usr".into(),
+            model: Some("gpt-6-astra".into()),
+            max_tokens: Some(512),
+            temperature: Some(0.2),
+            stream: false,
+            images_base64: vec!["imgA".into()],
+        };
+        let mut diff_img = base.clone();
+        diff_img.images_base64 = vec!["imgB".into()];
+        let mut diff_temp = base.clone();
+        diff_temp.temperature = Some(0.8);
+
+        assert_ne!(compute_cache_key(&base), compute_cache_key(&diff_img));
+        assert_ne!(compute_cache_key(&base), compute_cache_key(&diff_temp));
     }
 }

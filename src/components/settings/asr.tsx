@@ -1,13 +1,13 @@
 /**
- * dramaxis v1.3.0 · 设置中心 · ASR 语音识别引擎配置区 (AsrSection)
+ * soli-lume v1.3.0 · 设置中心 · ASR 语音识别引擎配置区 (AsrSection)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { useState } from "react";
-import { settingsIpc, type AsrTestResult, type ConfigSnapshot } from "@dramaxis/ipc";
-import { Card } from "@dramaxis/ui";
+import { settingsIpc, type AsrTestResult, type ConfigSnapshot } from "@soli-lume/ipc";
+import { Card } from "@soli-lume/ui";
 
 interface AsrSectionProps {
   form: ConfigSnapshot;

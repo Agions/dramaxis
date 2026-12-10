@@ -1,11 +1,11 @@
 /**
- * dramaxis v1.4.0 · export/index.tsx · 剪映原生工程草稿与多平台交付工坊
+ * soli-lume v1.4.0 · export/index.tsx · 剪映原生工程草稿与多平台交付工坊
  *
  * 状态与 IPC 编排已下沉至 `@hooks/export` (`useExportController`)，视图保持纯粹聚合。
  */
 
 import { memo } from "react";
-import type { ProjectRecord } from "@dramaxis/ipc";
+import type { ProjectRecord } from "@soli-lume/ipc";
 import { useExportController } from "@hooks/export";
 import { CapcutDraftCard } from "./draft";
 import { DedupMatrixCard } from "./master";
@@ -68,32 +68,10 @@ export const ExportStudioPanel = memo(function ExportStudioPanel(
         onToggleAdvancedDedup={() =>
           ctrl.setShowAdvancedDedup(!ctrl.showAdvancedDedup)
         }
-        enableSpeed={ctrl.enableSpeed}
-        onEnableSpeedChange={ctrl.setEnableSpeed}
-        speedRate={ctrl.speedRate}
-        onSpeedRateChange={ctrl.setSpeedRate}
-        enableMirror={ctrl.enableMirror}
-        onEnableMirrorChange={ctrl.setEnableMirror}
-        enableNoise={ctrl.enableNoise}
-        onEnableNoiseChange={ctrl.setEnableNoise}
-        noiseStrength={ctrl.noiseStrength}
-        onNoiseStrengthChange={ctrl.setNoiseStrength}
-        enableFpsDrift={ctrl.enableFpsDrift}
-        onEnableFpsDriftChange={ctrl.setEnableFpsDrift}
-        enablePitchShift={ctrl.enablePitchShift}
-        onEnablePitchShiftChange={ctrl.setEnablePitchShift}
-        pitchShiftRate={ctrl.pitchShiftRate}
-        onPitchShiftRateChange={ctrl.setPitchShiftRate}
-        enableBgmReverb={ctrl.enableBgmReverb}
-        onEnableBgmReverbChange={ctrl.setEnableBgmReverb}
-        enableMetadataScrub={ctrl.enableMetadataScrub}
-        onEnableMetadataScrubChange={ctrl.setEnableMetadataScrub}
+        mastering={ctrl.mastering}
+        onPatchMastering={ctrl.patchMastering}
         subtitleMaskMode={ctrl.subtitleMaskMode}
         onSubtitleMaskModeChange={ctrl.setSubtitleMaskMode}
-        enableDynamicKenBurns={ctrl.enableDynamicKenBurns}
-        onEnableDynamicKenBurnsChange={ctrl.setEnableDynamicKenBurns}
-        aiComplianceBadge={ctrl.aiComplianceBadge}
-        onAiComplianceBadgeChange={ctrl.setAiComplianceBadge}
         preflightReport={ctrl.preflightReport}
         isEvaluatingPreflight={ctrl.isEvaluatingPreflight}
         onRunPreflight={ctrl.handleRunPreflight}
@@ -117,7 +95,7 @@ export const ExportStudioPanel = memo(function ExportStudioPanel(
         onOpenVideoFolder={ctrl.handleOpenVideoFolder}
       />
 
-      {/* 专业 NLE 交接 (FCPXML 1.10) 与创作者资产模板包 (.dramaxis-pack) */}
+      {/* 专业 NLE 交接 (FCPXML 1.10) 与创作者资产模板包 (.soli-lume-pack) */}
       <ProExportCard
         isExportingFcpxml={ctrl.isExportingFcpxml}
         exportedFcpxmlPath={ctrl.exportedFcpxmlPath}

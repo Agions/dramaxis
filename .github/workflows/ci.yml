@@ -67,7 +67,7 @@ jobs:
       - name: Vitest Coverage Gate
         run: pnpm exec vitest run --coverage
       - name: Vite Build Check
-        run: pnpm build
+        run: pnpm exec vite build
 
   # ── Docs Integrity Check ──────────────────────────────
   docs-check:

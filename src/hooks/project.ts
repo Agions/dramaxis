@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · 当前项目生命周期 Hook
+ * soli-lume v1.4.0 · 当前项目生命周期 Hook
  *
  * 后端命令:
  * - open(path)    → projectIpc.load(path)      → ProjectRecord + hydrateFromProject
@@ -10,8 +10,8 @@
 
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { agentIpc, projectIpc, type Project, type ProjectRecord } from "@dramaxis/ipc";
-import { useProjectStore, useWorkshopStore } from "@dramaxis/core";
+import { agentIpc, projectIpc, type Project, type ProjectRecord } from "@soli-lume/ipc";
+import { useProjectStore, useWorkshopStore } from "@soli-lume/core";
 
 const QUERY_KEYS_CURRENT_PROJECT = [["current-project"]] as const;
 
@@ -24,6 +24,7 @@ export interface UseProjectReturn {
   open: (path: string) => Promise<void>;
   save: () => Promise<void>;
   saveAs: (path: string) => Promise<void>;
+  rename: (nextName: string) => Promise<void>;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
   close: () => Promise<void>;
@@ -48,8 +49,7 @@ export function useProject(): UseProjectReturn {
     (project: Project, path?: string) => {
       const rec = { path: path ?? currentPath ?? "", project };
       qc.setQueryData(["current-project"], rec);
-      void qc.invalidateQueries({ queryKey: ["assets-recent"] });
-      void qc.invalidateQueries({ queryKey: ["home-recent-projects"] });
+      void qc.invalidateQueries({ queryKey: ["recent-projects"] });
     },
     [qc, currentPath],
   );
@@ -153,6 +153,40 @@ export function useProject(): UseProjectReturn {
     [current, setCurrentPath, syncCurrentToCache],
   );
 
+  const rename = useCallback(
+    async (nextName: string) => {
+      const trimmed = nextName.trim();
+      if (!trimmed) return;
+      const cached = qc.getQueryData<ProjectRecord>(["current-project"]);
+      const active = current ?? cached?.project;
+      const activePath = currentPath ?? cached?.path;
+      if (!active) {
+        const rec = await createBlank();
+        const updated: Project = {
+          ...rec.project,
+          name: trimmed,
+          updated_at: new Date().toISOString(),
+        };
+        setCurrent(updated);
+        syncCurrentToCache(updated, rec.path);
+        await projectIpc.save(rec.path, updated);
+        return;
+      }
+      if (active.name === trimmed) return;
+      const updated: Project = {
+        ...active,
+        name: trimmed,
+        updated_at: new Date().toISOString(),
+      };
+      setCurrent(updated);
+      syncCurrentToCache(updated, activePath);
+      if (activePath) {
+        await projectIpc.save(activePath, updated);
+      }
+    },
+    [createBlank, current, currentPath, qc, setCurrent, syncCurrentToCache],
+  );
+
   const undo = useCallback(async () => {
     if (!currentPath || !current) return;
     setLoading(true);
@@ -212,6 +246,7 @@ export function useProject(): UseProjectReturn {
     open,
     save,
     saveAs,
+    rename,
     undo,
     redo,
     close,

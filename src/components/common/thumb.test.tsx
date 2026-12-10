@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · ThumbnailImage 组件单测
+ * soli-lume v1.1.0 · ThumbnailImage 组件单测
  *
  * 状态机:
  * - 挂载 → "loading" (显示 "生成缩略图...")
@@ -10,15 +10,15 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import { thumbnailCache } from "@dramaxis/ui";
+import { thumbnailCache } from "@soli-lume/ui";
 import { ThumbnailImage } from "./thumb";
 
 // ─── mocks ─────────────────────────────────────────────────────────
 const thumbnailMock = vi.fn();
-vi.mock("@hooks/assets", () => ({
-  useAssets: () => ({
-    thumbnail: thumbnailMock,
-  }),
+vi.mock("@soli-lume/ipc", () => ({
+  assetsIpc: {
+    thumbnail: (...args: unknown[]) => thumbnailMock(...args),
+  },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (p: string) => `tauri://localhost/${p}`,

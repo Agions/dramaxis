@@ -1,11 +1,11 @@
 //! 音轨抽取与字幕辅助工具 (Audio Extraction & Subtitle Helper)
 
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 use std::path::Path;
 
 impl crate::ffmpeg::Ffmpeg {
     /// 抽取音轨 → wav (16k 单声道, TTS 参考音频标准格式)
-    pub async fn extract_audio(&self, input: &Path, output: &Path) -> DramaxisResult<()> {
+    pub async fn extract_audio(&self, input: &Path, output: &Path) -> SoliLumeResult<()> {
         self.run_encode(
             &[
                 "-i",
@@ -27,11 +27,11 @@ impl crate::ffmpeg::Ffmpeg {
 
 /// SRT 字幕生成 helper: (start, end, text) → SRT 文本
 pub fn build_srt(entries: &[(f64, f64, String)]) -> String {
-    let track = dramaxis_subtitle::SubtitleTrack {
+    let track = soli_lume_subtitle::SubtitleTrack {
         entries: entries
             .iter()
             .enumerate()
-            .map(|(i, (start, end, text))| dramaxis_subtitle::SubtitleEntry {
+            .map(|(i, (start, end, text))| soli_lume_subtitle::SubtitleEntry {
                 index: (i + 1) as u32,
                 start_ms: (start.max(0.0) * 1000.0).round() as u64,
                 end_ms: (end.max(0.0) * 1000.0).round() as u64,
@@ -39,8 +39,8 @@ pub fn build_srt(entries: &[(f64, f64, String)]) -> String {
                 emotion_tag: None,
             })
             .collect(),
-        format: dramaxis_subtitle::SubtitleFormat::Srt,
+        format: soli_lume_subtitle::SubtitleFormat::Srt,
         language: "zh".into(),
     };
-    dramaxis_subtitle::formats::to_srt(&track).unwrap_or_default()
+    soli_lume_subtitle::formats::to_srt(&track).unwrap_or_default()
 }

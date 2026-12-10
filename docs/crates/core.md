@@ -1,12 +1,12 @@
-# dramaxis-core · 统一核心领域模型与系统上下文
+# soli-lume-core · 统一核心领域模型与系统上下文
 
-`dramaxis-core` 是整个 Dramaxis 桌面引擎的底层基石，承载全局统一的领域实体建模 (`domain.rs`)、服务依赖注入容器 (`container.rs`)、全局应用上下文 (`context.rs`)、强类型统一错误体系 (`error.rs`) 与结构化追踪日志基础设施。
+`soli-lume-core` 是整个 soli-lume 桌面引擎的底层基石，承载全局统一的领域实体建模 (`domain.rs`)、服务依赖注入容器 (`container.rs`)、全局应用上下文 (`context.rs`)、强类型统一错误体系 (`error.rs`) 与结构化追踪日志基础设施。
 
 ---
 
 ## 1. 核心领域实体与多轨建模 (`domain.rs`)
 
-所有核心实体均实现 `Serialize`, `Deserialize`, `Clone`，通过 `kebab-case` 与 `camelCase` 保持与前端 `@dramaxis/ipc` 单源强类型双向对齐：
+所有核心实体均实现 `Serialize`, `Deserialize`, `Clone`，通过 `kebab-case` 与 `camelCase` 保持与前端 `@soli-lume/ipc` 单源强类型双向对齐：
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -64,11 +64,11 @@ pub enum StrategyLabel {
 
 ## 2. 线程安全依赖注入容器 (`AppContext`)
 
-为了防止各功能模块间形成强耦合网状调用，`dramaxis-core` 提供了轻量级依赖注入 (DI) 容器 `ServiceContainer` 与统一状态柄 `AppContext`。所有基础设施服务（如配置、存储、自更新）均以线程安全单例注册，支持异步延迟加载：
+为了防止各功能模块间形成强耦合网状调用，`soli-lume-core` 提供了轻量级依赖注入 (DI) 容器 `ServiceContainer` 与统一状态柄 `AppContext`。所有基础设施服务（如配置、存储、自更新）均以线程安全单例注册，支持异步延迟加载：
 
 ```rust
-use dramaxis_core::container::ServiceContainer;
-use dramaxis_core::services::{ConfigService, ProjectService, StorageService};
+use soli_lume_core::container::ServiceContainer;
+use soli_lume_core::services::{ConfigService, ProjectService, StorageService};
 use std::sync::Arc;
 
 // 在 Tauri Setup 阶段构建上下文单例
@@ -87,12 +87,12 @@ let snapshot = config_svc.snapshot().await;
 
 ## 3. 统一错误处理体系 (`error.rs`)
 
-`dramaxis-core` 定义了系统唯一的顶层错误枚举 `DramaxisError`，涵盖全链路可能发生的算子失败与外部 I/O 异常，并精准携带故障来源与上下文，杜绝无意义的模糊抛错：
+`soli-lume-core` 定义了系统唯一的顶层错误枚举 `SoliLumeError`，涵盖全链路可能发生的算子失败与外部 I/O 异常，并精准携带故障来源与上下文，杜绝无意义的模糊抛错：
 
 ```rust
 #[derive(thiserror::Error, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
-pub enum DramaxisError {
+pub enum SoliLumeError {
     #[error("大语言模型调用异常 ({provider:?}): {message}")]
     Llm {
         provider: LlmProviderKind,

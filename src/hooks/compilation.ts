@@ -5,7 +5,7 @@ import {
   type EdlArtifact,
   type EpisodeShotRef,
   type EpisodeSource,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { toast } from "sonner";
 
 export function useCompilationWorkflow() {

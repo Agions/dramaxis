@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 零样本克隆参考音频卡片 (CloneReferenceCard)
+ * soli-lume v1.1.0 · 零样本克隆参考音频卡片 (CloneReferenceCard)
  *
  * 核心功能:
  * - 5~10 秒干声参考音频选取与路径展示
@@ -8,7 +8,8 @@
 
 import { memo } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { IconWave } from "@dramaxis/ui";
+import { IconWave } from "@soli-lume/ui";
+import { basename } from "@soli-lume/utils";
 import { toast } from "sonner";
 
 interface CloneReferenceCardProps {
@@ -34,7 +35,7 @@ export const CloneReferenceCard = memo(function CloneReferenceCard({
       if (selected) {
         const path = Array.isArray(selected) ? selected[0] : selected;
         onRefAudioPathChange(path ?? null);
-        toast.success(`已载入参考音频: ${String(path).split(/[/\\]/).pop()}`);
+        toast.success(`已载入参考音频: ${basename(String(path))}`);
       }
     } catch {
       toast.error("选择音频失败");
@@ -49,7 +50,7 @@ export const CloneReferenceCard = memo(function CloneReferenceCard({
       </div>
       <p className="text-[10.5px] text-text-secondary truncate">
         {refAudioPath
-          ? `已选: ${refAudioPath.split(/[/\\]/).pop()}`
+          ? `已选: ${basename(refAudioPath)}`
           : "导入一段 5~10 秒的主角无杂音干声音频"}
       </p>
       <button

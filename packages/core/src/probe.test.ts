@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 素材 probe 转换 纯函数单测
+ * soli-lume v1.1.0 · 素材 probe 转换 纯函数单测
  *
  * 覆盖:
  * - pathToMediaFileEmpty: path 保留 / 默认值正确 / ISO 时间戳
@@ -8,9 +8,9 @@
  * - formatBytes: B/KB/MB/GB / 0 / 负数 / NaN / Infinity / 边界四舍五入
  */
 import { describe, expect, it } from "vitest";
-import { applyProbe, basename, pathToMediaFileEmpty } from "./probe";
-import { formatBytes } from "./bytes";
-import type { FfmpegProbe, MediaFile } from "@dramaxis/ipc";
+import { applyProbe, pathToMediaFileEmpty } from "./probe";
+import { basename, formatBytes } from "@soli-lume/utils";
+import type { FfmpegProbe, MediaFile } from "@soli-lume/ipc";
 
 describe("pathToMediaFileEmpty", () => {
   it("保留 path,其他字段填默认值", () => {

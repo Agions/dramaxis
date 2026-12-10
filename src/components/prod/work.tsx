@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · 单视频 6-Agent 中心创作舞台 (ProductionWorkspace)
+ * soli-lume v1.4.0 · 单视频 6-Agent 中心创作舞台 (ProductionWorkspace)
  *
  * 核心定位 (P0-1):
  * - 默认聚焦「单视频生产主干」：顶部常驻大画幅 CinemaMonitor 实时监看台 + 下方 SceneScriptStrip 分镜/字幕联动卡片流
@@ -11,16 +11,16 @@ import { memo, useCallback, useMemo, useState, useEffect } from "react";
 import { CinemaMonitor, type SubtitleStylePreset } from "@components/prod/monitor";
 import { CompilationStoryboard } from "@components/prod/compilation";
 import { SceneScriptStrip } from "@components/prod/strip";
-import { usePlaybackStore, useWorkshopStore } from "@dramaxis/core";
-import type { EpisodeSource, MediaFile } from "@dramaxis/ipc";
+import { usePlaybackStore, useWorkshopStore } from "@soli-lume/core";
+import { basename } from "@soli-lume/utils";
+import type { EpisodeSource, MediaFile } from "@soli-lume/ipc";
 import { useTimelineDerivedClips } from "@hooks/clips";
 import {
   Button,
   IconClapper,
   IconFilm,
-  IconLayers,
   IconPlus,
-} from "@dramaxis/ui";
+} from "@soli-lume/ui";
 
 interface ProductionWorkspaceProps {
   hasUploadedVideo: boolean;
@@ -28,11 +28,6 @@ interface ProductionWorkspaceProps {
   mediaDuration?: number;
   mediaFiles?: MediaFile[];
   onImportVideo: () => void;
-}
-
-function fileBasename(filePath: string): string {
-  const parts = filePath.split(/[/\\]/);
-  return parts[parts.length - 1] || filePath;
 }
 
 const ConnectedCinemaMonitor = memo(function ConnectedCinemaMonitor({
@@ -72,6 +67,8 @@ const ConnectedCinemaMonitor = memo(function ConnectedCinemaMonitor({
   const setIsPlaying = usePlaybackStore((s) => s.setIsPlaying);
   const togglePlay = usePlaybackStore((s) => s.togglePlay);
 
+  const handleEnded = useCallback(() => setIsPlaying(false), [setIsPlaying]);
+
   return (
     <div className="shrink-0 overflow-hidden rounded-2xl">
       <CinemaMonitor
@@ -93,7 +90,7 @@ const ConnectedCinemaMonitor = memo(function ConnectedCinemaMonitor({
         onImportVideo={onImportVideo}
         onTimeUpdate={setCurrentTime}
         onDurationChange={onDurationChange}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={handleEnded}
       />
     </div>
   );
@@ -136,8 +133,8 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
     hasUploadedVideo,
   });
 
-  // 默认常驻显示主监视台；支持收起或切换至实验性多集合集视图
-  const [stageMode, setStageMode] = useState<"single" | "compilation">("single");
+  // 默认常驻显示主监视台；导入多集视频时自动启用多集聚合编排
+  const isMultiEpisode = mediaFiles.length > 1;
   const [monitorVisible, setMonitorVisible] = useState<boolean>(true);
   const [excludedPaths, setExcludedPaths] = useState<Record<string, boolean>>(
     {},
@@ -150,7 +147,7 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
       .map((m, idx) => ({
         episodeId: `ep-${idx + 1}`,
         episodeIndex: idx + 1,
-        title: fileBasename(m.path),
+        title: basename(m.path),
         filePath: m.path,
         durationMs: Math.max(
           10_000,
@@ -184,7 +181,7 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
                 title={activeMedia.path}
                 className="max-w-[200px] truncate rounded-lg border border-border bg-surface-elevated px-2.5 py-0.5 text-[11px] font-semibold text-text-primary"
               >
-                {fileBasename(activeMedia.path)}
+                {basename(activeMedia.path)}
               </span>
               {activeMedia.resolution && (
                 <span className="hidden sm:inline-block rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-muted tabular-nums">
@@ -205,14 +202,16 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button
-            variant="secondary"
-            size="xs"
-            icon={<IconPlus size={12} />}
-            onClick={onImportVideo}
-          >
-            {hasUploadedVideo ? "追加/更换素材" : "导入视频素材"}
-          </Button>
+          {hasUploadedVideo && (
+            <Button
+              variant="secondary"
+              size="xs"
+              icon={<IconPlus size={12} />}
+              onClick={onImportVideo}
+            >
+              追加/更换素材
+            </Button>
+          )}
 
           <button
             type="button"
@@ -225,24 +224,6 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
           >
             <IconFilm size={12} />
             <span>{monitorVisible ? "收起监看台" : "显示监看台"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStageMode((m) => (m === "single" ? "compilation" : "single"))
-            }
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-              stageMode === "compilation"
-                ? "border-ai/45 bg-ai-muted text-ai"
-                : "border-border bg-surface-elevated text-text-secondary hover:text-text-primary"
-            }`}
-            title="切换至实验性多集聚合合集解说工作区"
-          >
-            <IconLayers size={12} />
-            <span>
-              {stageMode === "compilation" ? "返回单视频主干" : "实验: 多集合集"}
-            </span>
           </button>
         </div>
       </div>
@@ -267,9 +248,9 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
         />
       )}
 
-      {/* 下方视口：默认单视频分镜/字幕联动流；切入实验多集模式才显示多集池与合集面板 */}
+      {/* 下方视口：单集自动展示分镜/字幕联动流；导入多集时自动进入多集聚合编排 */}
       <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-3">
-        {stageMode === "single" ? (
+        {!isMultiEpisode ? (
           <SceneScriptStrip
             hasUploadedVideo={hasUploadedVideo}
             onImportVideo={onImportVideo}
@@ -294,7 +275,7 @@ export const ProductionWorkspace = memo(function ProductionWorkspace({
                           : "border-border bg-surface-elevated text-text-muted opacity-65"
                       }`}
                     >
-                      第 {idx + 1} 集 · {fileBasename(m.path)}
+                      第 {idx + 1} 集 · {basename(m.path)}
                     </button>
                   );
                 })}

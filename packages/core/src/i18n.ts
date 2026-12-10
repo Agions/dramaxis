@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 全量双语 (i18n) 字典与翻译函数
+ * soli-lume v1.1.0 · 全量双语 (i18n) 字典与翻译函数
  */
 
 export type Locale = "zh-CN" | "en-US";
@@ -12,11 +12,16 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "nav.assets": "项目资产库",
     "nav.settings": "大模型与引擎中心",
     "nav.help": "帮助中心",
+    "nav.rail.home": "工作台",
+    "nav.rail.production": "Agent 创作",
+    "nav.rail.assets": "资产库",
+    "nav.rail.settings": "设置",
+    "nav.rail.help": "帮助",
 
     // 顶栏
     "topbar.help": "帮助与支持",
-    "topbar.docs": "官方文档",
-    "topbar.about": "关于 Dramaxis",
+    "topbar.docs": "文档",
+    "topbar.about": "关于 soli-lume",
     "topbar.search_placeholder": "搜索全域命令与解说工程...",
     "topbar.search_title": "打开命令面板 ⌘K",
     "topbar.connected": "已连接",
@@ -33,7 +38,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "action.enter": "进入制作工作台 →",
 
     // 首页 Dashboard
-    "home.welcome_title": "Dramaxis 剧枢 · 电影级 AI 视频叙事与解说工作室",
+    "home.welcome_title": "soli-lume 剧枢 · 电影级 AI 视频叙事与解说工作室",
     "home.welcome_subtitle":
       "打造下一部爆款电影级短剧与影视解说作品 · Rust Native 多智能体协作引擎",
     "home.recent_title": "最近视频解说工程",
@@ -150,11 +155,16 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "nav.assets": "Assets Hub",
     "nav.settings": "LLM & Engine Center",
     "nav.help": "Help Center",
+    "nav.rail.home": "Home",
+    "nav.rail.production": "Studio",
+    "nav.rail.assets": "Assets",
+    "nav.rail.settings": "Settings",
+    "nav.rail.help": "Help",
 
     // TopBar
     "topbar.help": "Help & Support",
     "topbar.docs": "Documentation",
-    "topbar.about": "About Dramaxis",
+    "topbar.about": "About soli-lume",
     "topbar.search_placeholder": "Search commands & projects...",
     "topbar.search_title": "Open Command Palette ⌘K",
     "topbar.connected": "Connected",
@@ -171,7 +181,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "action.enter": "Enter Workbench →",
 
     // Home Dashboard
-    "home.welcome_title": "Dramaxis AI Narrative Video Studio",
+    "home.welcome_title": "soli-lume AI Narrative Video Studio",
     "home.welcome_subtitle":
       "Create cinematic short drama monologues & video commentary with automated 7-step pipeline",
     "home.recent_title": "Recent Video Projects",

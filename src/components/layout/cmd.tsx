@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · ⌘K 全局命令面板 (M4)
+ * soli-lume v1.3.0 · ⌘K 全局命令面板 (M4)
  *
  * - 使用 cmdk 作为命令面板核心 (已在 deps)
  * - 4 个分类:
@@ -11,7 +11,7 @@
  * - 视觉:遮罩 + 居中 modal + 渐变描边 + 命令行风格光标
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -20,9 +20,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { useUiStore, useThemeStore } from "@dramaxis/core";
-import { agentIpc, updateIpc, projectIpc, type MediaFile } from "@dramaxis/ipc";
-import { useProjectStore, useWorkshopStore } from "@dramaxis/core";
+import { useUiStore, useThemeStore } from "@soli-lume/core";
+import {
+  agentIpc,
+  assetsIpc,
+  updateIpc,
+  projectIpc,
+  type MediaFile,
+} from "@soli-lume/ipc";
+import {
+  useProjectStore,
+  useWorkshopStore,
+  applyProbe,
+  pathToMediaFileEmpty,
+} from "@soli-lume/core";
 
 interface ActionItem {
   id: string;
@@ -45,12 +56,11 @@ export function CommandPalette() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const setCurrentRecord = useProjectStore((s) => s.setCurrentRecord);
-  const resetProjectState = useWorkshopStore((s) => s.resetProjectState);
   const hydrateFromProject = useWorkshopStore((s) => s.hydrateFromProject);
 
   // recent projects (for dynamic group)
   const { data: recents } = useQuery<string[]>({
-    queryKey: ["assets-recent"],
+    queryKey: ["recent-projects"],
     queryFn: projectIpc.listRecent,
     enabled: open,
   });
@@ -91,20 +101,45 @@ export function CommandPalette() {
       });
       if (!selected) return;
       const paths = Array.isArray(selected) ? selected : [selected];
-      const mfs: MediaFile[] = paths.map((p) => ({
-        path: p,
-        duration_seconds: 0,
-        resolution: null,
-        codec: null,
-        file_size_bytes: 0,
-        import_time: new Date().toISOString(),
-      }));
-      qc.setQueryData(["assets-pending-media"], (old: MediaFile[] = []) => [
-        ...old,
-        ...mfs,
-      ]);
-      toast.success(`已暂存 ${mfs.length} 个文件`, {
-        description: "前往项目管理页查看",
+      if (paths.length === 0) return;
+
+      const storeState = useProjectStore.getState();
+      let proj = storeState.current;
+      let path = storeState.currentPath;
+
+      if (!proj || !path) {
+        const recentsList = await projectIpc.listRecent();
+        if (recentsList && recentsList.length > 0 && recentsList[0]) {
+          const rec = await projectIpc.load(recentsList[0]);
+          proj = rec.project;
+          path = rec.path;
+        } else {
+          const rec = await projectIpc.createBlank();
+          proj = rec.project;
+          path = rec.path;
+          void qc.invalidateQueries({ queryKey: ["recent-projects"] });
+        }
+        setCurrentRecord(path, proj);
+        hydrateFromProject(proj);
+      }
+
+      const added: MediaFile[] = [];
+      for (const p of paths) {
+        let mf = pathToMediaFileEmpty(p);
+        try {
+          const probeRes = await assetsIpc.metadata(p);
+          mf = applyProbe(mf, probeRes);
+        } catch {
+          // probe 失败不阻塞导入
+        }
+        proj = await projectIpc.addMedia(path, proj, mf);
+        added.push(mf);
+      }
+
+      setCurrentRecord(path, proj);
+      qc.setQueryData(["current-project"], { path, project: proj });
+      toast.success(`已导入 ${added.length} 个素材至当前工程`, {
+        description: "前往资产库或创作台查看",
       });
     } catch (e) {
       toast.error("导入失败", {
@@ -119,8 +154,8 @@ export function CommandPalette() {
       const rec = await projectIpc.createBlank();
       qc.setQueryData(["current-project"], rec);
       setCurrentRecord(rec.path, rec.project);
-      resetProjectState();
-      void qc.invalidateQueries({ queryKey: ["assets-recent"] });
+      hydrateFromProject(rec.project);
+      void qc.invalidateQueries({ queryKey: ["recent-projects"] });
       toast.success(`已创建空白项目 ${rec.project.name ?? rec.path}`);
       navigateTo("/prod");
     } catch (e) {

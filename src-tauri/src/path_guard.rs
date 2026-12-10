@@ -1,22 +1,22 @@
-//! dramaxis src-tauri · 统一路径安全边界守卫与 Tauri AssetProtocol 动态授权 (P1-4)
+//! soli-lume src-tauri · 统一路径安全边界守卫与 Tauri AssetProtocol 动态授权 (P1-4)
 
 use std::path::{Component, Path, PathBuf};
 
-use dramaxis_core::error::DramaxisError;
+use soli_lume_core::error::SoliLumeError;
 use tauri::Manager;
 
 /// 检查路径中是否包含可疑字符或 `..` 目录穿越段
-fn reject_traversal_and_control(path: &Path) -> Result<(), DramaxisError> {
+fn reject_traversal_and_control(path: &Path) -> Result<(), SoliLumeError> {
     let raw = path.to_string_lossy();
     if raw.trim().is_empty() {
-        return Err(DramaxisError::InvalidInput("路径不能为空".into()));
+        return Err(SoliLumeError::InvalidInput("路径不能为空".into()));
     }
     if raw.chars().any(|c| c == '\0' || c.is_control()) {
-        return Err(DramaxisError::InvalidInput("路径包含非法控制字符".into()));
+        return Err(SoliLumeError::InvalidInput("路径包含非法控制字符".into()));
     }
     for comp in path.components() {
         if matches!(comp, Component::ParentDir) {
-            return Err(DramaxisError::InvalidInput(format!(
+            return Err(SoliLumeError::InvalidInput(format!(
                 "安全策略拒绝包含 `..` 穿越段的路径: {raw}"
             )));
         }
@@ -87,25 +87,25 @@ fn is_forbidden_system_or_secret_path(canon: &Path) -> bool {
 }
 
 /// 校验并规范化可读媒体/工程文件输入路径
-pub fn ensure_readable_file(path: &Path) -> Result<PathBuf, DramaxisError> {
+pub fn ensure_readable_file(path: &Path) -> Result<PathBuf, SoliLumeError> {
     reject_traversal_and_control(path)?;
     if !path.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "目标文件不存在: {}",
             path.display()
         )));
     }
     let canon = path
         .canonicalize()
-        .map_err(|e| DramaxisError::Io(format!("规范化路径失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("规范化路径失败: {e}")))?;
     if !canon.is_file() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "目标路径不是有效文件: {}",
             canon.display()
         )));
     }
     if is_forbidden_system_or_secret_path(&canon) {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "安全策略拒绝访问受保护的系统或凭据路径: {}",
             canon.display()
         )));
@@ -114,25 +114,25 @@ pub fn ensure_readable_file(path: &Path) -> Result<PathBuf, DramaxisError> {
 }
 
 /// 校验并规范化可读目录路径
-pub fn ensure_readable_dir(path: &Path) -> Result<PathBuf, DramaxisError> {
+pub fn ensure_readable_dir(path: &Path) -> Result<PathBuf, SoliLumeError> {
     reject_traversal_and_control(path)?;
     if !path.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "目标目录不存在: {}",
             path.display()
         )));
     }
     let canon = path
         .canonicalize()
-        .map_err(|e| DramaxisError::Io(format!("规范化目录路径失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("规范化目录路径失败: {e}")))?;
     if !canon.is_dir() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "目标路径不是有效目录: {}",
             canon.display()
         )));
     }
     if is_forbidden_system_or_secret_path(&canon) {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "安全策略拒绝扫描系统受保护目录: {}",
             canon.display()
         )));
@@ -141,7 +141,7 @@ pub fn ensure_readable_dir(path: &Path) -> Result<PathBuf, DramaxisError> {
 }
 
 /// 校验可写导出/保存目标路径（拦截系统目录与符号链接穿越）
-pub fn ensure_writable_target(path: &Path) -> Result<PathBuf, DramaxisError> {
+pub fn ensure_writable_target(path: &Path) -> Result<PathBuf, SoliLumeError> {
     reject_traversal_and_control(path)?;
 
     // 寻找最近已存在的祖先目录进行规范化校验
@@ -160,7 +160,7 @@ pub fn ensure_writable_target(path: &Path) -> Result<PathBuf, DramaxisError> {
     let mut resolved = if probe.exists() {
         probe
             .canonicalize()
-            .map_err(|e| DramaxisError::Io(format!("校验输出祖先目录失败: {e}")))?
+            .map_err(|e| SoliLumeError::Io(format!("校验输出祖先目录失败: {e}")))?
     } else {
         path.to_path_buf()
     };
@@ -170,7 +170,7 @@ pub fn ensure_writable_target(path: &Path) -> Result<PathBuf, DramaxisError> {
     }
 
     if is_forbidden_system_or_secret_path(&resolved) {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "安全策略拒绝写入受保护的系统或凭据路径: {}",
             resolved.display()
         )));
@@ -196,7 +196,7 @@ pub fn allow_asset_dir(app: &tauri::AppHandle, dir: &Path, recursive: bool) {
 }
 
 /// 为工程内所有媒体文件、配音、配乐及环境音效统一授予 Webview `asset://` 读取权限
-pub fn authorize_project_media(app: &tauri::AppHandle, project: &dramaxis_core::domain::Project) {
+pub fn authorize_project_media(app: &tauri::AppHandle, project: &soli_lume_core::domain::Project) {
     for media in &project.media_files {
         allow_asset_file(app, &media.path);
     }
@@ -223,14 +223,14 @@ mod tests {
         assert!(ensure_writable_target(Path::new("")).is_err());
         assert!(ensure_writable_target(Path::new("/tmp/credentials.vault")).is_err());
 
-        let valid = ensure_writable_target(Path::new("/tmp/dramaxis_safe_out.mp4"));
+        let valid = ensure_writable_target(Path::new("/tmp/soli_lume_safe_out.mp4"));
         assert!(valid.is_ok());
     }
 
     #[test]
     fn ensures_readable_file_and_dir_boundaries() {
         let dir = std::env::temp_dir().join(format!(
-            "dramaxis_path_guard_{}",
+            "soli_lume_path_guard_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()

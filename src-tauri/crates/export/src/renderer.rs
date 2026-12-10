@@ -1,4 +1,4 @@
-//! dramaxis-export::renderer
+//! soli-lume-export::renderer
 //!
 //! 工业级音视频渲染中枢与矩阵裂变引擎。
 //! 负责：
@@ -11,9 +11,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use chrono::Utc;
-use dramaxis_core::error::{DramaxisError, DramaxisResult};
-use dramaxis_core::CancelToken;
-use dramaxis_detect::{Ffmpeg, FfmpegProbe, HardwareAccelerationKind};
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
+use soli_lume_core::CancelToken;
+use soli_lume_detect::{Ffmpeg, FfmpegProbe, HardwareAccelerationKind};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
@@ -228,10 +228,10 @@ pub async fn render_video_pipeline(
     subtitle_style: Option<&str>,
     output_file: &Path,
     on_progress: Option<Box<dyn Fn(f64) + Send + Sync>>,
-) -> DramaxisResult<(f64, u64)> {
+) -> SoliLumeResult<(f64, u64)> {
     let video_p = Path::new(video_path);
     if !video_p.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "视频素材源文件不存在: {video_path}"
         )));
     }
@@ -283,7 +283,7 @@ pub async fn render_video_pipeline_with_context(
     subtitle_style: Option<&str>,
     output_file: &Path,
     on_progress: Option<Box<dyn Fn(f64) + Send + Sync>>,
-) -> DramaxisResult<(f64, u64)> {
+) -> SoliLumeResult<(f64, u64)> {
     let total_duration = probe.duration_seconds.max(1.0);
 
     // 1. 目标分辨率与版式判断 (youtube-shorts 强制 9:16 竖屏)
@@ -302,23 +302,29 @@ pub async fn render_video_pipeline_with_context(
         let _ = tokio::fs::create_dir_all(parent).await;
     }
 
-    // 2. 字幕临时文件构建（使用 UUID 避免并发压制文件名冲突）
+    // 2. 字幕临时文件构建（复用 soli_lume_subtitle::formats::to_srt + UUID 避免并发冲突）
     let temp_srt = if !subtitles.is_empty() {
         let srt_path =
-            std::env::temp_dir().join(format!("dramaxis_temp_sub_{}.srt", uuid::Uuid::new_v4()));
-        let mut srt_content = String::new();
-        for (idx, sub) in subtitles.iter().enumerate() {
-            let start_ms = (sub.start * 1000.0) as u64;
-            let end_ms = (sub.end * 1000.0) as u64;
-            srt_content.push_str(&format!(
-                "{}\n{} --> {}\n{}\n\n",
-                idx + 1,
-                format_srt_time(start_ms),
-                format_srt_time(end_ms),
-                sub.text
-            ));
+            std::env::temp_dir().join(format!("soli_lume_temp_sub_{}.srt", uuid::Uuid::new_v4()));
+        let entries: Vec<soli_lume_subtitle::SubtitleEntry> = subtitles
+            .iter()
+            .enumerate()
+            .map(|(idx, sub)| soli_lume_subtitle::SubtitleEntry {
+                index: (idx + 1) as u32,
+                start_ms: (sub.start * 1000.0) as u64,
+                end_ms: (sub.end * 1000.0) as u64,
+                text: sub.text.clone(),
+                emotion_tag: None,
+            })
+            .collect();
+        let track = soli_lume_subtitle::SubtitleTrack {
+            entries,
+            format: soli_lume_subtitle::SubtitleFormat::Srt,
+            language: "zh".into(),
+        };
+        if let Ok(srt_content) = soli_lume_subtitle::formats::to_srt(&track) {
+            let _ = tokio::fs::write(&srt_path, srt_content).await;
         }
-        let _ = tokio::fs::write(&srt_path, srt_content).await;
         Some(srt_path)
     } else {
         None
@@ -547,7 +553,7 @@ pub async fn render_video_pipeline_with_context(
 
     // 8 维元数据擦除与随机编码器签名
     let meta_args =
-        dedup.build_metadata_args("Dramaxis Master", Utc::now().timestamp_micros() as u64);
+        dedup.build_metadata_args("soli-lume Master", Utc::now().timestamp_micros() as u64);
     args.extend(meta_args);
 
     // 5. 使用预探测硬件编码器参数 (GPU 加速优先)
@@ -593,7 +599,7 @@ pub async fn execute_batch_fission<F>(
     params: BatchFissionParams,
     output_dir: &Path,
     on_step_progress: F,
-) -> DramaxisResult<BatchFissionResult>
+) -> SoliLumeResult<BatchFissionResult>
 where
     F: Fn(u32, u32, f64, String),
 {
@@ -607,13 +613,13 @@ pub async fn execute_batch_fission_cancellable<F>(
     output_dir: &Path,
     cancel: &CancelToken,
     on_step_progress: F,
-) -> DramaxisResult<BatchFissionResult>
+) -> SoliLumeResult<BatchFissionResult>
 where
     F: Fn(u32, u32, f64, String),
 {
     let video_p = Path::new(&params.video_path);
     if !video_p.exists() {
-        return Err(DramaxisError::InvalidInput(format!(
+        return Err(SoliLumeError::InvalidInput(format!(
             "视频素材源文件不存在: {}",
             params.video_path
         )));
@@ -645,7 +651,7 @@ where
         format!("启动 {max_workers} 路并发矩阵裂变（共 {count} 份变体）..."),
     );
 
-    let mut join_set: JoinSet<DramaxisResult<FissionVariantResult>> = JoinSet::new();
+    let mut join_set: JoinSet<SoliLumeResult<FissionVariantResult>> = JoinSet::new();
     for (idx, variant) in variants.into_iter().enumerate() {
         let var_index = (idx + 1) as u32;
         let out_file = output_dir.join(format!("variant_{var_index:02}.mp4"));
@@ -660,9 +666,9 @@ where
             let _permit = sem_clone
                 .acquire_owned()
                 .await
-                .map_err(|_| DramaxisError::Pipeline("裂变并发信号量已关闭".into()))?;
+                .map_err(|_| SoliLumeError::Pipeline("裂变并发信号量已关闭".into()))?;
             if cancel_clone.is_cancelled() {
-                return Err(DramaxisError::Pipeline("批量裂变任务已取消".into()));
+                return Err(SoliLumeError::Pipeline("批量裂变任务已取消".into()));
             }
             let (_dur, size) = render_video_pipeline_with_context(
                 &ffmpeg_clone,
@@ -718,7 +724,7 @@ where
             }
             Err(join_err) => {
                 join_set.abort_all();
-                return Err(DramaxisError::Pipeline(format!(
+                return Err(SoliLumeError::Pipeline(format!(
                     "裂变工作协程异常退出: {join_err}"
                 )));
             }

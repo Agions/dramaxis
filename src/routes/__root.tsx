@@ -1,10 +1,10 @@
 /**
- * dramaxis v1.3.0 · 根路由 (M3.2 · 接 AppShell)
+ * soli-lume v1.3.0 · 根路由 (M3.2 · 接 AppShell)
  *
  * 整个应用统一布局:AppShell 已经包含 TopBar + Sidebar + 自带 Outlet。
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import {
@@ -15,8 +15,8 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { AppShell } from "@components/layout/shell";
-import { ErrorBoundary } from "@dramaxis/ui";
-import { useThemeStore } from "@dramaxis/core";
+import { ErrorBoundary } from "@soli-lume/ui";
+import { useThemeStore } from "@soli-lume/core";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -52,16 +52,17 @@ function RootLayout() {
         theme={theme === "light" ? "light" : "dark"}
         position="bottom-center"
         closeButton
-        visibleToasts={5}
+        visibleToasts={3}
         toastOptions={{
-          duration: 12000,
+          duration: 4500,
           classNames: {
             toast:
-              "!bg-surface !text-text-primary !border-2 !border-gold !rounded-2xl !px-6 !py-4 !shadow-[0_10px_36px_var(--color-gold-glow)] !backdrop-blur-2xl !text-xs !font-bold !mb-6",
-            title: "!text-sm !font-extrabold !text-text-primary",
-            description: "!text-xs !text-text-secondary !mt-1",
+              "!bg-surface/95 !text-text-primary !border !border-border-strong !rounded-xl !px-4 !py-3 !max-w-md !w-auto !mx-auto !items-center !shadow-xl !backdrop-blur-xl !text-xs !font-medium !mb-3",
+            title: "!text-xs !font-bold !text-text-primary !line-clamp-2",
+            description:
+              "!text-[11px] !text-text-secondary !mt-0.5 !line-clamp-2",
             closeButton:
-              "!bg-gold !text-zinc-950 !border-none hover:!scale-110 !transition-transform",
+              "!bg-surface-elevated !text-text-secondary !border !border-border hover:!text-gold !transition-colors",
           },
         }}
       />

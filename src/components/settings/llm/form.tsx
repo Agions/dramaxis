@@ -1,12 +1,12 @@
 /**
- * dramaxis v1.3.0 · LlmConfigForm
+ * soli-lume v1.3.0 · LlmConfigForm
  *
  * 模型详细参数配置卡片 (API Key / Model / Base URL / 连通性测试)
  */
 
 import { memo, useState } from "react";
-import { Card } from "@dramaxis/ui";
-import type { ConfigSnapshot, LlmTestResult } from "@dramaxis/ipc";
+import { Card } from "@soli-lume/ui";
+import type { ConfigSnapshot, LlmTestResult } from "@soli-lume/ipc";
 import type { LlmMeta } from "./opt";
 
 const QUICK_MODELS = [
@@ -161,7 +161,7 @@ export const LlmConfigForm = memo(function LlmConfigForm({
           placeholder={
             form.llm_provider === "custom"
               ? "如 https://api.siliconflow.cn/v1 或中转代理地址 (必填)"
-              : "留空使用官方默认地址 (如 https://api.openai.com/v1)"
+              : "留空使用默认地址 (如 https://api.openai.com/v1)"
           }
           className="w-full rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-xs font-mono text-text-primary focus:border-gold focus:outline-none"
         />
@@ -186,11 +186,10 @@ export const LlmConfigForm = memo(function LlmConfigForm({
         {testResult && (
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium ${
-                testResult.success
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium ${testResult.success
                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                   : "bg-red-500/10 text-red-400 border border-red-500/30"
-              }`}
+                }`}
             >
               <span>{testResult.success ? "✓" : "✗"}</span>
               <span>{testResult.latencyMs}ms</span>

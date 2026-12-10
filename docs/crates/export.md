@@ -1,6 +1,6 @@
-# dramaxis-export · 剪映原生草稿直出与多平台标准母带渲染
+# soli-lume-export · 剪映原生草稿直出与多平台标准母带渲染
 
-`dramaxis-export` 负责将组装好的 5 轨 `Timeline` 多媒体工程直出为剪映 PC 端 (CapCut / JianYing Pro) 原生工程草稿包 (`.draft`)，并提供基于 GPU 硬件加速（Apple VideoToolbox / NVIDIA NVENC / Intel QSV / VAAPI）的多平台标准母带压制、EBU R128 响度标准化、多画幅自适应以及多渠道差异化母带批处理能力。
+`soli-lume-export` 负责将组装好的 5 轨 `Timeline` 多媒体工程直出为剪映 PC 端 (CapCut / JianYing Pro) 原生工程草稿包 (`.draft`)，并提供基于 GPU 硬件加速（Apple VideoToolbox / NVIDIA NVENC / Intel QSV / VAAPI）的多平台标准母带压制、EBU R128 响度标准化、多画幅自适应以及多渠道差异化母带批处理能力。
 
 ---
 
@@ -26,7 +26,7 @@ com.lveditor.draft/<draft_id>/
 
 ```mermaid
 graph TD
-    ProjectSSOT[5 轨多媒体工程模型] --> MasterEngine[dramaxis-export 母带定制中枢]
+    ProjectSSOT[5 轨多媒体工程模型] --> MasterEngine[soli-lume-export 母带定制中枢]
 
     MasterEngine --> P1["抖音 / 快手 / 视频号 / TikTok (9:16 竖屏高斯模糊底衬)"]
     MasterEngine --> P2["B站 / YouTube / 院线大屏 (16:9 宽屏无损母带)"]
@@ -37,7 +37,7 @@ graph TD
     Enhancements --> Retiming[2. 帧率微变速与时间轴重映射]
     Enhancements --> FilmGrain[3. 电影级胶片颗粒质感 ISO 注入]
     Enhancements --> Reverb[4. 空间环绕立体声与微混响滤波]
-    Enhancements --> MetaWrap[5. Dramaxis Mastering Studio 工业元数据封装]
+    Enhancements --> MetaWrap[5. soli-lume Mastering Studio 工业元数据封装]
 ```
 
 ### 硬件加速压制与 EBU R128 响度归一化

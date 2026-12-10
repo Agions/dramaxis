@@ -1,6 +1,6 @@
 # 全量 Tauri IPC 指令契约字典 (Commands Dictionary)
 
-本文档汇总了 **Dramaxis (剧枢)** 前后端通信的全部 Tauri Command，按业务领域分类整理，列出命令名、入参及返回类型。前后端类型定义由 `pnpm gen:ipc` 自动同步至 `@dramaxis/ipc/src/types.gen.ts`，确保类型绝对安全与单一真相源。
+本文档汇总了 **soli-lume (剧枢)** 前后端通信的全部 Tauri Command，按业务领域分类整理，列出命令名、入参及返回类型。前后端类型定义由 `pnpm gen:ipc` 自动同步至 `@soli-lume/ipc/src/types.gen.ts`，确保类型绝对安全与单一真相源。
 
 ---
 
@@ -21,7 +21,7 @@
 | `project_create_blank` | 无 | `ProjectRecord` | 在应用工作区创建新的空白项目工程 |
 | `project_list_recent` | 无 | `string[]` | 获取本地最近打开的工程文件路径列表 |
 | `project_load` | `{ path: string }` | `ProjectRecord` | 从磁盘读取完整工程实体与 5 轨时间轴快照 |
-| `project_save` | `{ path: string, project: Project }` | `void` | 将工程实体原子化写入磁盘 `.dramaxis` 归档 |
+| `project_save` | `{ path: string, project: Project }` | `void` | 将工程实体原子化写入磁盘 `.soli-lume` 归档 |
 | `project_delete` | `{ path: string }` | `void` | 删除指定路径工程文件并移出最近列表 |
 | `project_add_media` | `{ path: string, project: Project, media: MediaFile }` | `Project` | 向指定工程追加素材文件并同步更新工程实体 |
 
@@ -50,24 +50,23 @@
 | `agent_get_dag_snapshot` | 无 | `DagSnapshot \| null` | 获取当前 DAG 调度快照、耗时与反思轮次 |
 | `agent_get_context` | 无 | `AgentContext \| null` | 获取当前活跃会话脱敏后的上下文与思考流快照 |
 | `agent_get_blackboard` | 无 | `Blackboard \| null` | 获取强类型版本化黑板总线快照 |
-| `agent_rollback_script` | `{ version: number }` | `boolean` | 将剧本文案与分镜回滚至指定历史版本 |
-| `agent_step` | `{ stepIdx: number }` | `BreakpointRequest \| null` | 执行单步智能体调度 (兼容旧版调用) |
+| `agent_rollback_script` | `{ projectId?: string, version: number }` | `boolean` | 将剧本文案与分镜回滚至指定历史版本 |
 | `script_generate` | `{ params: ScriptGenerateParams }` | `ScriptGenerateResult` | 直接调用指定的 LLM 网关生成分段独白剧本 |
 
 ---
 
-## 5. 语音合成、字幕与流水线编排 (`voice`, `subtitle`, `pipeline`, `video` · 8 个)
+## 5. 语音合成、字幕与流水线编排 (`voice`, `subtitle`, `pipeline`, `video`)
 
 | 命令名 (Command) | 入参 (Payload) | 返回值 (Result) | 语义说明 |
 | :--- | :--- | :--- | :--- |
 | `voice_preview` | `{ params: VoicePreviewParams }` | `VoicePreviewResult` | 快速合成单句解说台词并返回试听音频路径 |
 | `voice_synthesize` | `{ params: VoicePreviewParams, outputPath: string }` | `VoicePreviewResult` | 批量合成完整解说独白并重采样为 48kHz |
 | `subtitle_generate` | `{ params: SubtitleGenerateParams }` | `SubtitleGenerateResult` | 基于 FFmpeg silencedetect VAD 端点检测生成对齐字幕 |
-| `pipeline_step_defs` | 无 | `PipelineStepDef[]` | 获取 7 步基础流水线标准阶段定义列表 |
-| `pipeline_status` | 无 | `PipelineStatus` | 查询当前底层流水线运行状态与各步骤进度 |
-| `pipeline_start` | `{ project: Project, workdir?: string }` | `void` | 启动底层基础流水线 |
-| `pipeline_cancel` | 无 | `void` | 取消正在运行的合成流水线 (步边界生效) |
+| `compose_align_script_with_scenes` | `{ scriptSegments: ScriptSegment[], sceneFeatures: SceneVisualFeature[] }` | `AlignmentPlan` | 语义+情绪双驱动声画时空对齐 |
 | `video_build_plans` | `{ sources: string[], strategy: ExportStrategy, options?: PlanOptions }` | `OutputPlan[]` | 依据 4 大策略计算批量/合集分集计划 |
+
+> [!TIP]
+> 完整 95 个命令签名与 155 个领域类型定义由 `scripts/gen-ipc.mjs` 自动同步生成，权威契约请以 `packages/ipc/src/types.gen.ts` 与 `packages/ipc/src/commands.ts` 为准。
 
 ---
 

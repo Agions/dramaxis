@@ -1,12 +1,12 @@
-# dramaxis-subtitle · VAD 语音端点检测与动态花字字幕引擎
+# soli-lume-subtitle · VAD 语音端点检测与动态花字字幕引擎
 
-`dramaxis-subtitle` 负责原片对白与配音轨的语音活动检测 (Voice Activity Detection, VAD)、停顿气口探测、毫秒级词槽对齐以及电影级动态花字（ASS / SRT / WebVTT / 剪映文本图元）的生成与排版。
+`soli-lume-subtitle` 负责原片对白与配音轨的语音活动检测 (Voice Activity Detection, VAD)、停顿气口探测、毫秒级词槽对齐以及电影级动态花字（ASS / SRT / WebVTT / 剪映文本图元）的生成与排版。
 
 ---
 
 ## 1. 真实 VAD 语音端点检测 (`vad.rs`)
 
-`dramaxis-subtitle` 结合宿主 FFmpeg 的 `silencedetect` 过滤器与自适应能量平滑算法，实现无需载入巨型重量级离线模型的毫秒级语音端点扫描：
+`soli-lume-subtitle` 结合宿主 FFmpeg 的 `silencedetect` 过滤器与自适应能量平滑算法，实现无需载入巨型重量级离线模型的毫秒级语音端点扫描：
 
 ```rust
 /// VAD 探测配置参数

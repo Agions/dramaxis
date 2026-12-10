@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 生产工作台顶栏总控组件 (ProductionHeader)
+ * soli-lume v1.3.0 · 生产工作台顶栏总控组件 (ProductionHeader)
  *
  * 核心功能:
  * - 工程标题展示与 SQLite 事务级撤销/重做 (Undo / Redo)
@@ -7,10 +7,10 @@
  * - 一键启动 6-Agent 智能体闭环流水线
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
-import { memo, type ComponentType } from "react";
+import { memo, useEffect, useRef, useState, type ComponentType } from "react";
 import {
   Button,
   IconClapper,
@@ -24,9 +24,9 @@ import {
   IconUndo,
   IconZap,
   type IconProps,
-} from "@dramaxis/ui";
-import { useWorkshopStore, type WorkshopKind } from "@dramaxis/core";
-import type { WorkflowProfile } from "@dramaxis/ipc";
+} from "@soli-lume/ui";
+import { useSettingsStore, useWorkshopStore, type WorkshopKind } from "@soli-lume/core";
+import type { WorkflowProfile } from "@soli-lume/ipc";
 
 export const WORKFLOW_PROFILES: {
   id: WorkflowProfile;
@@ -75,18 +75,48 @@ interface ProductionHeaderProps {
   hasUploadedVideo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onRenameProject?: (nextName: string) => void;
   onStartAgent: () => void;
   isAgentRunning: boolean;
 }
 
 export const ProductionHeader = memo(function ProductionHeader({
-  projectName = "未命名短剧工程",
+  projectName = "未命名项目",
   hasUploadedVideo,
   onUndo,
   onRedo,
+  onRenameProject,
   onStartAgent,
   isAgentRunning,
 }: ProductionHeaderProps) {
+  const locale = useSettingsStore((s) => s.locale);
+  const isEn = locale === "en-US";
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(projectName);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isEditingName) {
+      setDraftName(projectName);
+    }
+  }, [isEditingName, projectName]);
+
+  useEffect(() => {
+    if (isEditingName) {
+      nameInputRef.current?.focus();
+      nameInputRef.current?.select();
+    }
+  }, [isEditingName]);
+
+  const commitRename = () => {
+    const trimmed = draftName.trim();
+    setIsEditingName(false);
+    if (!trimmed || trimmed === projectName) {
+      setDraftName(projectName);
+      return;
+    }
+    onRenameProject?.(trimmed);
+  };
   const activeWorkshop = useWorkshopStore((s) => s.activeWorkshop);
   const setActiveWorkshop = useWorkshopStore((s) => s.setActiveWorkshop);
   const setActiveTab = useWorkshopStore((s) => s.setActiveTab);
@@ -112,13 +142,45 @@ export const ProductionHeader = memo(function ProductionHeader({
 
   return (
     <header className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/90 px-3 py-1.5 z-20 backdrop-blur-md lg:h-11 lg:flex-nowrap lg:px-3.5 lg:py-0">
-      {/* 左侧: 工程名 + SQLite 事务 Undo/Redo */}
+      {/* 左侧: 工程名（支持原地点击重命名） + SQLite 事务 Undo/Redo */}
       <div className="flex items-center gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="flex h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
-          <span className="truncate text-xs font-bold tracking-tight text-text-primary">
-            {projectName}
-          </span>
+          {isEditingName ? (
+            <input
+              ref={nameInputRef}
+              type="text"
+              value={draftName}
+              aria-label="编辑项目名称"
+              onChange={(e) => setDraftName(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setDraftName(projectName);
+                  setIsEditingName(false);
+                }
+              }}
+              className="h-6 w-40 sm:w-48 rounded-md border border-gold/55 bg-bg px-2 text-xs font-bold tracking-tight text-text-primary focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setDraftName(projectName);
+                setIsEditingName(true);
+              }}
+              title="点击原地重命名项目"
+              className="group flex items-center gap-1 min-w-0 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-surface-elevated cursor-text"
+            >
+              <span className="truncate text-xs font-bold tracking-tight text-text-primary group-hover:text-gold">
+                {projectName}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-0.5 rounded-lg border border-border bg-bg/80 p-0.5">
@@ -179,7 +241,17 @@ export const ProductionHeader = memo(function ProductionHeader({
               <span className="font-mono text-[10px] opacity-70 tabular-nums">
                 {s.step}
               </span>
-              <span>{s.name}</span>
+              <span>
+                {isEn
+                  ? s.id === "assets"
+                    ? "Assets"
+                    : s.id === "script"
+                      ? "Script"
+                      : s.id === "timeline"
+                        ? "Timeline"
+                        : "Export"
+                  : s.name}
+              </span>
               {isDirty ? (
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-amber animate-ping"

@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · FirstRunWizard · 首次启动初始化向导
+ * soli-lume v1.4.0 · FirstRunWizard · 首次启动初始化向导
  *
  * 轻量安装包落地后的 3 步冷启动体验：
  * 1. 环境自检与 AppData 托管工具链按需下载（复用 ToolchainManagerPanel）
@@ -9,13 +9,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Modal } from "@dramaxis/ui";
-import { useSettingsStore, useUiStore } from "@dramaxis/core";
+import { Badge, Button, Modal } from "@soli-lume/ui";
+import { useSettingsStore, useUiStore } from "@soli-lume/core";
 import {
   settingsIpc,
   type ConfigSnapshot,
   type LlmTestResult,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { toast } from "sonner";
 import { LLM_OPTIONS } from "@components/settings/llm/opt";
 import { ToolchainManagerPanel } from "@components/settings/tools";
@@ -149,7 +149,7 @@ export function FirstRunWizard() {
       void qc.invalidateQueries({ queryKey: ["settings-snapshot"] });
       close();
       if (saveChanges) {
-        toast.success("初始化向导已完成，欢迎进入 Dramaxis 创作工坊！");
+        toast.success("初始化向导已完成，欢迎进入 soli-lume 创作工坊！");
       }
     } catch {
       close();
@@ -170,7 +170,7 @@ export function FirstRunWizard() {
       maxWidth="2xl"
       title={
         <div className="flex items-center gap-2.5">
-          <span>欢迎使用 Dramaxis 剧枢 Studio</span>
+          <span>欢迎使用 soli-lume 剧枢 Studio</span>
           <Badge variant="gold" size="sm">
             首次初始化
           </Badge>

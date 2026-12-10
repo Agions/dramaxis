@@ -1,4 +1,4 @@
-//! dramaxis-core::scheduler · 全局资源并发背压与子进程级即时取消原语
+//! soli-lume-core::scheduler · 全局资源并发背压与子进程级即时取消原语
 //!
 //! ## 核心能力
 //! 1. [`CancelToken`]：基于 `AtomicBool + tokio::sync::Notify` 的轻量级取消令牌，

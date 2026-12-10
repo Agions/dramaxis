@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useTimelineDerivedClips } from "./clips";
-import type { WorkshopSceneCut } from "@dramaxis/core";
+import type { WorkshopSceneCut } from "@soli-lume/core";
 
 describe("useTimelineDerivedClips", () => {
   it("无切片但有主素材时，返回兜底主摄视频片段", () => {

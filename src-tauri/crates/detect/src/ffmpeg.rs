@@ -2,8 +2,8 @@
 
 use crate::probe::HardwareAccelerationKind;
 use crate::scene::extract_time_line;
-use dramaxis_core::error::{DramaxisError, DramaxisResult};
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -20,11 +20,11 @@ pub struct Ffmpeg {
 
 impl Ffmpeg {
     /// 从 PATH 发现 ffmpeg + ffprobe。缺失返回 `Ffmpeg` 错误。
-    pub fn discover() -> DramaxisResult<Self> {
+    pub fn discover() -> SoliLumeResult<Self> {
         let ffmpeg = which("ffmpeg")
-            .ok_or_else(|| DramaxisError::Ffmpeg("ffmpeg 不在 PATH 中 (请先安装 ffmpeg)".into()))?;
+            .ok_or_else(|| SoliLumeError::Ffmpeg("ffmpeg 不在 PATH 中 (请先安装 ffmpeg)".into()))?;
         let ffprobe = which("ffprobe").ok_or_else(|| {
-            DramaxisError::Ffmpeg("ffprobe 不在 PATH 中 (请先安装 ffmpeg)".into())
+            SoliLumeError::Ffmpeg("ffprobe 不在 PATH 中 (请先安装 ffmpeg)".into())
         })?;
         Ok(Self {
             ffmpeg_bin: ffmpeg,
@@ -101,7 +101,7 @@ impl Ffmpeg {
         height: u32,
         fps: u32,
         bitrate: &str,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let filter = format!(
             "scale={width}:{height}:force_original_aspect_ratio=decrease,\
              pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
@@ -135,7 +135,7 @@ impl Ffmpeg {
         input: &Path,
         srt: &Path,
         output: &Path,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let srt_escaped = srt
             .to_string_lossy()
             .replace(':', "\\:")
@@ -166,7 +166,7 @@ impl Ffmpeg {
         video: &Path,
         narration: &Path,
         output: &Path,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let has_audio = self
             .probe(video)
             .await
@@ -221,9 +221,9 @@ impl Ffmpeg {
     }
 
     /// 多段拼接 (concat demuxer,先写 list 文件)
-    pub async fn concat(&self, inputs: &[PathBuf], output: &Path) -> DramaxisResult<()> {
+    pub async fn concat(&self, inputs: &[PathBuf], output: &Path) -> SoliLumeResult<()> {
         if inputs.is_empty() {
-            return Err(DramaxisError::Ffmpeg("concat: 输入列表为空".into()));
+            return Err(SoliLumeError::Ffmpeg("concat: 输入列表为空".into()));
         }
         let list_path = output.with_extension("concat.txt");
         let list_content = inputs
@@ -258,7 +258,7 @@ impl Ffmpeg {
         &self,
         args: &[&str],
         on_progress: Option<&ProgressFn>,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let _ = self.run_stderr(args, on_progress).await?;
         Ok(())
     }
@@ -269,7 +269,7 @@ impl Ffmpeg {
         args: &[&str],
         on_progress: Option<&ProgressFn>,
         cancel: &CancelToken,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let _ = self
             .run_stderr_cancellable(args, on_progress, cancel)
             .await?;
@@ -281,7 +281,7 @@ impl Ffmpeg {
         &self,
         args: &[&str],
         on_progress: Option<&ProgressFn>,
-    ) -> Result<String, DramaxisError> {
+    ) -> Result<String, SoliLumeError> {
         let cancel = CancelToken::new();
         self.run_stderr_cancellable(args, on_progress, &cancel)
             .await
@@ -293,7 +293,7 @@ impl Ffmpeg {
         args: &[&str],
         on_progress: Option<&ProgressFn>,
         cancel: &CancelToken,
-    ) -> Result<String, DramaxisError> {
+    ) -> Result<String, SoliLumeError> {
         let mut full: Vec<&str> = vec!["-y", "-hide_banner"];
         if on_progress.is_none() {
             full.push("-nostats");
@@ -443,9 +443,9 @@ pub struct RawExecError {
     pub stderr_tail: String,
 }
 
-impl From<RawExecError> for DramaxisError {
+impl From<RawExecError> for SoliLumeError {
     fn from(e: RawExecError) -> Self {
-        DramaxisError::Ffmpeg(e.stderr_tail)
+        SoliLumeError::Ffmpeg(e.stderr_tail)
     }
 }
 
@@ -455,7 +455,7 @@ fn tail_lines(s: &str, n: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// 增强型 which: 统一委托 dramaxis_core::tools（AppData/tools/bin + PATH + Sidecar + OS 包管理目录）
+/// 增强型 which: 统一委托 soli_lume_core::tools（AppData/tools/bin + PATH + Sidecar + OS 包管理目录）
 fn which(bin: &str) -> Option<PathBuf> {
-    dramaxis_core::tools::resolve_binary(bin)
+    soli_lume_core::tools::resolve_binary(bin)
 }

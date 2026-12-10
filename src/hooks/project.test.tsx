@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · useProject hook 单测 (renderHook)
+ * soli-lume v1.4.0 · useProject hook 单测 (renderHook)
  *
  * 测试策略:
  * - mock @ipc/commands 中的 projectIpc / agentIpc
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useProject } from "./project";
-import type { Project, ProjectRecord } from "@dramaxis/ipc";
+import type { Project, ProjectRecord } from "@soli-lume/ipc";
 
 // ─── mocks ─────────────────────────────────────────────────────────
 const projectLoadMock = vi.fn();
@@ -20,7 +20,7 @@ const projectUndoMock = vi.fn();
 const projectRedoMock = vi.fn();
 const agentPauseMock = vi.fn();
 
-vi.mock("@dramaxis/ipc", () => ({
+vi.mock("@soli-lume/ipc", () => ({
   projectIpc: {
     load: (...a: unknown[]) => projectLoadMock(...a),
     save: (...a: unknown[]) => projectSaveMock(...a),
@@ -45,7 +45,7 @@ let storeState: {
 const hydrateFromProjectMock = vi.fn();
 const resetProjectStateMock = vi.fn();
 
-vi.mock("@dramaxis/core", () => ({
+vi.mock("@soli-lume/core", () => ({
   useProjectStore: (selector: (s: typeof storeState) => unknown) =>
     selector(storeState),
   useWorkshopStore: {
@@ -78,7 +78,7 @@ const sampleProject: Project = {
 };
 
 const sampleRecord: ProjectRecord = {
-  path: "/tmp/test.dramaxis.json",
+  path: "/tmp/test.soli-lume.json",
   project: { ...sampleProject, name: "已加载项目" },
 };
 
@@ -142,12 +142,12 @@ describe("useProject", () => {
       });
 
       await act(async () => {
-        await result.current.open("/tmp/test.dramaxis.json");
+        await result.current.open("/tmp/test.soli-lume.json");
       });
 
-      expect(projectLoadMock).toHaveBeenCalledWith("/tmp/test.dramaxis.json");
+      expect(projectLoadMock).toHaveBeenCalledWith("/tmp/test.soli-lume.json");
       expect(storeState.setCurrentRecord).toHaveBeenCalledWith(
-        "/tmp/test.dramaxis.json",
+        "/tmp/test.soli-lume.json",
         sampleRecord.project,
       );
       await waitFor(() => {
@@ -245,7 +245,7 @@ describe("useProject", () => {
 
     it("正常 save → 写 updated_at 并同步 store", async () => {
       storeState.current = sampleProject;
-      storeState.currentPath = "/tmp/test.dramaxis.json";
+      storeState.currentPath = "/tmp/test.soli-lume.json";
       projectSaveMock.mockResolvedValueOnce(undefined);
       const { result } = renderHook(() => useProject(), {
         wrapper: makeWrapper(),
@@ -258,7 +258,7 @@ describe("useProject", () => {
       const after = Date.now();
 
       expect(projectSaveMock).toHaveBeenCalledWith(
-        "/tmp/test.dramaxis.json",
+        "/tmp/test.soli-lume.json",
         expect.objectContaining({ name: "示例项目" }),
       );
       // setCurrent 被调,updated_at 应在 before-after 之间
@@ -271,7 +271,7 @@ describe("useProject", () => {
 
     it("save 失败 → error 被设,抛错", async () => {
       storeState.current = sampleProject;
-      storeState.currentPath = "/tmp/test.dramaxis.json";
+      storeState.currentPath = "/tmp/test.soli-lume.json";
       projectSaveMock.mockRejectedValueOnce(new Error("磁盘写失败"));
       const { result } = renderHook(() => useProject(), {
         wrapper: makeWrapper(),
@@ -365,7 +365,7 @@ describe("useProject", () => {
     it("undo 正常回退 → 同步 store", async () => {
       const restored = { ...sampleProject, name: "撤销前版本" };
       storeState.current = sampleProject;
-      storeState.currentPath = "/tmp/test.dramaxis";
+      storeState.currentPath = "/tmp/test.soli-lume";
       projectUndoMock.mockResolvedValueOnce(restored);
 
       const { result } = renderHook(() => useProject(), {
@@ -376,14 +376,14 @@ describe("useProject", () => {
         await result.current.undo();
       });
 
-      expect(projectUndoMock).toHaveBeenCalledWith("/tmp/test.dramaxis", "test-uuid");
+      expect(projectUndoMock).toHaveBeenCalledWith("/tmp/test.soli-lume", "test-uuid");
       expect(storeState.setCurrent).toHaveBeenCalledWith(restored);
     });
 
     it("redo 正常重做 → 同步 store", async () => {
       const restored = { ...sampleProject, name: "重做后版本" };
       storeState.current = sampleProject;
-      storeState.currentPath = "/tmp/test.dramaxis";
+      storeState.currentPath = "/tmp/test.soli-lume";
       projectRedoMock.mockResolvedValueOnce(restored);
 
       const { result } = renderHook(() => useProject(), {
@@ -394,7 +394,7 @@ describe("useProject", () => {
         await result.current.redo();
       });
 
-      expect(projectRedoMock).toHaveBeenCalledWith("/tmp/test.dramaxis", "test-uuid");
+      expect(projectRedoMock).toHaveBeenCalledWith("/tmp/test.soli-lume", "test-uuid");
       expect(storeState.setCurrent).toHaveBeenCalledWith(restored);
     });
   });

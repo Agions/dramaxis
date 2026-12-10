@@ -1,13 +1,13 @@
-//! dramaxis-storage v1.0.0  · 素材资产管理服务
+//! soli-lume-storage v1.0.0  · 素材资产管理服务
 //!
 //! ## 责任范围
 //! - `assets_scan`        : 扫描目录,按 MIME 白名单返回可导入素材
 //! - `assets_metadata`    : ffprobe 抽 metadata (duration / resolution / codec / size)
-//! - `assets_thumbnail`   : ffmpeg 抽首帧 JPEG,落盘到 `~/.cache/dramaxis/thumb/`
+//! - `assets_thumbnail`   : ffmpeg 抽首帧 JPEG,落盘到 `~/.cache/soli-lume/thumb/`
 //! - `assets_search`      : 在项目已有 media_files 中按 name/path substring 过滤
 //!
 //! ## 安全
-//! - 所有 IO 失败统一 `DramaxisError::Io`
+//! - 所有 IO 失败统一 `SoliLumeError::Io`
 //! - 缩略图路径用 `<cache_dir>/thumb/<sha256(path)>.jpg` 防目录穿越
 //! - 扫描递归深度上限 8,文件大小上限 2 GB
 
@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use walkdir::WalkDir;
 
-use dramaxis_core::{CancelToken, MediaScheduler, ResourceSlot};
-use dramaxis_detect::{Ffmpeg, FfmpegProbe};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_detect::{Ffmpeg, FfmpegProbe};
 
 pub mod bundle;
 pub mod db;
@@ -28,7 +28,7 @@ pub mod remap;
 pub mod vault;
 
 pub use bundle::{
-    create_bundle, open_bundle, redo_bundle, save_bundle, undo_bundle, DramaxisBundle,
+    create_bundle, open_bundle, redo_bundle, save_bundle, undo_bundle, SoliLumeBundle,
 };
 pub use db::{
     cancel_batch_job, clear_agent_checkpoints, complete_batch_job, fail_batch_job,
@@ -66,8 +66,8 @@ pub enum AssetError {
     Io(#[from] std::io::Error),
     #[error("SQLite 错误: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("dramaxis 错误: {0}")]
-    Core(#[from] dramaxis_core::error::DramaxisError),
+    #[error("soli-lume 错误: {0}")]
+    Core(#[from] soli_lume_core::error::SoliLumeError),
 }
 
 pub type AssetResult<T> = Result<T, AssetError>;
@@ -174,10 +174,13 @@ fn detect_mime(path: &Path) -> String {
 }
 
 fn sha256_hex(s: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let mut h = Sha256::new();
-    h.update(s.as_bytes());
-    format!("{:x}", h.finalize())
+    let digest = ring::digest::digest(&ring::digest::SHA256, s.as_bytes());
+    let mut hex = String::with_capacity(digest.as_ref().len() * 2);
+    for b in digest.as_ref() {
+        use std::fmt::Write;
+        let _ = write!(&mut hex, "{b:02x}");
+    }
+    hex
 }
 
 /// 获取缩略图缓存根目录
@@ -185,7 +188,7 @@ fn thumb_cache_dir() -> AssetResult<PathBuf> {
     let base = dirs::cache_dir()
         .or_else(dirs::data_local_dir)
         .ok_or_else(|| AssetError::Io(std::io::Error::other("无法获取 cache dir")))?;
-    let dir = base.join("dramaxis").join("thumb");
+    let dir = base.join("soli-lume").join("thumb");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -289,13 +292,29 @@ impl AssetService {
     /// - 受 `MediaScheduler(ResourceSlot::Ffmpeg)` 并发背压保护
     pub async fn thumbnail(&self, path: &str, width: u32) -> AssetResult<ThumbnailResult> {
         let p = Path::new(path);
-        if !p.exists() {
-            return Err(AssetError::NotFound(path.into()));
+        let src_meta = tokio::fs::metadata(p)
+            .await
+            .map_err(|_| AssetError::NotFound(path.into()))?;
+
+        let dir = thumb_cache_dir()?;
+        let out = dir.join(format!("{}.jpg", sha256_hex(path)));
+
+        if let Ok(cache_meta) = tokio::fs::metadata(&out).await {
+            let fresh = match (cache_meta.modified(), src_meta.modified()) {
+                (Ok(cm), Ok(sm)) => cm >= sm,
+                _ => true,
+            };
+            if cache_meta.len() > 0 && fresh {
+                return Ok(ThumbnailResult {
+                    source: path.into(),
+                    thumbnail_path: out.to_string_lossy().into_owned(),
+                    width,
+                    height: 0,
+                });
+            }
         }
 
         let ff = Ffmpeg::discover().map_err(|_| AssetError::FfmpegUnavailable)?;
-        let dir = thumb_cache_dir()?;
-        let out = dir.join(format!("{}.jpg", sha256_hex(path)));
 
         let cancel = CancelToken::new();
         let _permit = MediaScheduler::global()
@@ -327,8 +346,8 @@ impl AssetService {
             return Err(AssetError::Thumbnail(stderr.into_owned()));
         }
 
-        // 读取生成图尺寸 (用 std::fs::metadata 不够,这里简化返回 width)
-        let _ = std::fs::metadata(&out)?;
+        // 读取生成图尺寸 (仅校验文件落盘成功)
+        let _ = tokio::fs::metadata(&out).await?;
         Ok(ThumbnailResult {
             source: path.into(),
             thumbnail_path: out.to_string_lossy().into_owned(),

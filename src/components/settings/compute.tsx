@@ -1,21 +1,21 @@
 /**
- * dramaxis · settings/compute.tsx · 局域网 / 私有 GPU 算力池节点管理与健康探测 (P2-3)
+ * soli-lume · settings/compute.tsx · 局域网 / 私有 GPU 算力池节点管理与健康探测 (P2-3)
  *
  * 接入后端 `computeIpc.checkHealth`，允许独立 GPU 工作站或私有算力节点承接
  * Ollama / vLLM、Whisper ASR、GPT-SoVITS、UVR 人声分离等高负载算子。
  */
 
 import { useState } from "react";
-import { Card } from "@dramaxis/ui";
+import { Card } from "@soli-lume/ui";
 import { toast } from "sonner";
 import {
   computeIpc,
   type ComputeHealth,
   type ComputeNodeConfig,
   type ComputeNodeKind,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 
-const STORAGE_KEY = "dramaxis.compute_nodes.v1";
+const STORAGE_KEY = "soli-lume.compute_nodes.v1";
 
 const KIND_META: Record<
   ComputeNodeKind,

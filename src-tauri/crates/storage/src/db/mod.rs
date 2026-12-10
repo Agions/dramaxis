@@ -1,4 +1,4 @@
-//! dramaxis-storage::db · 嵌入式 SQLite 核心数据持久化与 Undo/Redo 引擎
+//! soli-lume-storage::db · 嵌入式 SQLite 核心数据持久化与 Undo/Redo 引擎
 //!
 //! 按业务域拆分为子模块：
 //! - `schema`: DDL Schema 初始化与版本迁移

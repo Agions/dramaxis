@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// dramaxis v1.3.0  - gen-ipc.mjs
+// soli-lume v1.3.0  - gen-ipc.mjs
 //
 // 自动从 Rust 源码提取 IPC 命令签名 + 公开类型定义,生成 IpcContracts 表与
 // 领域类型 interface,前后端类型单一真相源。
@@ -85,7 +85,7 @@ const TS_ALIASES = {
 
 // 跳过生成的 internal / edge-case 类型 (与 IPC 无关或 wire 格式有手动 override)
 const SKIP_TYPES = new Set([
-  "DramaxisError", // 手工定义统一 wire 格式 { kind, message }
+  "SoliLumeError", // 手工定义统一 wire 格式 { kind, message }
   "LlmProviderKind", // kebab-case 把 DeepSeek 序列化为 "deep-seek",但手工约定是 "deepseek"
   "AppContext",
   "AppContextBuilder",
@@ -182,19 +182,6 @@ function renameByStrategy(name, strategy) {
   }
 }
 
-function findMatchingAngle(content, start) {
-  let depth = 1;
-  for (let i = start + 1; i < content.length; i++) {
-    const ch = content[i];
-    if (ch === "<") depth++;
-    else if (ch === ">") {
-      depth--;
-      if (depth === 0) return i + 1;
-    }
-  }
-  return -1;
-}
-
 function findMatchingBrace(content, openIdx) {
   let depth = 1;
   for (let i = openIdx + 1; i < content.length; i++) {
@@ -241,7 +228,7 @@ function findRenameAll(source, startIdx) {
 
 const stripPathPrefix = (t) =>
   t
-    .replace(/^dramaxis_[a-z_]+::/g, "")
+    .replace(/^soli_lume_[a-z_]+::/g, "")
     .replace(/^tauri::/g, "")
     .replace(/^std::/g, "")
     .replace(/^chrono::/g, "")
@@ -279,17 +266,6 @@ function mapType(rawType) {
 }
 
 // ── commands 段: IPC 函数签名 ──────────────────────────────────────────
-
-// 用单条 regex 一次性匹配整段 `name: State<...>` 并清空。
-// 注意: 不要尝试在 replace 回调中用 source.slice 重构字符串 —
-// V8 的 String#replace 只会用回调返回值替换"匹配段"本身,
-// 外层 slice 会错位拼接成错误结果。
-function stripRuntimeParams(rawArgs) {
-  return rawArgs
-    .replace(/\b\w+\s*:\s*State\s*<[^>]*>\s*,?\s*/g, "")
-    .replace(/\b\w+\s*:\s*(?:tauri::)?AppHandle\b\s*,?\s*/g, "")
-    .replace(/\b\w+\s*:\s*(?:tauri::)?(?:Window|Webview)\b\s*,?\s*/g, "");
-}
 
 function parseParams(rawArgs) {
   // 先用 regex 一次性去除 Tauri runtime 参数 (State<'_, X> / AppHandle / Window / Webview),
@@ -395,14 +371,7 @@ function renderContracts(sigs) {
   for (const list of grouped.values())
     list.sort((a, b) => a.name.localeCompare(b.name));
 
-  const lines = [];
-  lines.push(
-    "export interface IpcContracts {",
-    "  greet: {",
-    "    args: { name: string };",
-    "    result: string;",
-    "  };",
-  );
+  const lines = ["export interface IpcContracts {"];
   const allDomains = [
     ...domainOrder,
     ...Array.from(grouped.keys()).filter((d) => !domainOrder.includes(d)),

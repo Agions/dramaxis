@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · ToolchainManagerPanel · 托管工具链探测与一键下载面板
+ * soli-lume v1.4.0 · ToolchainManagerPanel · 托管工具链探测与一键下载面板
  *
  * 在 `/settings` 环境页与 `FirstRunWizard` 首次启动向导之间复用同一套逻辑与状态：
  * - 实时探测 FFmpeg / FFprobe / Whisper-CLI / Whisper Base 离线模型就绪状态
@@ -7,8 +7,9 @@
  */
 
 import { useState } from "react";
-import { Badge, Button, Card } from "@dramaxis/ui";
-import type { ToolEntryStatus, ToolchainComponent } from "@dramaxis/ipc";
+import { Badge, Button, Card } from "@soli-lume/ui";
+import { formatBytes } from "@soli-lume/utils";
+import type { ToolEntryStatus, ToolchainComponent } from "@soli-lume/ipc";
 import { useToolchain } from "@hooks/toolchain";
 
 const HF_MIRROR_BASE_URL =
@@ -42,10 +43,7 @@ const TOOL_SPECS: ToolSpec[] = [
 
 function formatSize(bytes?: number | null): string | null {
   if (!bytes || bytes <= 0) return null;
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-  return `${Math.round(bytes / 1024)} KB`;
+  return formatBytes(bytes);
 }
 
 function renderStatusBadge(entry: ToolEntryStatus | undefined) {
@@ -264,7 +262,7 @@ export function ToolchainManagerPanel({
                 <div className="space-y-1.5 border-t border-border/60 pt-2">
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-[10px] font-bold text-text-secondary">
-                      自定义下载地址 / 国内镜像（留空则使用官方默认源）
+                      自定义下载地址 / 国内镜像（留空则使用默认源）
                     </label>
                     {spec.id === "whisper_model" && (
                       <button

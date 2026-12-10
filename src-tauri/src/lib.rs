@@ -1,4 +1,4 @@
-// dramaxis v1.1.0 · Tauri 入口
+// soli-lume v1.1.0 · Tauri 入口
 //
 // 业务覆盖:
 //! - app: app_version / app_started_at / app_system_info
@@ -22,22 +22,23 @@
 
 mod batch_worker;
 mod commands;
+mod menu;
 mod path_guard;
 
 use std::sync::Arc;
 
-use dramaxis_core::AppContext;
-use dramaxis_core::HelpRegistry;
-use dramaxis_core::Translator;
-use dramaxis_storage::AssetService;
-use dramaxis_update::UpdateService;
+use soli_lume_core::AppContext;
+use soli_lume_core::HelpRegistry;
+use soli_lume_core::Translator;
+use soli_lume_storage::AssetService;
+use soli_lume_update::UpdateService;
 use tauri::Manager;
 
 /// Tauri 入口（mobile 端另开 entry point）
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 初始化 logging (OnceLock idem-potent 调度)
-    dramaxis_core::init_logging();
+    soli_lume_core::init_logging();
 
     // 复用 Tauri 内置异步运行时初始化 AppContext，避免创建并丢弃额外 Tokio Runtime
     let (ctx, services_count) = tauri::async_runtime::block_on(async {
@@ -46,7 +47,7 @@ pub fn run() {
         ctx.services
             .register(Arc::new(UpdateService::new(
                 ctx.version.to_string(),
-                "Agions/dramaxis",
+                "Agions/soli-lume",
             )))
             .await;
         // 注入 AssetService
@@ -60,10 +61,12 @@ pub fn run() {
         version = %ctx.version,
         debug = ctx.debug,
         services = services_count,
-        "dramaxis starting"
+        "soli-lume starting"
     );
 
     tauri::Builder::default()
+        .menu(menu::build_app_menu)
+        .on_menu_event(|app, event| menu::handle_menu_event(app, event.id().as_ref()))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ctx)
@@ -75,14 +78,29 @@ pub fn run() {
         .manage(commands::toolchain::ToolchainState::new())
         .manage(batch_worker::BatchWorkerState::new())
         .setup(|app| {
-            if let Ok(app_dir) = app.path().app_data_dir() {
-                dramaxis_core::tools::register_tool_bin_dir(app_dir.join("tools").join("bin"));
-            }
-            app.state::<batch_worker::BatchWorkerState>()
-                .ensure_started(app.handle().clone());
+            let handle = app.handle().clone();
+
+            // 非首屏关键初始化异步化，避免阻塞 WebView 首帧上屏
+            tauri::async_runtime::spawn(async move {
+                if let Ok(app_dir) = handle.path().app_data_dir() {
+                    soli_lume_core::tools::register_tool_bin_dir(app_dir.join("tools").join("bin"));
+                }
+                handle
+                    .state::<batch_worker::BatchWorkerState>()
+                    .ensure_started(handle.clone());
+            });
+
+            // 兜底定时器：若前端未在 3.5s 内触发 app_ready，自动展示主窗口防止卡死在 Splash
+            let fallback_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(3500)).await;
+                commands::app::reveal_main_window(&fallback_handle);
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::app::app_ready,
             commands::app::app_version,
             commands::app::app_started_at,
             commands::app::app_system_info,

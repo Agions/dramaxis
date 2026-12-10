@@ -2,7 +2,7 @@
 
 use crate::{tts_err, write_output, TtsEngine, TtsOutcome, TtsProviderKind, TtsRequest};
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 
 fn decode_hex(s: &str) -> Option<Vec<u8>> {
     if s.len() % 2 != 0 {
@@ -43,7 +43,7 @@ impl MimoTtsEngine {
     pub fn new(opts: MimoTtsOptions) -> Self {
         Self {
             opts,
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -54,7 +54,7 @@ impl TtsEngine for MimoTtsEngine {
         TtsProviderKind::Mimo
     }
 
-    async fn synthesize(&self, req: &TtsRequest) -> DramaxisResult<TtsOutcome> {
+    async fn synthesize(&self, req: &TtsRequest) -> SoliLumeResult<TtsOutcome> {
         let base_url = self.opts.base_url.trim_end_matches('/');
         let url = if base_url.contains("/audio/speech") || base_url.contains("/t2a") {
             base_url.to_string()

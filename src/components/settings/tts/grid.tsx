@@ -1,4 +1,4 @@
-import { Card, Badge } from "@dramaxis/ui";
+import { Card, Badge } from "@soli-lume/ui";
 import { TTS_OPTIONS, type TtsMeta } from "./opt";
 
 interface TtsProviderGridProps {

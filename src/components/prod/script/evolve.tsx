@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · 智能体自反思演化谱系卡片 (ReflectionEvolutionCard)
+ * soli-lume v1.3.0 · 智能体自反思演化谱系卡片 (ReflectionEvolutionCard)
  *
  * 核心功能:
  * - 多轮 Critic-Screenwriter 反思演化版本链可视化 (v1 -> v2 -> v3)
@@ -10,8 +10,8 @@
 
 import { memo, useState } from "react";
 import { toast } from "sonner";
-import { agentIpc, type Blackboard, type ScriptArtifact } from "@dramaxis/ipc";
-import { Badge } from "@dramaxis/ui";
+import { agentIpc, type Blackboard, type ScriptArtifact } from "@soli-lume/ipc";
+import { Badge } from "@soli-lume/ui";
 
 interface ReflectionEvolutionCardProps {
   blackboard: Blackboard | null | undefined;

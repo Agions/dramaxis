@@ -1,4 +1,4 @@
-//! dramaxis-agent::nodes · StateGraph 各智能体节点独立执行器
+//! soli-lume-agent::nodes · StateGraph 各智能体节点独立执行器
 //!
 //! 从原 1,460 行单体 `dag.rs` 拆解而来，集中承载：
 //! - `visual_analysis`：基础场景拆条 + Contact-Sheet 拼图 VLM 真实视觉标注融合 (P0-2)
@@ -11,11 +11,11 @@ use crate::context::AgentContext;
 use crate::deps::AgentRuntimeDeps;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::{CancelToken, DramaxisResult, MediaScheduler, ResourceSlot};
-use dramaxis_detect::SceneRagEngine;
-use dramaxis_script::flywheel::ScriptFlywheelEngine;
-use dramaxis_script::LlmRequest;
-use dramaxis_subtitle::{AsrProvider, AutoAsrEngine};
+use soli_lume_core::{CancelToken, SoliLumeResult, MediaScheduler, ResourceSlot};
+use soli_lume_detect::SceneRagEngine;
+use soli_lume_script::flywheel::ScriptFlywheelEngine;
+use soli_lume_script::LlmRequest;
+use soli_lume_subtitle::{AsrProvider, AutoAsrEngine};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use tokio::sync::RwLock;
@@ -28,7 +28,7 @@ pub trait NodeExecutor: Send + Sync {
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String>;
+    ) -> SoliLumeResult<String>;
 }
 
 /// 声明式节点执行器注册表
@@ -113,7 +113,7 @@ impl NodeExecutorRegistry {
         node_id: &str,
         deps: Arc<AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         if let Some(exec) = self.get(node_id) {
             exec.execute(context, deps, cancel).await
         } else {
@@ -131,7 +131,7 @@ impl NodeExecutor for SimpleAgentExecutor {
         context: Arc<RwLock<AgentContext>>,
         _deps: Arc<AgentRuntimeDeps>,
         _cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         let mut ctx = context.write().await;
         let res = self.0.execute(&mut ctx).await?;
         Ok(res.unwrap_or_else(|| self.1.into()))
@@ -147,7 +147,7 @@ impl NodeExecutor for NoopExecutor {
         _context: Arc<RwLock<AgentContext>>,
         _deps: Arc<AgentRuntimeDeps>,
         _cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         Ok(self.0.into())
     }
 }
@@ -161,7 +161,7 @@ impl NodeExecutor for VisualAnalysisExecutor {
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         execute_visual_analysis(context, deps, cancel).await
     }
 }
@@ -175,7 +175,7 @@ impl NodeExecutor for DialogueProbeExecutor {
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         execute_dialogue_probe(context, deps, cancel).await
     }
 }
@@ -188,10 +188,11 @@ impl NodeExecutor for ScreenwriterExecutor {
         &self,
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
-        _cancel: CancelToken,
-    ) -> DramaxisResult<String> {
-        let mut ctx = context.write().await;
-        let res = ScreenwriterAgent.execute_with_deps(&mut ctx, &deps).await?;
+        cancel: CancelToken,
+    ) -> SoliLumeResult<String> {
+        let res = ScreenwriterAgent
+            .execute_lock_free(&context, &deps, &cancel)
+            .await?;
         Ok(res.unwrap_or_else(|| "第一人称叙述剧本撰写完成".into()))
     }
 }
@@ -205,7 +206,7 @@ impl NodeExecutor for CriticReviewExecutor {
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
         _cancel: CancelToken,
-    ) -> DramaxisResult<String> {
+    ) -> SoliLumeResult<String> {
         execute_critic_review(context, deps).await
     }
 }
@@ -219,10 +220,9 @@ impl NodeExecutor for VoiceSynthesisExecutor {
         context: Arc<RwLock<AgentContext>>,
         deps: Arc<AgentRuntimeDeps>,
         cancel: CancelToken,
-    ) -> DramaxisResult<String> {
-        let mut ctx = context.write().await;
+    ) -> SoliLumeResult<String> {
         let res = VoiceArtistAgent
-            .execute_with_deps(&mut ctx, &deps, &cancel)
+            .execute_lock_free(&context, &deps, &cancel)
             .await?;
         Ok(res.unwrap_or_else(|| "48kHz 旁白人声生成完成".into()))
     }
@@ -234,7 +234,7 @@ pub async fn execute_node(
     node_id: &str,
     deps: Arc<AgentRuntimeDeps>,
     cancel: CancelToken,
-) -> DramaxisResult<String> {
+) -> SoliLumeResult<String> {
     NodeExecutorRegistry::global()
         .execute(context, node_id, deps, cancel)
         .await
@@ -245,16 +245,12 @@ async fn execute_visual_analysis(
     context: Arc<RwLock<AgentContext>>,
     deps: Arc<AgentRuntimeDeps>,
     cancel: CancelToken,
-) -> DramaxisResult<String> {
-    // 1. 执行基础关键帧抽取与初步场景切片
-    let base_summary = {
-        let mut ctx = context.write().await;
-        let agent = VisualCriticAgent;
-        agent
-            .execute(&mut ctx)
-            .await?
-            .unwrap_or_else(|| "画面关键帧与场景采样完成".into())
-    };
+) -> SoliLumeResult<String> {
+    // 1. 执行基础关键帧抽取与初步场景切片（无锁执行 FFmpeg，仅读写快照/提交时持短锁）
+    let base_summary = VisualCriticAgent
+        .execute_lock_free(&context)
+        .await?
+        .unwrap_or_else(|| "画面关键帧与场景采样完成".into());
 
     // 2. 无锁读取关键帧路径，判断是否触发真实 VLM 拼图视觉理解
     let (keyframes, shot_count) = {
@@ -274,7 +270,7 @@ async fn execute_visual_analysis(
 
     let rag = SceneRagEngine::new();
     let sheet_path = std::env::temp_dir().join(format!(
-        "dramaxis_contact_sheet_{}.jpg",
+        "soli_lume_contact_sheet_{}.jpg",
         uuid::Uuid::new_v4()
     ));
 
@@ -293,7 +289,7 @@ async fn execute_visual_analysis(
                 .acquire_cancellable(ResourceSlot::LlmApi, &cancel)
                 .await;
             if _permit.is_some() {
-                let provider = dramaxis_script::factory_custom(kind, api_key, base_url);
+                let provider = soli_lume_script::factory_custom(kind, api_key, base_url);
                 let prompt = rag.build_contact_sheet_vlm_prompt(shot_count.clamp(1, 9), 1);
                 let req = LlmRequest {
                     system: "你是专业影视视觉分析师，严格按要求输出 JSON 数组。".into(),
@@ -364,7 +360,7 @@ async fn execute_dialogue_probe(
     context: Arc<RwLock<AgentContext>>,
     deps: Arc<AgentRuntimeDeps>,
     cancel: CancelToken,
-) -> DramaxisResult<String> {
+) -> SoliLumeResult<String> {
     let (first_media, dur_hint) = {
         let mut ctx = context.write().await;
         ctx.log_thought(
@@ -401,7 +397,7 @@ async fn execute_dialogue_probe(
             }
 
             // 2. FFmpeg probe + VAD 活动分段
-            let probe_res = if let Ok(ffmpeg) = dramaxis_detect::Ffmpeg::discover() {
+            let probe_res = if let Ok(ffmpeg) = soli_lume_detect::Ffmpeg::discover() {
                 ffmpeg.probe(p).await.ok()
             } else {
                 None
@@ -411,8 +407,8 @@ async fn execute_dialogue_probe(
                 let has_audio = probe.audio_codec.is_some();
                 let d = probe.duration_seconds;
                 if has_audio {
-                    let vad_cfg = dramaxis_subtitle::vad::VadConfig::default();
-                    let segments = dramaxis_subtitle::vad::detect_segments(p, &vad_cfg)
+                    let vad_cfg = soli_lume_subtitle::vad::VadConfig::default();
+                    let segments = soli_lume_subtitle::vad::detect_segments(p, &vad_cfg)
                         .await
                         .unwrap_or_default();
 
@@ -491,21 +487,25 @@ async fn execute_dialogue_probe(
 async fn execute_critic_review(
     context: Arc<RwLock<AgentContext>>,
     deps: Arc<AgentRuntimeDeps>,
-) -> DramaxisResult<String> {
-    let mut ctx = context.write().await;
-    let script_text = ctx
-        .blackboard
-        .active_script()
-        .map(|s| s.text.clone())
-        .or_else(|| ctx.memory.get("script_text").cloned())
-        .unwrap_or_default();
+) -> SoliLumeResult<String> {
+    // 1. 短读锁拍快照后立即释放，避免阻塞并发 DAG 分支或 IPC 轮询
+    let (script_text, video_duration) = {
+        let ctx = context.read().await;
+        let script_text = ctx
+            .blackboard
+            .active_script()
+            .map(|s| s.text.clone())
+            .or_else(|| ctx.memory.get("script_text").cloned())
+            .unwrap_or_default();
 
-    let video_dur_str = ctx
-        .memory
-        .get("video_duration")
-        .cloned()
-        .unwrap_or_else(|| "60.0".into());
-    let video_duration: f64 = video_dur_str.parse().unwrap_or(60.0);
+        let video_dur_str = ctx
+            .memory
+            .get("video_duration")
+            .cloned()
+            .unwrap_or_else(|| "60.0".into());
+        let video_duration: f64 = video_dur_str.parse().unwrap_or(60.0);
+        (script_text, video_duration)
+    };
 
     let flywheel = ScriptFlywheelEngine::new();
     let arc = flywheel.calculate_retention_arc(&script_text, video_duration);
@@ -537,7 +537,7 @@ async fn execute_critic_review(
         deps.resolve_agent_llm(AgentRole::QualityReviewer);
 
     if !api_key.trim().is_empty() {
-        let provider = dramaxis_script::factory_custom(kind, api_key, base_url);
+        let provider = soli_lume_script::factory_custom(kind, api_key, base_url);
         let judge_req = LlmRequest {
             system: "你是一名拥有千万粉丝短视频操盘经验的短剧金牌审稿人与文学裁判。\n\
             请对送审的第一人称短剧解说文案进行严格评分，返回合法 JSON 格式，严禁包含 markdown 围栏或额外解释：\n\
@@ -604,6 +604,8 @@ async fn execute_critic_review(
         }
     }
 
+    // 3. 短写锁提交质检结果与黑板状态
+    let mut ctx = context.write().await;
     ctx.memory
         .insert("critic_score".into(), format!("{:.1}", overall_score));
     if let Some(ref fb) = critique_feedback {
@@ -653,7 +655,7 @@ mod tests {
             context: Arc<RwLock<AgentContext>>,
             _deps: Arc<AgentRuntimeDeps>,
             _cancel: CancelToken,
-        ) -> DramaxisResult<String> {
+        ) -> SoliLumeResult<String> {
             let mut ctx = context.write().await;
             ctx.memory.insert("custom_node".into(), self.0.into());
             Ok(format!("custom: {}", self.0))
@@ -680,7 +682,7 @@ mod tests {
 
         reg.register("custom_fx", Arc::new(CustomEchoExecutor("ok")));
         let ctx = Arc::new(RwLock::new(AgentContext::new(
-            dramaxis_core::domain::Project::default(),
+            soli_lume_core::domain::Project::default(),
             false,
         )));
         let deps = Arc::new(AgentRuntimeDeps::default());

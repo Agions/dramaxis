@@ -891,218 +891,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dramaxis"
-version = "1.3.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "dirs 5.0.1",
- "dramaxis-agent",
- "dramaxis-compose",
- "dramaxis-core",
- "dramaxis-detect",
- "dramaxis-export",
- "dramaxis-intake",
- "dramaxis-script",
- "dramaxis-storage",
- "dramaxis-subtitle",
- "dramaxis-update",
- "dramaxis-voice",
- "futures",
- "reqwest 0.12.28",
- "rusqlite",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dramaxis-agent"
-version = "1.3.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "dramaxis-core",
- "dramaxis-detect",
- "dramaxis-script",
- "dramaxis-subtitle",
- "dramaxis-voice",
- "futures",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dramaxis-compose"
-version = "1.3.0"
-dependencies = [
- "dramaxis-core",
- "dramaxis-detect",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "dramaxis-core"
-version = "1.3.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "dirs 5.0.1",
- "reqwest 0.12.28",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "dramaxis-detect"
-version = "1.3.0"
-dependencies = [
- "dramaxis-core",
- "dramaxis-subtitle",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "dramaxis-export"
-version = "1.3.0"
-dependencies = [
- "chrono",
- "dirs 5.0.1",
- "dramaxis-core",
- "dramaxis-detect",
- "dramaxis-subtitle",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dramaxis-intake"
-version = "1.3.0"
-dependencies = [
- "dramaxis-core",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "dramaxis-script"
-version = "1.3.0"
-dependencies = [
- "async-trait",
- "dramaxis-core",
- "futures",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "dramaxis-storage"
-version = "1.3.0"
-dependencies = [
- "chrono",
- "dirs 5.0.1",
- "dramaxis-core",
- "dramaxis-detect",
- "mime_guess",
- "ring",
- "rusqlite",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "walkdir",
- "zeroize",
-]
-
-[[package]]
-name = "dramaxis-subtitle"
-version = "1.3.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "dramaxis-core",
- "reqwest 0.12.28",
- "rstest",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tokio-test",
- "tracing",
-]
-
-[[package]]
-name = "dramaxis-update"
-version = "1.3.0"
-dependencies = [
- "anyhow",
- "dramaxis-core",
- "futures",
- "hex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "dramaxis-voice"
-version = "1.3.0"
-dependencies = [
- "async-trait",
- "chrono",
- "dramaxis-core",
- "futures",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tokio-tungstenite",
- "tracing",
-]
-
-[[package]]
 name = "dtoa"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3928,6 +3716,185 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "soli-lume"
+version = "1.3.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "dirs 5.0.1",
+ "futures",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "soli-lume-agent",
+ "soli-lume-core",
+ "soli-lume-detect",
+ "soli-lume-export",
+ "soli-lume-script",
+ "soli-lume-storage",
+ "soli-lume-subtitle",
+ "soli-lume-update",
+ "soli-lume-voice",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "soli-lume-agent"
+version = "1.3.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "futures",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "soli-lume-detect",
+ "soli-lume-script",
+ "soli-lume-subtitle",
+ "soli-lume-voice",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "soli-lume-core"
+version = "1.3.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "dirs 5.0.1",
+ "reqwest 0.12.28",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "soli-lume-detect"
+version = "1.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "soli-lume-subtitle",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "soli-lume-export"
+version = "1.3.0"
+dependencies = [
+ "chrono",
+ "dirs 5.0.1",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "soli-lume-detect",
+ "soli-lume-subtitle",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "soli-lume-script"
+version = "1.3.0"
+dependencies = [
+ "async-trait",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "soli-lume-storage"
+version = "1.3.0"
+dependencies = [
+ "chrono",
+ "dirs 5.0.1",
+ "mime_guess",
+ "ring",
+ "rusqlite",
+ "semver",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "soli-lume-detect",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "walkdir",
+ "zeroize",
+]
+
+[[package]]
+name = "soli-lume-subtitle"
+version = "1.3.0"
+dependencies = [
+ "async-trait",
+ "reqwest 0.12.28",
+ "rstest",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-test",
+ "tracing",
+]
+
+[[package]]
+name = "soli-lume-update"
+version = "1.3.0"
+dependencies = [
+ "futures",
+ "hex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2",
+ "soli-lume-core",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "soli-lume-voice"
+version = "1.3.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "futures",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "soli-lume-core",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
 ]
 
 [[package]]

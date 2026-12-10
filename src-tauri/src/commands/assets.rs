@@ -7,13 +7,13 @@
 //!
 //! 所有命令通过 `AppContext.services` 解析 `AssetService` 单例。
 
-use dramaxis_core::error::DramaxisError;
-use dramaxis_core::AppContext;
-use dramaxis_detect::FfmpegProbe;
-use dramaxis_intake::proxy::{
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_core::AppContext;
+use soli_lume_detect::FfmpegProbe;
+use soli_lume_detect::proxy::{
     extract_audio_peaks, generate_proxy_video, ProxyArtifact, ProxyConfig, WaveformPeaks,
 };
-use dramaxis_storage::{AssetService, ScanResult, ThumbnailResult};
+use soli_lume_storage::{AssetService, ScanResult, ThumbnailResult};
 use tauri::{Manager, State};
 
 use crate::path_guard::{
@@ -27,7 +27,7 @@ pub async fn assets_scan(
     state: State<'_, AppContext>,
     dir: String,
     recursive: Option<bool>,
-) -> Result<ScanResult, DramaxisError> {
+) -> Result<ScanResult, SoliLumeError> {
     let rec = recursive.unwrap_or(false);
     let canon_dir = ensure_readable_dir(std::path::Path::new(&dir))?;
     allow_asset_dir(&app, &canon_dir, rec);
@@ -35,10 +35,10 @@ pub async fn assets_scan(
     let svc = state
         .service::<AssetService>()
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Project(e.to_string()))?;
     let canon_str = canon_dir.to_string_lossy().into_owned();
     svc.scan(&canon_str, rec)
-        .map_err(|e| DramaxisError::Project(e.to_string()))
+        .map_err(|e| SoliLumeError::Project(e.to_string()))
 }
 
 /// 提取单个素材的元数据 (duration / resolution / codec / size)
@@ -47,18 +47,18 @@ pub async fn assets_metadata(
     app: tauri::AppHandle,
     state: State<'_, AppContext>,
     path: String,
-) -> Result<FfmpegProbe, DramaxisError> {
+) -> Result<FfmpegProbe, SoliLumeError> {
     let canon = ensure_readable_file(std::path::Path::new(&path))?;
     allow_asset_file(&app, &canon);
 
     let svc = state
         .service::<AssetService>()
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Project(e.to_string()))?;
     let canon_str = canon.to_string_lossy().into_owned();
     svc.metadata(&canon_str)
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))
+        .map_err(|e| SoliLumeError::Project(e.to_string()))
 }
 
 /// 生成首帧缩略图,返回本地路径（动态授权输入素材与输出缩略图 asset 协议访问）
@@ -68,19 +68,19 @@ pub async fn assets_thumbnail(
     state: State<'_, AppContext>,
     path: String,
     width: Option<u32>,
-) -> Result<ThumbnailResult, DramaxisError> {
+) -> Result<ThumbnailResult, SoliLumeError> {
     let canon = ensure_readable_file(std::path::Path::new(&path))?;
     allow_asset_file(&app, &canon);
 
     let svc = state
         .service::<AssetService>()
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Project(e.to_string()))?;
     let canon_str = canon.to_string_lossy().into_owned();
     let res = svc
         .thumbnail(&canon_str, width.unwrap_or(320))
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Project(e.to_string()))?;
     allow_asset_file(&app, std::path::Path::new(&res.thumbnail_path));
     Ok(res)
 }
@@ -91,11 +91,11 @@ pub async fn assets_search(
     state: State<'_, AppContext>,
     media_paths: Vec<String>,
     pattern: String,
-) -> Result<Vec<String>, DramaxisError> {
+) -> Result<Vec<String>, SoliLumeError> {
     let svc = state
         .service::<AssetService>()
         .await
-        .map_err(|e| DramaxisError::Project(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Project(e.to_string()))?;
     Ok(svc.search(&media_paths, &pattern))
 }
 
@@ -105,19 +105,19 @@ pub async fn assets_generate_proxy(
     app: tauri::AppHandle,
     source_path: String,
     config: Option<ProxyConfig>,
-) -> Result<ProxyArtifact, DramaxisError> {
+) -> Result<ProxyArtifact, SoliLumeError> {
     let p = ensure_readable_file(std::path::Path::new(&source_path))?;
     allow_asset_file(&app, &p);
     let cache_dir = app
         .path()
         .app_cache_dir()
-        .map_err(|e| DramaxisError::Io(e.to_string()))?
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?
         .join("proxies");
     let cfg = config.unwrap_or_default();
-    let cancel = dramaxis_core::CancelToken::new();
+    let cancel = soli_lume_core::CancelToken::new();
     let artifact = generate_proxy_video(&p, &cache_dir, &cfg, &cancel)
         .await
-        .map_err(DramaxisError::Ffmpeg)?;
+        .map_err(SoliLumeError::Ffmpeg)?;
     allow_asset_file(&app, &artifact.proxy_path);
     Ok(artifact)
 }
@@ -128,18 +128,18 @@ pub async fn assets_get_waveform_peaks(
     app: tauri::AppHandle,
     source_path: String,
     buckets: Option<usize>,
-) -> Result<WaveformPeaks, DramaxisError> {
+) -> Result<WaveformPeaks, SoliLumeError> {
     let p = ensure_readable_file(std::path::Path::new(&source_path))?;
     allow_asset_file(&app, &p);
     let cache_dir = app
         .path()
         .app_cache_dir()
-        .map_err(|e| DramaxisError::Io(e.to_string()))?
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?
         .join("waveforms");
-    let cancel = dramaxis_core::CancelToken::new();
+    let cancel = soli_lume_core::CancelToken::new();
     extract_audio_peaks(&p, &cache_dir, buckets.unwrap_or(200), &cancel)
         .await
-        .map_err(DramaxisError::Ffmpeg)
+        .map_err(SoliLumeError::Ffmpeg)
 }
 
 /// 媒体访问网关：校验用户选中的本地媒体/配音/BGM 路径并动态授予 `asset://` 协议读取权限
@@ -147,7 +147,7 @@ pub async fn assets_get_waveform_peaks(
 pub async fn assets_authorize_path(
     app: tauri::AppHandle,
     path: String,
-) -> Result<String, DramaxisError> {
+) -> Result<String, SoliLumeError> {
     let canon = ensure_readable_file(std::path::Path::new(&path))?;
     allow_asset_file(&app, &canon);
     Ok(canon.to_string_lossy().into_owned())

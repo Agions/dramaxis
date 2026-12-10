@@ -8,7 +8,7 @@
 //! 5. 帧率自适应与时间轴重映射 (FPS Drift & Retiming)
 //! 6. 音频共振峰与微调音高 (Pitch Shift: 针对不同声画情绪进行音高微移)
 //! 7. 空间环绕与混响处理 (Reverb & Low/High Cut Filtering)
-//! 8. 母带标准工业元数据封装 (Mastering Metadata: 注入 Dramaxis 规范元数据)
+//! 8. 母带标准工业元数据封装 (Mastering Metadata: 注入 soli-lume 规范元数据)
 
 use serde::{Deserialize, Serialize};
 
@@ -293,13 +293,13 @@ impl MasterOptions {
             "-metadata".into(),
             format!("comment=Master_{pseudo_hash}"),
             "-metadata".into(),
-            "encoder=Dramaxis Mastering Studio v1.4".into(),
+            "encoder=soli-lume Mastering Studio v1.4".into(),
         ];
         if self.ai_compliance_badge {
             args.push("-metadata".into());
             args.push("ai_generated=true".into());
             args.push("-metadata".into());
-            args.push("compliance_label=Dramaxis_AI_Synthesized".into());
+            args.push("compliance_label=soli-lume_AI_Synthesized".into());
         }
         args
     }

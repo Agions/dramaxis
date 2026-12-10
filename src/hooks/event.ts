@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · useTauriEvent — Tauri 事件订阅通用 hook
+ * soli-lume v1.1.0 · useTauriEvent — Tauri 事件订阅通用 hook
  *
  * 自动处理:
  * - listen() 返回 Promise<UnlistenFn>,用 useEffect lifecycle 配对
@@ -13,13 +13,15 @@
  *   });
  */
 
-import { useEffect, type DependencyList } from "react";
+import { useEffect, useRef, type DependencyList } from "react";
 import { listen, type Event, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type TauriEventHandler<T = unknown> = (event: Event<T>) => void;
 
 /**
  * 订阅一个 Tauri 后端事件,组件卸载时自动 unlisten。
+ *
+ * 通过 `handlerRef` 始终调用最新的回调实例，避免未显式声明 `deps` 时捕获陈旧闭包。
  *
  * @param event 事件名(如 "app:locale_changed")
  * @param handler 事件回调
@@ -30,13 +32,16 @@ export function useTauriEvent<T = unknown>(
   handler: TauriEventHandler<T>,
   deps: DependencyList = [],
 ): void {
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+
   useEffect(() => {
     let unlisten: UnlistenFn | undefined;
     let mounted = true;
     (async () => {
       try {
         const fn = await listen<T>(event, (e) => {
-          if (mounted) handler(e);
+          if (mounted) handlerRef.current(e);
         });
         if (!mounted) {
           fn();

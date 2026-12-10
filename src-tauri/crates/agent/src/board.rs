@@ -1,4 +1,4 @@
-//! dramaxis-agent::blackboard · 强类型版本化多智能体黑板总线 (Typed Versioned Blackboard)
+//! soli-lume-agent::blackboard · 强类型版本化多智能体黑板总线 (Typed Versioned Blackboard)
 //!
 //! 提供跨智能体数据传递、剧本版本链追溯 (v1, v2, v3...) 与多模态视听产物存储
 
@@ -67,7 +67,7 @@ pub struct AudioBriefArtifact {
     pub dialogue_summary: String,
     /// P0-1: 真实 ASR 原片台词流（带时间戳与原声金句标注）
     #[serde(default)]
-    pub transcript_segments: Vec<dramaxis_subtitle::TranscriptSegment>,
+    pub transcript_segments: Vec<soli_lume_subtitle::TranscriptSegment>,
     /// 实际命中的 ASR 通道（sidecar_srt / whisper_cli_local / whisper_http_api / none_fallback）
     #[serde(default)]
     pub asr_provider: Option<String>,

@@ -1,10 +1,34 @@
 //! src-tauri 命令 · app 元信息 + 系统探测
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use chrono::{DateTime, Utc};
-use dramaxis_core::AppContext;
-use dramaxis_detect::Ffmpeg;
+use soli_lume_core::AppContext;
+use soli_lume_detect::Ffmpeg;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+
+static MAIN_REVEALED: AtomicBool = AtomicBool::new(false);
+
+/// 幂等显示主窗口并关闭 Splash 启动窗（冷启动零白屏切换）
+pub fn reveal_main_window(app: &AppHandle) {
+    if MAIN_REVEALED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.close();
+    }
+}
+
+/// 前端首屏挂载完成后通知 Rust 展示主窗口并关闭 Splash
+#[tauri::command]
+pub async fn app_ready(app: AppHandle) {
+    reveal_main_window(&app);
+}
 
 /// 返回 AppContext 中的 semver 版本 (字符串格式)
 #[tauri::command]

@@ -1,4 +1,4 @@
-//! dramaxis-storage::patch · 零依赖 RFC 6902 JSON Patch 增量差分与重放引擎
+//! soli-lume-storage::patch · 零依赖 RFC 6902 JSON Patch 增量差分与重放引擎
 //!
 //! 用于替代全量 `Project` JSON 快照的 Undo/Redo 持久化，将长项目历史栈存储体积降低 85%~95%。
 

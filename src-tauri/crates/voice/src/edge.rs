@@ -2,7 +2,7 @@
 
 use crate::{tts_err, write_output, TtsEngine, TtsOutcome, TtsProviderKind, TtsRequest};
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 use futures::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -76,7 +76,7 @@ impl TtsEngine for EdgeTtsEngine {
         TtsProviderKind::Edge
     }
 
-    async fn synthesize(&self, req: &TtsRequest) -> DramaxisResult<TtsOutcome> {
+    async fn synthesize(&self, req: &TtsRequest) -> SoliLumeResult<TtsOutcome> {
         let conn_id = random_connection_id();
         let url = format!("{EDGE_URL}?TrustedClientToken={EDGE_TOKEN}&ConnectionId={conn_id}");
 

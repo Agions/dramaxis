@@ -17,24 +17,24 @@ use std::path::PathBuf;
 use crate::path_guard::{
     allow_asset_file, ensure_readable_dir, ensure_readable_file, ensure_writable_target,
 };
-use dramaxis_core::domain::{ExportStrategy, MediaFile, ProjectSettings, Timeline};
-use dramaxis_core::error::DramaxisError;
-pub use dramaxis_export::capcut::{CapcutDraftOptions, CapcutDraftResult};
-pub use dramaxis_export::fcpxml::{export_fcpxml_file, FcpxmlOptions};
-pub use dramaxis_export::master::{
+use soli_lume_core::domain::{ExportStrategy, MediaFile, ProjectSettings, Timeline};
+use soli_lume_core::error::SoliLumeError;
+pub use soli_lume_export::capcut::{CapcutDraftOptions, CapcutDraftResult};
+pub use soli_lume_export::fcpxml::{export_fcpxml_file, FcpxmlOptions};
+pub use soli_lume_export::master::{
     DedupIntensity, DedupOptions, MasterOptions, PreFlightDedupReport,
 };
-pub use dramaxis_export::pack::{export_pack_file, import_pack_file, DramaxisPack};
-pub use dramaxis_export::renderer::{
+pub use soli_lume_export::pack::{export_pack_file, import_pack_file, SoliLumePack};
+pub use soli_lume_export::renderer::{
     BatchFissionParams, BatchFissionResult, FissionProgressPayload, RenderProgressPayload,
     RenderVideoParams, RenderVideoResult,
 };
-use dramaxis_export::{
+use soli_lume_export::{
     create_capcut_draft, execute_batch_fission, render_subtitles, render_video_pipeline,
     validate_params, ExportMode, ExportParams, ExportPlan, ExportPlanner, SubtitleFormat,
     SubtitleItem,
 };
-use dramaxis_intake::{build_plans, OutputPlan, PlanOptions};
+use soli_lume_export::{build_plans, OutputPlan, PlanOptions};
 use tauri::Manager;
 
 /// 按模式生成导出计划
@@ -42,16 +42,16 @@ use tauri::Manager;
 pub async fn export_plan(
     mode: ExportMode,
     settings: Option<ProjectSettings>,
-) -> Result<ExportPlan, DramaxisError> {
+) -> Result<ExportPlan, SoliLumeError> {
     ExportPlanner::new()
         .plan(mode, settings.as_ref())
-        .map_err(|e| DramaxisError::InvalidInput(e.to_string()))
+        .map_err(|e| SoliLumeError::InvalidInput(e.to_string()))
 }
 
 /// 校验自定义编码参数
 #[tauri::command]
-pub async fn export_validate_params(params: ExportParams) -> Result<(), DramaxisError> {
-    validate_params(&params).map_err(|e| DramaxisError::InvalidInput(e.to_string()))
+pub async fn export_validate_params(params: ExportParams) -> Result<(), SoliLumeError> {
+    validate_params(&params).map_err(|e| SoliLumeError::InvalidInput(e.to_string()))
 }
 
 /// 渲染字幕文本 (SRT / ASS / VTT)
@@ -59,8 +59,8 @@ pub async fn export_validate_params(params: ExportParams) -> Result<(), Dramaxis
 pub async fn export_render_subtitles(
     items: Vec<SubtitleItem>,
     format: SubtitleFormat,
-) -> Result<String, DramaxisError> {
-    render_subtitles(&items, format).map_err(|e| DramaxisError::InvalidInput(e.to_string()))
+) -> Result<String, SoliLumeError> {
+    render_subtitles(&items, format).map_err(|e| SoliLumeError::InvalidInput(e.to_string()))
 }
 
 /// 按 4 策略生成多视频编排计划
@@ -69,16 +69,16 @@ pub async fn video_build_plans(
     sources: Vec<PathBuf>,
     strategy: ExportStrategy,
     options: Option<PlanOptions>,
-) -> Result<Vec<OutputPlan>, DramaxisError> {
+) -> Result<Vec<OutputPlan>, SoliLumeError> {
     let opts = options.unwrap_or_default();
-    build_plans(&sources, strategy, &opts).map_err(|e| DramaxisError::InvalidInput(e.to_string()))
+    build_plans(&sources, strategy, &opts).map_err(|e| SoliLumeError::InvalidInput(e.to_string()))
 }
 
 /// 导出剪映工程草稿 (.draft 完整多轨与材料)
 #[tauri::command]
 pub async fn export_capcut_draft(
     params: CapcutDraftOptions,
-) -> Result<CapcutDraftResult, DramaxisError> {
+) -> Result<CapcutDraftResult, SoliLumeError> {
     create_capcut_draft(params)
 }
 
@@ -86,7 +86,7 @@ pub async fn export_capcut_draft(
 #[tauri::command]
 pub async fn export_get_dedup_preset(
     intensity: DedupIntensity,
-) -> Result<DedupOptions, DramaxisError> {
+) -> Result<DedupOptions, SoliLumeError> {
     Ok(match intensity {
         DedupIntensity::Mild => DedupOptions::mild(),
         DedupIntensity::Standard => DedupOptions::standard(),
@@ -101,7 +101,7 @@ pub async fn export_evaluate_preflight(
     options: MasterOptions,
     has_original_clips: Option<bool>,
     hard_sub_detected: Option<bool>,
-) -> Result<PreFlightDedupReport, DramaxisError> {
+) -> Result<PreFlightDedupReport, SoliLumeError> {
     Ok(options.evaluate_preflight(
         has_original_clips.unwrap_or(false),
         hard_sub_detected.unwrap_or(false),
@@ -114,7 +114,7 @@ pub async fn export_render_video(
     app_handle: tauri::AppHandle,
     params: RenderVideoParams,
     on_progress: tauri::ipc::Channel<RenderProgressPayload>,
-) -> Result<RenderVideoResult, DramaxisError> {
+) -> Result<RenderVideoResult, SoliLumeError> {
     let preset = params.platform_preset.as_deref().unwrap_or("douyin");
     let validated_video = ensure_readable_file(std::path::Path::new(&params.video_path))?;
     let validated_voice = params
@@ -138,7 +138,7 @@ pub async fn export_render_video(
             .download_dir()
             .unwrap_or_else(|_| std::env::temp_dir());
         let filename = format!(
-            "dramaxis_{}_{}.mp4",
+            "soli_lume_{}_{}.mp4",
             preset.to_lowercase().replace([' ', '/'], "_"),
             chrono::Utc::now().timestamp_millis()
         );
@@ -155,7 +155,7 @@ pub async fn export_render_video(
     let ch_clone = on_progress.clone();
 
     // 动态探测素材预估真实时长，避免进度百分比在非 60 秒视频时断层失真
-    let total_expected_dur = if let Ok(ff) = dramaxis_detect::Ffmpeg::discover() {
+    let total_expected_dur = if let Ok(ff) = soli_lume_detect::Ffmpeg::discover() {
         ff.probe(&validated_video)
             .await
             .map(|p| p.duration_seconds)
@@ -213,7 +213,7 @@ pub async fn export_batch_fission(
     app_handle: tauri::AppHandle,
     params: BatchFissionParams,
     on_progress: tauri::ipc::Channel<FissionProgressPayload>,
-) -> Result<BatchFissionResult, DramaxisError> {
+) -> Result<BatchFissionResult, SoliLumeError> {
     let output_dir: PathBuf = if let Some(dir) = &params.output_dir {
         ensure_writable_target(std::path::Path::new(dir))?
     } else {
@@ -239,7 +239,10 @@ pub async fn export_batch_fission(
 
 /// 在操作系统文件资源管理器中安全打开指定路径
 #[tauri::command]
-pub async fn export_open_folder(path: String) -> Result<(), DramaxisError> {
+pub async fn export_open_folder(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<(), SoliLumeError> {
     let p = std::path::PathBuf::from(&path);
     let canon = if p.is_dir() {
         ensure_readable_dir(&p)?
@@ -247,46 +250,17 @@ pub async fn export_open_folder(path: String) -> Result<(), DramaxisError> {
         ensure_readable_file(&p)?
     };
 
-    #[cfg(target_os = "macos")]
-    {
-        tokio::process::Command::new("open")
-            .arg("-R")
-            .arg(&canon)
-            .spawn()
-            .map_err(|e| DramaxisError::Io(format!("调用 open 命令失败: {e}")))?;
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        let canon_str = canon.to_string_lossy();
-        if canon_str.contains('"') {
-            return Err(DramaxisError::InvalidInput("路径包含非法引号字符".into()));
-        }
-        tokio::process::Command::new("explorer")
-            .arg(format!("/select,{canon_str}"))
-            .spawn()
-            .map_err(|e| DramaxisError::Io(format!("调用 explorer 失败: {e}")))?;
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let target = if canon.is_dir() {
-            canon
-        } else {
-            canon.parent().unwrap_or(&canon).to_path_buf()
-        };
-        tokio::process::Command::new("xdg-open")
-            .arg(target)
-            .spawn()
-            .map_err(|e| DramaxisError::Io(format!("调用 xdg-open 失败: {e}")))?;
-    }
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .reveal_item_in_dir(&canon)
+        .map_err(|e| SoliLumeError::Io(format!("打开系统目录失败: {e}")))?;
 
     Ok(())
 }
 
 /// 唤起本机剪映 PC 客户端
 #[tauri::command]
-pub async fn export_launch_jianying() -> Result<(), DramaxisError> {
+pub async fn export_launch_jianying() -> Result<(), SoliLumeError> {
     #[cfg(target_os = "macos")]
     {
         let status = tokio::process::Command::new("open")
@@ -299,7 +273,7 @@ pub async fn export_launch_jianying() -> Result<(), DramaxisError> {
                 .status()
                 .await;
             if !matches!(alt_status, Ok(ref s) if s.success()) {
-                return Err(DramaxisError::Other(
+                return Err(SoliLumeError::Other(
                     "未能在本机发现已安装的剪映专业版应用程序".into(),
                 ));
             }
@@ -317,18 +291,18 @@ pub async fn export_launch_jianying() -> Result<(), DramaxisError> {
             if possible_exe.exists() {
                 tokio::process::Command::new(possible_exe)
                     .spawn()
-                    .map_err(|e| DramaxisError::Io(format!("启动剪映失败: {e}")))?;
+                    .map_err(|e| SoliLumeError::Io(format!("启动剪映失败: {e}")))?;
                 return Ok(());
             }
         }
-        Err(DramaxisError::Other(
+        Err(SoliLumeError::Other(
             "未能在本机默认路径发现剪映可执行文件".into(),
         ))
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
-        Err(DramaxisError::Other(
+        Err(SoliLumeError::Other(
             "Linux 及其他平台暂不支持直接唤起剪映客户端".into(),
         ))
     }
@@ -341,28 +315,28 @@ pub async fn export_fcpxml_timeline(
     media_files: Vec<MediaFile>,
     options: FcpxmlOptions,
     output_path: String,
-) -> Result<String, DramaxisError> {
+) -> Result<String, SoliLumeError> {
     let path = ensure_writable_target(std::path::Path::new(&output_path))?;
     export_fcpxml_file(&timeline, &media_files, &options, &path)
         .map(|p| p.to_string_lossy().into_owned())
-        .map_err(|e| DramaxisError::Other(e.to_string()))
+        .map_err(|e| SoliLumeError::Other(e.to_string()))
 }
 
-/// 导出创作者资产模板包 (.dramaxis-pack)
+/// 导出创作者资产模板包 (.soli-lume-pack)
 #[tauri::command]
 pub async fn export_template_pack(
-    pack: DramaxisPack,
+    pack: SoliLumePack,
     output_path: String,
-) -> Result<String, DramaxisError> {
+) -> Result<String, SoliLumeError> {
     let path = ensure_writable_target(std::path::Path::new(&output_path))?;
     export_pack_file(&pack, &path)
         .map(|p| p.to_string_lossy().into_owned())
-        .map_err(|e| DramaxisError::Other(e.to_string()))
+        .map_err(|e| SoliLumeError::Other(e.to_string()))
 }
 
-/// 导入并解析创作者资产模板包 (.dramaxis-pack)
+/// 导入并解析创作者资产模板包 (.soli-lume-pack)
 #[tauri::command]
-pub async fn import_template_pack(pack_path: String) -> Result<DramaxisPack, DramaxisError> {
+pub async fn import_template_pack(pack_path: String) -> Result<SoliLumePack, SoliLumeError> {
     let path = ensure_readable_file(std::path::Path::new(&pack_path))?;
-    import_pack_file(&path).map_err(|e| DramaxisError::Other(e.to_string()))
+    import_pack_file(&path).map_err(|e| SoliLumeError::Other(e.to_string()))
 }

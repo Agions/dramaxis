@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 留存曲线张力分析卡片 (RetentionArcCard)
+ * soli-lume v1.1.0 · 留存曲线张力分析卡片 (RetentionArcCard)
  *
  * 核心功能:
  * - 四维留存评分指标 (0~3s Hook / 3~15s 代入 / 15~45s 高潮 / 45s+ 悬念)
@@ -9,7 +9,7 @@
 
 import { memo, useState } from "react";
 import { toast } from "sonner";
-import { scriptIpc, type RetentionTensionArc } from "@dramaxis/ipc";
+import { scriptIpc, type RetentionTensionArc } from "@soli-lume/ipc";
 
 interface RetentionArcCardProps {
   scriptText: string;

@@ -1,12 +1,12 @@
 /**
- * dramaxis v1.3.0 · AgentModelMatrixCard
+ * soli-lume v1.3.0 · AgentModelMatrixCard
  *
  * 异构智能体专精模型矩阵配置卡片 (可折叠)
  */
 
 import { memo, useState } from "react";
-import { Badge, Card } from "@dramaxis/ui";
-import type { ConfigSnapshot } from "@dramaxis/ipc";
+import { Badge, Card } from "@soli-lume/ui";
+import type { ConfigSnapshot } from "@soli-lume/ipc";
 
 const AGENT_ROLES = [
   {

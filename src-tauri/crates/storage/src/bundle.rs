@@ -1,8 +1,8 @@
-//! dramaxis-storage::bundle · .dramaxis 工程包容器管理器
+//! soli-lume-storage::bundle · .soli-lume 工程包容器管理器
 //!
 //! ## 容器目录结构
 //! ```text
-//! MyProject.dramaxis/
+//! MyProject.soli-lume/
 //! ├── project.db          (SQLite WAL 数据库，承载元数据与时间轴)
 //! ├── thumbnails/         (素材缩略图缓存)
 //! ├── audio_cache/        (TTS 旁白切片与波形缓存)
@@ -10,26 +10,26 @@
 //! ```
 //!
 //! ## 容灾与迁移
-//! - 自动支持从旧版 .json / .splicr 遗留工程无缝原地迁移到 .dramaxis 包
+//! - 自动支持从旧版 .json / .splicr 遗留工程无缝原地迁移到 .soli-lume 包
 //! - 写入采用 WAL 事务机制，杜绝断电导致文件损坏
 
 use crate::db::{init_database, load_project, redo, save_checkpoint, save_project, undo};
 use crate::pool::DbPool;
 use crate::AssetError;
-use dramaxis_core::domain::Project;
+use soli_lume_core::domain::Project;
 use rusqlite::Connection;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub type BundleResult<T> = Result<T, AssetError>;
 
-/// .dramaxis 规范工程包句柄
+/// .soli-lume 规范工程包句柄
 #[derive(Debug, Clone)]
-pub struct DramaxisBundle {
+pub struct SoliLumeBundle {
     pub path: PathBuf,
 }
 
-impl DramaxisBundle {
+impl SoliLumeBundle {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let p = path.into();
         Self { path: p }
@@ -62,22 +62,22 @@ impl DramaxisBundle {
     }
 }
 
-/// 规范化工程包路径（若无扩展名则自动补齐 .dramaxis）
+/// 规范化工程包路径（若无扩展名则自动补齐 .soli-lume）
 pub fn normalize_bundle_path(path: &Path) -> PathBuf {
-    if path.extension().and_then(|s| s.to_str()) == Some("dramaxis") {
+    if path.extension().and_then(|s| s.to_str()) == Some("soli-lume") {
         path.to_path_buf()
     } else {
-        path.with_extension("dramaxis")
+        path.with_extension("soli-lume")
     }
 }
 
-/// 创建全新的 .dramaxis 工程包
-pub fn create_bundle(path: &Path, project: &Project) -> BundleResult<DramaxisBundle> {
+/// 创建全新的 .soli-lume 工程包
+pub fn create_bundle(path: &Path, project: &Project) -> BundleResult<SoliLumeBundle> {
     let bundle_path = normalize_bundle_path(path);
 
     // 1. 创建工程包目录结构
     fs::create_dir_all(&bundle_path)?;
-    let bundle = DramaxisBundle::new(&bundle_path);
+    let bundle = SoliLumeBundle::new(&bundle_path);
     fs::create_dir_all(bundle.thumbnails_dir())?;
     fs::create_dir_all(bundle.audio_cache_dir())?;
     fs::create_dir_all(bundle.export_dir())?;
@@ -89,12 +89,12 @@ pub fn create_bundle(path: &Path, project: &Project) -> BundleResult<DramaxisBun
         Ok(())
     })?;
 
-    tracing::info!(bundle = %bundle_path.display(), id = %project.id, "创建 .dramaxis 工程包成功");
+    tracing::info!(bundle = %bundle_path.display(), id = %project.id, "创建 .soli-lume 工程包成功");
     Ok(bundle)
 }
 
-/// 打开 .dramaxis 工程包（自动识别并兼容旧版 .json / .splicr 格式并自动迁移）
-pub fn open_bundle(path: &Path) -> BundleResult<(DramaxisBundle, Project)> {
+/// 打开 .soli-lume 工程包（自动识别并兼容旧版 .json / .splicr 格式并自动迁移）
+pub fn open_bundle(path: &Path) -> BundleResult<(SoliLumeBundle, Project)> {
     if !path.exists() {
         return Err(AssetError::NotFound(format!(
             "工程路径不存在: {}",
@@ -102,7 +102,7 @@ pub fn open_bundle(path: &Path) -> BundleResult<(DramaxisBundle, Project)> {
         )));
     }
 
-    // 兼容：若传入的是旧版单文件 JSON，则自动原地升级为 .dramaxis 工程包
+    // 兼容：若传入的是旧版单文件 JSON，则自动原地升级为 .soli-lume 工程包
     if path.is_file() {
         let is_json_or_splicr = path
             .extension()
@@ -111,13 +111,13 @@ pub fn open_bundle(path: &Path) -> BundleResult<(DramaxisBundle, Project)> {
             .unwrap_or(false);
 
         if is_json_or_splicr {
-            tracing::info!(legacy_file = %path.display(), "检测到遗留工程文件，开始自动迁移到 .dramaxis 包...");
+            tracing::info!(legacy_file = %path.display(), "检测到遗留工程文件，开始自动迁移到 .soli-lume 包...");
             return migrate_legacy_file(path);
         }
     }
 
     // 标准工程包目录
-    let bundle = DramaxisBundle::new(path);
+    let bundle = SoliLumeBundle::new(path);
     if !bundle.db_path().exists() {
         return Err(AssetError::NotFound(format!(
             "工程包缺少核心 project.db: {}",
@@ -139,7 +139,7 @@ pub fn save_bundle(
     project: &Project,
     checkpoint_name: Option<&str>,
 ) -> BundleResult<()> {
-    let bundle = DramaxisBundle::new(bundle_path);
+    let bundle = SoliLumeBundle::new(bundle_path);
     DbPool::global()
         .with_conn(&bundle.db_path(), |conn| {
             save_project(conn, project)?;
@@ -155,7 +155,7 @@ pub fn save_bundle(
 
 /// 执行工程包内的撤销操作 (Undo)
 pub fn undo_bundle(bundle_path: &Path, project_id: &str) -> BundleResult<Option<Project>> {
-    let bundle = DramaxisBundle::new(bundle_path);
+    let bundle = SoliLumeBundle::new(bundle_path);
     DbPool::global()
         .with_conn(&bundle.db_path(), |conn| undo(conn, project_id))
         .map_err(|e| AssetError::ProbeParse(format!("撤销失败: {}", e)))
@@ -163,25 +163,25 @@ pub fn undo_bundle(bundle_path: &Path, project_id: &str) -> BundleResult<Option<
 
 /// 执行工程包内的重做操作 (Redo)
 pub fn redo_bundle(bundle_path: &Path, project_id: &str) -> BundleResult<Option<Project>> {
-    let bundle = DramaxisBundle::new(bundle_path);
+    let bundle = SoliLumeBundle::new(bundle_path);
     DbPool::global()
         .with_conn(&bundle.db_path(), |conn| redo(conn, project_id))
         .map_err(|e| AssetError::ProbeParse(format!("重做失败: {}", e)))
 }
 
-/// 从旧版 JSON / .splicr 文件自动无损迁移到 .dramaxis 工程包
-pub fn migrate_legacy_file(legacy_path: &Path) -> BundleResult<(DramaxisBundle, Project)> {
+/// 从旧版 JSON / .splicr 文件自动无损迁移到 .soli-lume 工程包
+pub fn migrate_legacy_file(legacy_path: &Path) -> BundleResult<(SoliLumeBundle, Project)> {
     let content = fs::read_to_string(legacy_path)?;
     let project: Project = serde_json::from_str(&content)
         .map_err(|e| AssetError::ProbeParse(format!("遗留工程 JSON 反序列化失败: {}", e)))?;
 
-    let target_bundle_path = legacy_path.with_extension("dramaxis");
+    let target_bundle_path = legacy_path.with_extension("soli-lume");
     let bundle = create_bundle(&target_bundle_path, &project)?;
 
     tracing::info!(
         from = %legacy_path.display(),
         to = %target_bundle_path.display(),
-        "遗留工程成功迁移至 .dramaxis 规范包"
+        "遗留工程成功迁移至 .soli-lume 规范包"
     );
 
     Ok((bundle, project))
@@ -194,14 +194,14 @@ mod tests {
     #[test]
     fn test_bundle_lifecycle_and_legacy_migration() {
         let temp_base = std::env::temp_dir().join(format!(
-            "dramaxis-test-{}",
+            "soli-lume-test-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         ));
         fs::create_dir_all(&temp_base).expect("create temp dir");
-        let bundle_target = temp_base.join("DemoMovie.dramaxis");
+        let bundle_target = temp_base.join("DemoMovie.soli-lume");
 
         let project = Project {
             id: "proj-bundle-test".into(),
@@ -244,6 +244,6 @@ mod tests {
             open_bundle(&legacy_file).expect("auto migrate legacy file");
         assert_eq!(migrated_proj.id, "proj-bundle-test");
         assert!(migrated_bundle.db_path().exists());
-        assert!(migrated_bundle.path.ends_with("OldProject.dramaxis"));
+        assert!(migrated_bundle.path.ends_with("OldProject.soli-lume"));
     }
 }

@@ -1,6 +1,6 @@
 # 6-Agent 电影级剧本与解说编排实战
 
-Dramaxis 的核心引擎在于 **Multi-Agent 状态图协同工作群 (`dramaxis-agent`)**。通过模拟专业影视后期与解说制作团队的岗位分工，将传统的单次脚本生成升级为具备多模态感知、留存张力自反思与人机断点协同 (`HITL`) 的闭环流水线。
+soli-lume 的核心引擎在于 **Multi-Agent 状态图协同工作群 (`soli-lume-agent`)**。通过模拟专业影视后期与解说制作团队的岗位分工，将传统的单次脚本生成升级为具备多模态感知、留存张力自反思与人机断点协同 (`HITL`) 的闭环流水线。
 
 ---
 
@@ -27,7 +27,7 @@ graph TD
 | **`VisualCritic` (视觉分析师)** | 场景硬切检测、关键帧抽取、镜头运动与冲突度打分、单镜字数预算 | `Ffmpeg::detect_scenes` + `SceneRagEngine` + 多模态 (`gemini-4-argon` / `gemini-3.8-flash` / `qwen3.8-omni-flash`) | `VisualBriefArtifact` (`Vec<ShotAnnotation>`) |
 | **`Screenwriter` (金牌编剧)** | 多模态看图撰稿、黄金 3 秒 Hook 公式应用、按镜头预算生成第一人称独白 | 多模态/创作模型 (`claude-sonnet-5-5` / `gpt-6.1-terra` / `deepseek-v4-pro`) | `ScriptArtifact` 版本链 (`v1, v2...`) |
 | **`VoiceArtist` (声乐调音师)** | 角色声线匹配、SSML 语速控制、高保真语音合成与真实时长测定 | `EdgeTtsEngine` / `OpenAiTtsEngine` / `GptSovitsTtsEngine` / `MimoTtsEngine` | `VoiceArtifact` |
-| **`SoundEngineer` (混音剪辑师)** | 原片与配音 VAD 静音断句、语义+情绪双驱动声画对齐、5 轨装配与 BGM 闪避 | `dramaxis-subtitle::vad` + `DualDrivenAligner` | `AudioBriefArtifact`, `TimelineArtifact`, `Project.timeline` |
+| **`SoundEngineer` (混音剪辑师)** | 原片与配音 VAD 静音断句、语义+情绪双驱动声画对齐、5 轨装配与 BGM 闪避 | `soli-lume-subtitle::vad` + `DualDrivenAligner` | `AudioBriefArtifact`, `TimelineArtifact`, `Project.timeline` |
 | **`QualityReviewer` (质量守门员)** | 剧本留存张力客观评分 + LLM 主观裁判、成片 4-Gate（Hook/同步/节奏/合规）终审 | `ScriptFlywheelEngine` + `LLM-as-a-Judge` + 合规扫描器 | `QualityReportArtifact` |
 
 ---
@@ -44,7 +44,7 @@ graph TD
 
 ### 步骤 2：自反思演化与人机协同断点 (HITL)
 
-Dramaxis 支持两档人机协同策略：
+soli-lume 支持两档人机协同策略：
 
 - **全自动生产模式 (`auto_mode = true`)**：智能体团队自动完成撰写、自反思修正与配音对齐，直达母带交付中心。
 - **半自动审核模式 (`auto_mode = false`，推荐)**：在剧本质检完成后于 `hitl_approval` 节点自动挂起，创作者可在面板中：

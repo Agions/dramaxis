@@ -1,4 +1,5 @@
 export * from "./i18n";
+export * from "./probe";
 export * from "./pipeline/derive";
 export * from "./stores/asset";
 export * from "./stores/proj";
@@ -8,4 +9,3 @@ export * from "./stores/ui-store";
 export * from "./stores/upd";
 export * from "./stores/play";
 export * from "./stores/shop";
-export * from "./platform";

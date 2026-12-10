@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · update store (Zustand)
+ * soli-lume v1.1.0 · update store (Zustand)
  *
  * 设计 (M4 完整实装):
  * - 镜像后端 UpdateState 完整快照 (单源真相)
@@ -15,7 +15,7 @@ import type {
   UpdatePhase,
   UpdateProgress,
   UpdateState,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 
 interface UpdateStoreState {
   /** 完整状态快照(也写 currentVersion / downloadedPath / error) */
@@ -40,7 +40,7 @@ interface UpdateStoreState {
   reset: (currentVersion: string) => void;
 }
 
-const STORAGE_KEY = "dramaxis_skipped_versions";
+const STORAGE_KEY = "soli_lume_skipped_versions";
 const LEGACY_STORAGE_KEY = "splicr_skipped_versions";
 
 function getInitialSkippedVersions(): string[] {

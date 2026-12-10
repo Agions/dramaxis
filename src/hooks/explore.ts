@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · useAssetExplorer
+ * soli-lume v1.3.0 · useAssetExplorer
  *
  * 资产探索器领域 Hook:
  * - 统一聚合项目当前素材状态与 useProject / useAssets 领域能力
@@ -11,10 +11,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { projectIpc, type MediaFile, type Project } from "@dramaxis/ipc";
+import { projectIpc, type MediaFile, type Project } from "@soli-lume/ipc";
 import { useAssets } from "@hooks/assets";
 import { useProject } from "@hooks/project";
-import { useProjectStore } from "@dramaxis/core";
+import { useProjectStore } from "@soli-lume/core";
 
 export interface UseAssetExplorerReturn {
   currentProject: Project | null;
@@ -35,7 +35,7 @@ export function useAssetExplorer(): UseAssetExplorerReturn {
   const { importFromPaths, remove: removeAssets, search } = useAssets();
 
   const { data: recents } = useQuery({
-    queryKey: ["assets-recent"],
+    queryKey: ["recent-projects"],
     queryFn: projectIpc.listRecent,
   });
 

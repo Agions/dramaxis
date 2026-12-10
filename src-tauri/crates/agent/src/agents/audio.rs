@@ -5,8 +5,8 @@ use crate::board::TimelineArtifact;
 use crate::context::AgentContext;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::domain::{Clip, ScriptSegment, Timeline};
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::domain::{Clip, ScriptSegment, Timeline};
+use soli_lume_core::error::SoliLumeResult;
 use std::path::PathBuf;
 
 #[derive(Debug)]
@@ -22,7 +22,7 @@ impl Agent for SoundEngineerAgent {
         "🎛️ 混音剪辑师 (SoundEngineer)"
     }
 
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
+    async fn execute(&self, ctx: &mut AgentContext) -> SoliLumeResult<Option<String>> {
         let voice_dur = ctx
             .memory
             .get("voice_duration")

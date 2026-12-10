@@ -1,13 +1,14 @@
 /**
- * dramaxis v1.3.0 · 多平台母带处理与规格定制组件 (MasteringOptionsCard / DedupMatrixCard)
+ * soli-lume v1.3.0 · 多平台母带处理与规格定制组件 (MasteringOptionsCard / DedupMatrixCard)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo } from "react";
-import { IconLayers, IconSparkles } from "@dramaxis/ui";
-import type { DedupIntensity, PreFlightDedupReport, SubtitleMaskMode } from "@dramaxis/ipc";
+import { IconLayers, IconSparkles } from "@soli-lume/ui";
+import type { DedupIntensity, PreFlightDedupReport, SubtitleMaskMode } from "@soli-lume/ipc";
+import type { MasteringConfig } from "@hooks/export";
 
 export interface DedupMatrixCardProps {
   antiDupZoom: number;
@@ -18,32 +19,10 @@ export interface DedupMatrixCardProps {
   onApplyPreset: (preset: DedupIntensity) => void;
   showAdvancedDedup: boolean;
   onToggleAdvancedDedup: () => void;
-  enableSpeed: boolean;
-  onEnableSpeedChange: (val: boolean) => void;
-  speedRate: number;
-  onSpeedRateChange: (val: number) => void;
-  enableMirror: boolean;
-  onEnableMirrorChange: (val: boolean) => void;
-  enableNoise: boolean;
-  onEnableNoiseChange: (val: boolean) => void;
-  noiseStrength: number;
-  onNoiseStrengthChange: (val: number) => void;
-  enableFpsDrift: boolean;
-  onEnableFpsDriftChange: (val: boolean) => void;
-  enablePitchShift: boolean;
-  onEnablePitchShiftChange: (val: boolean) => void;
-  pitchShiftRate: number;
-  onPitchShiftRateChange: (val: number) => void;
-  enableBgmReverb: boolean;
-  onEnableBgmReverbChange: (val: boolean) => void;
-  enableMetadataScrub: boolean;
-  onEnableMetadataScrubChange: (val: boolean) => void;
+  mastering: MasteringConfig;
+  onPatchMastering: (patch: Partial<MasteringConfig>) => void;
   subtitleMaskMode?: SubtitleMaskMode;
   onSubtitleMaskModeChange?: (mode: SubtitleMaskMode) => void;
-  enableDynamicKenBurns?: boolean;
-  onEnableDynamicKenBurnsChange?: (val: boolean) => void;
-  aiComplianceBadge?: boolean;
-  onAiComplianceBadgeChange?: (val: boolean) => void;
   preflightReport?: PreFlightDedupReport | null;
   isEvaluatingPreflight?: boolean;
   onRunPreflight?: () => void;
@@ -65,32 +44,10 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
   onApplyPreset,
   showAdvancedDedup,
   onToggleAdvancedDedup,
-  enableSpeed,
-  onEnableSpeedChange,
-  speedRate,
-  onSpeedRateChange,
-  enableMirror,
-  onEnableMirrorChange,
-  enableNoise,
-  onEnableNoiseChange,
-  noiseStrength,
-  onNoiseStrengthChange,
-  enableFpsDrift,
-  onEnableFpsDriftChange,
-  enablePitchShift,
-  onEnablePitchShiftChange,
-  pitchShiftRate,
-  onPitchShiftRateChange,
-  enableBgmReverb,
-  onEnableBgmReverbChange,
-  enableMetadataScrub,
-  onEnableMetadataScrubChange,
+  mastering,
+  onPatchMastering,
   subtitleMaskMode = "none",
   onSubtitleMaskModeChange,
-  enableDynamicKenBurns = false,
-  onEnableDynamicKenBurnsChange,
-  aiComplianceBadge = true,
-  onAiComplianceBadgeChange,
   preflightReport,
   isEvaluatingPreflight = false,
   onRunPreflight,
@@ -102,6 +59,20 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
   fissionMessage,
   onBatchFission,
 }: DedupMatrixCardProps) {
+  const {
+    enableSpeed,
+    speedRate,
+    enableMirror,
+    enableNoise,
+    noiseStrength,
+    enableFpsDrift,
+    enablePitchShift,
+    pitchShiftRate,
+    enableBgmReverb,
+    enableMetadataScrub,
+    enableDynamicKenBurns,
+    aiComplianceBadge,
+  } = mastering;
   const presets = [
     { id: "mild" as const, label: "自然原生", desc: "画质优先" },
     { id: "standard" as const, label: "工业标准", desc: "推荐平衡" },
@@ -200,7 +171,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     <input
                       type="checkbox"
                       checked={enableSpeed}
-                      onChange={(e) => onEnableSpeedChange(e.target.checked)}
+                      onChange={(e) => onPatchMastering({ enableSpeed: e.target.checked })}
                       className="accent-gold cursor-pointer"
                     />
                     <span>帧率微变速</span>
@@ -214,7 +185,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     max={1.05}
                     step={0.005}
                     value={speedRate}
-                    onChange={(e) => onSpeedRateChange(parseFloat(e.target.value))}
+                    onChange={(e) => onPatchMastering({ speedRate: parseFloat(e.target.value) })}
                     className="w-full accent-gold"
                   />
                 )}
@@ -226,7 +197,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 <input
                   type="checkbox"
                   checked={enableMirror}
-                  onChange={(e) => onEnableMirrorChange(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ enableMirror: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>
@@ -238,7 +209,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     <input
                       type="checkbox"
                       checked={enableNoise}
-                      onChange={(e) => onEnableNoiseChange(e.target.checked)}
+                      onChange={(e) => onPatchMastering({ enableNoise: e.target.checked })}
                       className="accent-gold cursor-pointer"
                     />
                     <span>胶片颗粒高斯噪点</span>
@@ -252,7 +223,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     max={0.05}
                     step={0.005}
                     value={noiseStrength}
-                    onChange={(e) => onNoiseStrengthChange(parseFloat(e.target.value))}
+                    onChange={(e) => onPatchMastering({ noiseStrength: parseFloat(e.target.value) })}
                     className="w-full accent-gold"
                   />
                 )}
@@ -264,7 +235,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 <input
                   type="checkbox"
                   checked={enableFpsDrift}
-                  onChange={(e) => onEnableFpsDriftChange(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ enableFpsDrift: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>
@@ -276,7 +247,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     <input
                       type="checkbox"
                       checked={enablePitchShift}
-                      onChange={(e) => onEnablePitchShiftChange(e.target.checked)}
+                      onChange={(e) => onPatchMastering({ enablePitchShift: e.target.checked })}
                       className="accent-gold cursor-pointer"
                     />
                     <span>人声音高微偏移 (防声纹对碰)</span>
@@ -292,7 +263,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                     max={1.03}
                     step={0.005}
                     value={pitchShiftRate}
-                    onChange={(e) => onPitchShiftRateChange(parseFloat(e.target.value))}
+                    onChange={(e) => onPatchMastering({ pitchShiftRate: parseFloat(e.target.value) })}
                     className="w-full accent-gold"
                   />
                 )}
@@ -304,18 +275,18 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 <input
                   type="checkbox"
                   checked={enableBgmReverb}
-                  onChange={(e) => onEnableBgmReverbChange(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ enableBgmReverb: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>
 
               {/* 8. 母带标准元数据封装 */}
               <label className="flex items-center justify-between cursor-pointer">
-                <span>封装 Dramaxis 工业标准母带元数据</span>
+                <span>封装 soli-lume 工业标准母带元数据</span>
                 <input
                   type="checkbox"
                   checked={enableMetadataScrub}
-                  onChange={(e) => onEnableMetadataScrubChange(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ enableMetadataScrub: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>
@@ -343,7 +314,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 <input
                   type="checkbox"
                   checked={enableDynamicKenBurns}
-                  onChange={(e) => onEnableDynamicKenBurnsChange?.(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ enableDynamicKenBurns: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>
@@ -354,7 +325,7 @@ export const MasteringOptionsCard = memo(function MasteringOptionsCard({
                 <input
                   type="checkbox"
                   checked={aiComplianceBadge}
-                  onChange={(e) => onAiComplianceBadgeChange?.(e.target.checked)}
+                  onChange={(e) => onPatchMastering({ aiComplianceBadge: e.target.checked })}
                   className="accent-gold cursor-pointer"
                 />
               </label>

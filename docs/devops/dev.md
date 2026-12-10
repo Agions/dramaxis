@@ -1,6 +1,6 @@
 # 本地开发与环境准备指南 (Local Development)
 
-本文档面向全栈与底层核心贡献者，介绍如何在本地工作站快速搭建 **Dramaxis (剧枢)** 的完整开发与调试环境。
+本文档面向全栈与底层核心贡献者，介绍如何在本地工作站快速搭建 **soli-lume (剧枢)** 的完整开发与调试环境。
 
 ---
 
@@ -11,8 +11,8 @@
 | 工具链组件 | 推荐版本 | 安装与版本验证指令 | 说明 |
 | :--- | :--- | :--- | :--- |
 | **Node.js** | `>= 20.18.0` (LTS) | `node -v` | 推荐使用 nvm 或 fnm 统一管理 |
-| **pnpm** | `>= 9.0.0` | `pnpm -v` | 通过 `corepack enable pnpm` 开启 |
-| **Rust 编译器** | `>= 1.82.0 (Stable)` | `rustc -V && cargo -V` | 通过 `rustup update stable` 安装 |
+| **pnpm** | `>= 10.0.0` | `pnpm -v` | 通过 `corepack enable pnpm` 开启 |
+| **Rust 编译器** | `>= 1.85.0 (Stable)` | `rustc -V && cargo -V` | 通过 `rustup update stable` 安装 |
 | **Tauri CLI** | `v2.x` | `pnpm tauri -V` | 项目内已通过 devDependencies 集成 |
 | **FFmpeg** | `>= 6.0` | `ffmpeg -version` | 必须位于系统 `PATH` 环境变量中 |
 
@@ -25,8 +25,8 @@
 
 ```bash
 # 1. 克隆代码仓库
-git clone https://github.com/Agions/dramaxis.git
-cd dramaxis
+git clone https://github.com/Agions/soli-lume.git
+cd soli-lume
 
 # 2. 安装前端 Monorepo 全量依赖
 pnpm install
@@ -49,7 +49,7 @@ pnpm tauri dev
 项目根目录 `package.json` 内建了一套高效的工程化脚本命令：
 
 ```bash
-# 自动提取 Rust 结构体与 Commands 并重写前端 @dramaxis/ipc 类型
+# 自动提取 Rust 结构体与 Commands 并重写前端 @soli-lume/ipc 类型
 pnpm gen:ipc
 
 # 执行全套文档死链与排版规范扫描

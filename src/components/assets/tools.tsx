@@ -1,11 +1,11 @@
 /**
- * dramaxis v1.4.0 · 资产管理器工具栏 (AssetExplorerToolbar)
+ * soli-lume v1.4.0 · 资产管理器工具栏 (AssetExplorerToolbar)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
-import { Button, IconFolder, IconPlus, IconSearch } from "@dramaxis/ui";
+import { Button, IconFolder, IconPlus, IconSearch } from "@soli-lume/ui";
 
 export interface AssetExplorerToolbarProps {
   searchQuery: string;

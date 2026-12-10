@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.3.0 · CinemaMonitor · 居中专业视听监看台 (全景虚拟时钟与叠层播放引擎)
+ * soli-lume v1.3.0 · CinemaMonitor · 居中专业视听监看台 (全景虚拟时钟与叠层播放引擎)
  *
  * 核心升级:
  * - 9:16 短剧竖屏 / 16:9 影视长剧 / 1:1 社交方形 一键构图切换 (Aspect Ratio Switcher)
@@ -13,12 +13,13 @@
  * - 电影级内嵌音频频谱仪 (AudioVisualizerCanvas)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo, useRef, useEffect, useMemo, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { assetsIpc } from "@dramaxis/ipc";
+import { assetsIpc } from "@soli-lume/ipc";
+import { formatTime } from "@soli-lume/utils";
 import { toast } from "sonner";
 import {
   IconFilm,
@@ -28,14 +29,11 @@ import {
   IconShield,
   IconWave,
   IconZap,
-} from "@dramaxis/ui";
+} from "@soli-lume/ui";
 import { AudioVisualizerCanvas } from "./visual";
+import type { SubtitleStyleKind } from "@soli-lume/core";
 
-export type SubtitleStylePreset =
-  | "cinema_amber"
-  | "yellow_black"
-  | "retro_red"
-  | "minimal_white";
+export type SubtitleStylePreset = SubtitleStyleKind;
 
 export type AspectRatioKind = "9:16" | "16:9" | "1:1";
 
@@ -252,27 +250,24 @@ export const CinemaMonitor = memo(function CinemaMonitor({
     );
   }, [subtitles, currentTime]);
 
-  // 6. 当前时间戳所处的分镜切片
+  // 6. 当前时间戳所处的分镜切片（预排序 sceneCuts，避免每帧 currentTime 重复排序）
+  const sortedSceneCuts = useMemo(() => {
+    if (!sceneCuts || sceneCuts.length === 0) return [];
+    return [...sceneCuts].sort((a, b) => a - b);
+  }, [sceneCuts]);
+
   const activeSceneIndex = useMemo(() => {
-    if (!sceneCuts || sceneCuts.length === 0) return null;
-    const sorted = [...sceneCuts].sort((a, b) => a - b);
+    if (sortedSceneCuts.length === 0) return null;
     let prev = 0;
-    for (let i = 0; i < sorted.length; i++) {
-      const cut = sorted[i];
+    for (let i = 0; i < sortedSceneCuts.length; i++) {
+      const cut = sortedSceneCuts[i];
       if (cut !== undefined && currentTime >= prev && currentTime < cut) {
         return i + 1;
       }
       prev = cut ?? prev;
     }
-    return sorted.length + 1;
-  }, [sceneCuts, currentTime]);
-
-  const formatTime = (secs: number) => {
-    const safeSecs = Math.max(0, Math.floor(secs || 0));
-    const mins = Math.floor(safeSecs / 60);
-    const remaining = safeSecs % 60;
-    return `${String(mins).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
-  };
+    return sortedSceneCuts.length + 1;
+  }, [sortedSceneCuts, currentTime]);
 
   const getContainerRatioStyle = () => {
     switch (aspectRatio) {

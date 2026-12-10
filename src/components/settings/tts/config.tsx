@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { ConfigSnapshot } from "@dramaxis/ipc";
-import { Card } from "@dramaxis/ui";
+import type { ConfigSnapshot } from "@soli-lume/ipc";
+import { Card } from "@soli-lume/ui";
 import { MOSSLAND_PRESET_VOICES, type TtsMeta } from "./opt";
 
 interface TtsEngineConfigCardProps {
@@ -138,7 +138,7 @@ export function TtsEngineConfigCard({
               tts_base_url: e.target.value || null,
             }))
           }
-          placeholder={currentTts.defaultBaseUrl || "官方默认地址"}
+          placeholder={currentTts.defaultBaseUrl || "默认地址"}
           className="w-full rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-xs font-mono text-text-primary focus:border-gold focus:outline-none"
         />
       </div>

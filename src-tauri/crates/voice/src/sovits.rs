@@ -2,7 +2,7 @@
 
 use crate::{tts_err, write_output, TtsEngine, TtsOutcome, TtsProviderKind, TtsRequest};
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 
 #[derive(Debug, Clone)]
 pub struct GptSovitsOptions {
@@ -33,7 +33,7 @@ impl GptSovitsTtsEngine {
     pub fn new(opts: GptSovitsOptions) -> Self {
         Self {
             opts,
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -44,7 +44,7 @@ impl TtsEngine for GptSovitsTtsEngine {
         TtsProviderKind::GptSovits
     }
 
-    async fn synthesize(&self, req: &TtsRequest) -> DramaxisResult<TtsOutcome> {
+    async fn synthesize(&self, req: &TtsRequest) -> SoliLumeResult<TtsOutcome> {
         if self.opts.ref_audio_path.is_empty() {
             return Err(tts_err(
                 TtsProviderKind::GptSovits,

@@ -1,9 +1,9 @@
 /**
- * dramaxis v1.4.0 · useExportController · 导出工坊状态与事件编排 Hook
+ * soli-lume v1.4.0 · useExportController · 导出工坊状态与事件编排 Hook
  *
  * 从原 754 行单体 ExportStudioPanel 抽离而来：
  * - 将花字风格、BGM/环境音挂载与混音参数、8 维消重强度统一收口至 useWorkshopStore (SSOT)
- * - 负责剪映草稿 (.draft)、MP4 压制、批量母带变体、FCPXML 与 .dramaxis-pack 模板包 IPC 调度
+ * - 负责剪映草稿 (.draft)、MP4 压制、批量母带变体、FCPXML 与 .soli-lume-pack 模板包 IPC 调度
  */
 
 import { useCallback, useState } from "react";
@@ -15,15 +15,122 @@ import {
   type CapcutDraftResult,
   type DedupIntensity,
   type DedupOptions,
-  type DramaxisPack,
+  type SoliLumePack,
   type FcpxmlOptions,
   type FissionProgressPayload,
   type PreFlightDedupReport,
   type ProjectRecord,
   type RenderProgressPayload,
-} from "@dramaxis/ipc";
-import { useWorkshopStore, type SubtitleStyleKind } from "@dramaxis/core";
-import { parseCutPoint } from "@dramaxis/utils";
+} from "@soli-lume/ipc";
+import { useWorkshopStore, type SubtitleStyleKind } from "@soli-lume/core";
+import {
+  basename,
+  formatBytes,
+  getErrorMessage,
+  parseCutPoint,
+} from "@soli-lume/utils";
+
+export interface MasteringConfig {
+  enableSpeed: boolean;
+  speedRate: number;
+  enableMirror: boolean;
+  enableNoise: boolean;
+  noiseStrength: number;
+  enableFpsDrift: boolean;
+  enablePitchShift: boolean;
+  pitchShiftRate: number;
+  enableBgmReverb: boolean;
+  enableMetadataScrub: boolean;
+  enableDynamicKenBurns: boolean;
+  aiComplianceBadge: boolean;
+}
+
+export const DEFAULT_MASTERING_CONFIG: MasteringConfig = {
+  enableSpeed: true,
+  speedRate: 1.02,
+  enableMirror: false,
+  enableNoise: true,
+  noiseStrength: 0.02,
+  enableFpsDrift: true,
+  enablePitchShift: true,
+  pitchShiftRate: 1.015,
+  enableBgmReverb: true,
+  enableMetadataScrub: true,
+  enableDynamicKenBurns: false,
+  aiComplianceBadge: true,
+};
+
+const MASTERING_PRESETS: Partial<
+  Record<
+    DedupIntensity,
+    { zoom: number; msg: string; patch: Partial<MasteringConfig> }
+  >
+> = {
+  mild: {
+    zoom: 1.02,
+    msg: "已切换至【轻度扰动】防重模式",
+    patch: {
+      enableSpeed: true,
+      speedRate: 1.01,
+      enableMirror: false,
+      enableNoise: true,
+      noiseStrength: 0.01,
+      enableFpsDrift: false,
+      enablePitchShift: false,
+      pitchShiftRate: 1.0,
+      enableBgmReverb: false,
+      enableMetadataScrub: true,
+    },
+  },
+  standard: {
+    zoom: 1.04,
+    msg: "已切换至【工业标准】母带模式 (推荐)",
+    patch: {
+      enableSpeed: true,
+      speedRate: 1.02,
+      enableMirror: false,
+      enableNoise: true,
+      noiseStrength: 0.02,
+      enableFpsDrift: true,
+      enablePitchShift: true,
+      pitchShiftRate: 1.015,
+      enableBgmReverb: true,
+      enableMetadataScrub: true,
+    },
+  },
+  aggressive: {
+    zoom: 1.06,
+    msg: "已切换至【多渠道定制】母带微调模式",
+    patch: {
+      enableSpeed: true,
+      speedRate: 1.035,
+      enableMirror: true,
+      enableNoise: true,
+      noiseStrength: 0.035,
+      enableFpsDrift: true,
+      enablePitchShift: true,
+      pitchShiftRate: 1.025,
+      enableBgmReverb: true,
+      enableMetadataScrub: true,
+    },
+  },
+};
+
+function mapSubtitlesForExport(
+  subtitles: { id: string; text: string; start: number; duration: number }[],
+) {
+  return subtitles.map((s) => ({
+    text: s.text,
+    start: s.start,
+    end: s.start + s.duration,
+  }));
+}
+
+function extractCutPoints(
+  sceneCuts: { id: number; time: string; tag: string; emotion: string }[],
+): number[] {
+  return sceneCuts.map((c) => parseCutPoint(c.time));
+}
 
 export interface UseExportControllerArgs {
   currentProject: ProjectRecord | null;
@@ -35,11 +142,6 @@ export interface UseExportControllerArgs {
   voiceDuration?: number;
   subtitles?: { id: string; text: string; start: number; duration: number }[];
   sceneCuts?: { id: number; time: string; tag: string; emotion: string }[];
-}
-
-function fileBasename(p: string | null | undefined, fallback: string): string {
-  if (!p) return fallback;
-  return p.split(/[/\\]/).pop() || fallback;
 }
 
 export function useExportController({
@@ -79,19 +181,13 @@ export function useExportController({
   const [renderPhase, setRenderPhase] = useState("");
   const [activePreset, setActivePreset] = useState<string | null>(null);
 
-  const [enableSpeed, setEnableSpeed] = useState(true);
-  const [speedRate, setSpeedRate] = useState(1.02);
-  const [enableMirror, setEnableMirror] = useState(false);
-  const [enableNoise, setEnableNoise] = useState(true);
-  const [noiseStrength, setNoiseStrength] = useState(0.02);
-  const [enableFpsDrift, setEnableFpsDrift] = useState(true);
-  const [enablePitchShift, setEnablePitchShift] = useState(true);
-  const [pitchShiftRate, setPitchShiftRate] = useState(1.015);
-  const [enableBgmReverb, setEnableBgmReverb] = useState(true);
-  const [enableMetadataScrub, setEnableMetadataScrub] = useState(true);
+  const [mastering, setMastering] = useState<MasteringConfig>(
+    DEFAULT_MASTERING_CONFIG,
+  );
+  const patchMastering = useCallback((patch: Partial<MasteringConfig>) => {
+    setMastering((prev) => ({ ...prev, ...patch }));
+  }, []);
   const [showAdvancedDedup, setShowAdvancedDedup] = useState(false);
-  const [enableDynamicKenBurns, setEnableDynamicKenBurns] = useState(false);
-  const [aiComplianceBadge, setAiComplianceBadge] = useState(true);
   const [preflightReport, setPreflightReport] =
     useState<PreFlightDedupReport | null>(null);
   const [isEvaluatingPreflight, setIsEvaluatingPreflight] = useState(false);
@@ -116,8 +212,8 @@ export function useExportController({
   const [isImportingPack, setIsImportingPack] = useState(false);
   const [importedPackName, setImportedPackName] = useState<string | null>(null);
 
-  const ambientLabel = fileBasename(ambientPath, "未挂载");
-  const bgmLabel = fileBasename(bgmPath, "未挂载");
+  const ambientLabel = ambientPath ? basename(ambientPath) || "未挂载" : "未挂载";
+  const bgmLabel = bgmPath ? basename(bgmPath) || "未挂载" : "未挂载";
 
   const buildDedupOptions = useCallback(
     (forPreflight = false): DedupOptions => ({
@@ -126,39 +222,25 @@ export function useExportController({
         ? antiDupZoom > 1.0
         : antiDupZoom - 1.0 > 0.001,
       zoomRate: antiDupZoom,
-      enableSpeed,
-      speedRate,
-      enableMirror,
-      enableNoise,
-      noiseStrength,
-      enableFpsDrift,
+      enableSpeed: mastering.enableSpeed,
+      speedRate: mastering.speedRate,
+      enableMirror: mastering.enableMirror,
+      enableNoise: mastering.enableNoise,
+      noiseStrength: mastering.noiseStrength,
+      enableFpsDrift: mastering.enableFpsDrift,
       fpsDriftVal: forPreflight ? 0.002 : 30.05,
-      enablePitchShift,
-      pitchShiftRate,
-      enableBgmReverb,
+      enablePitchShift: mastering.enablePitchShift,
+      pitchShiftRate: mastering.pitchShiftRate,
+      enableBgmReverb: mastering.enableBgmReverb,
       reverbDecay: forPreflight ? 0.15 : 0.3,
-      enableMetadataScrub,
+      enableMetadataScrub: mastering.enableMetadataScrub,
       subtitleMaskMode,
-      enableDynamicKenBurns: forPreflight ? enableDynamicKenBurns : false,
-      aiComplianceBadge: forPreflight ? aiComplianceBadge : true,
+      enableDynamicKenBurns: forPreflight
+        ? mastering.enableDynamicKenBurns
+        : false,
+      aiComplianceBadge: forPreflight ? mastering.aiComplianceBadge : true,
     }),
-    [
-      dedupIntensity,
-      antiDupZoom,
-      enableSpeed,
-      speedRate,
-      enableMirror,
-      enableNoise,
-      noiseStrength,
-      enableFpsDrift,
-      enablePitchShift,
-      pitchShiftRate,
-      enableBgmReverb,
-      enableMetadataScrub,
-      subtitleMaskMode,
-      enableDynamicKenBurns,
-      aiComplianceBadge,
-    ],
+    [dedupIntensity, antiDupZoom, mastering, subtitleMaskMode],
   );
 
   const handleRunPreflight = useCallback(async () => {
@@ -172,7 +254,7 @@ export function useExportController({
       setPreflightReport(report);
       toast.info(`原创度评估完成: ${Math.round(report.originalityScore)} 分`);
     } catch (e: unknown) {
-      toast.error(`体检失败: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(`体检失败: ${getErrorMessage(e)}`);
     } finally {
       setIsEvaluatingPreflight(false);
     }
@@ -181,48 +263,13 @@ export function useExportController({
   const handleApplyPreset = useCallback(
     (preset: DedupIntensity) => {
       setDedupIntensity(preset);
-      if (preset === "mild") {
-        onAntiDupZoomChange(1.02);
-        setEnableSpeed(true);
-        setSpeedRate(1.01);
-        setEnableMirror(false);
-        setEnableNoise(true);
-        setNoiseStrength(0.01);
-        setEnableFpsDrift(false);
-        setEnablePitchShift(false);
-        setPitchShiftRate(1.0);
-        setEnableBgmReverb(false);
-        setEnableMetadataScrub(true);
-        toast.info("已切换至【轻度扰动】防重模式");
-      } else if (preset === "standard") {
-        onAntiDupZoomChange(1.04);
-        setEnableSpeed(true);
-        setSpeedRate(1.02);
-        setEnableMirror(false);
-        setEnableNoise(true);
-        setNoiseStrength(0.02);
-        setEnableFpsDrift(true);
-        setEnablePitchShift(true);
-        setPitchShiftRate(1.015);
-        setEnableBgmReverb(true);
-        setEnableMetadataScrub(true);
-        toast.info("已切换至【工业标准】母带模式 (推荐)");
-      } else {
-        onAntiDupZoomChange(1.06);
-        setEnableSpeed(true);
-        setSpeedRate(1.035);
-        setEnableMirror(true);
-        setEnableNoise(true);
-        setNoiseStrength(0.035);
-        setEnableFpsDrift(true);
-        setEnablePitchShift(true);
-        setPitchShiftRate(1.025);
-        setEnableBgmReverb(true);
-        setEnableMetadataScrub(true);
-        toast.info("已切换至【多渠道定制】母带微调模式");
-      }
+      const spec = MASTERING_PRESETS[preset] ?? MASTERING_PRESETS.aggressive;
+      if (!spec) return;
+      onAntiDupZoomChange(spec.zoom);
+      patchMastering(spec.patch);
+      toast.info(spec.msg);
     },
-    [onAntiDupZoomChange, setDedupIntensity],
+    [onAntiDupZoomChange, setDedupIntensity, patchMastering],
   );
 
   const handleSelectAudioTrack = useCallback(
@@ -242,10 +289,14 @@ export function useExportController({
         if (!path) return;
         if (kind === "ambient") {
           setAmbientPath(path);
-          toast.success(`已载入 A2 环境音效轨: ${fileBasename(path, "自定义音效")}`);
+          toast.success(
+            `已载入 A2 环境音效轨: ${basename(path) || "自定义音效"}`,
+          );
         } else {
           setBgmPath(path);
-          toast.success(`已载入 A3 背景配乐轨: ${fileBasename(path, "自定义配乐")}`);
+          toast.success(
+            `已载入 A3 背景配乐轨: ${basename(path) || "自定义配乐"}`,
+          );
         }
       } catch {
         toast.error(kind === "ambient" ? "选择环境音效失败" : "选择背景配乐失败");
@@ -265,21 +316,17 @@ export function useExportController({
 
     setIsExportingDraft(true);
     try {
-      const cutPoints = sceneCuts.map((c) => parseCutPoint(c.time));
+      const cutPoints = extractCutPoints(sceneCuts);
       const res = await exportIpc.capcutDraft({
-        projectName: currentProject.project.name || "Dramaxis 电影工程",
+        projectName: currentProject.project.name || "soli-lume 电影工程",
         videoPath: mediaFile,
         videoDurationSeconds: mediaDuration || 60,
         voicePath: voiceAudioPath ?? null,
         voiceDurationSeconds: voiceDuration || 0,
         antiDupZoom,
         enableAmbientBlur,
-        subtitles: subtitles.map((s) => ({
-          text: s.text,
-          start: s.start,
-          end: s.start + s.duration,
-        })),
-        sceneCuts: cutPoints.length > 0 ? cutPoints : [],
+        subtitles: mapSubtitlesForExport(subtitles),
+        sceneCuts: cutPoints,
         ambientPath: ambientPath ?? null,
         ambientVolume,
         bgmPath: bgmPath ?? null,
@@ -332,22 +379,18 @@ export function useExportController({
       setRenderPhase("启动 FFmpeg 硬件加速压制引擎...");
 
       try {
-        const cutPoints = sceneCuts.map((c) => parseCutPoint(c.time));
+        const cutPoints = extractCutPoints(sceneCuts);
         const res = await exportIpc.renderVideo(
           {
             videoPath: mediaFile,
             voicePath: voiceAudioPath ?? null,
-            subtitles: subtitles.map((s) => ({
-              text: s.text,
-              start: s.start,
-              end: s.start + s.duration,
-            })),
+            subtitles: mapSubtitlesForExport(subtitles),
             platformPreset: presetName,
             antiDupZoom,
             enableAmbientBlur,
             dedup: buildDedupOptions(false),
             outputPath: null,
-            sceneCuts: cutPoints.length > 0 ? cutPoints : [],
+            sceneCuts: cutPoints,
             bgmPath: bgmPath ?? null,
             bgmVolume,
             enableAudioDucking,
@@ -366,7 +409,7 @@ export function useExportController({
 
         setRenderedVideoPath(res.outputPath);
         toast.success(`${presetName} 格式压制渲染成功！`, {
-          description: `成片已保存至: ${res.outputPath} (文件大小: ${(res.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`,
+          description: `成片已保存至: ${res.outputPath} (文件大小: ${formatBytes(res.sizeBytes)})`,
         });
       } catch (e: unknown) {
         const err = e as { message?: string };
@@ -405,21 +448,17 @@ export function useExportController({
     setFissionMessage(`启动 ${fissionCount} 份多版本母带导出流水线...`);
 
     try {
-      const cutPoints = sceneCuts.map((c) => parseCutPoint(c.time));
+      const cutPoints = extractCutPoints(sceneCuts);
       const res = await exportIpc.batchFission(
         {
           videoPath: mediaFile,
           voicePath: voiceAudioPath ?? null,
-          subtitles: subtitles.map((s) => ({
-            text: s.text,
-            start: s.start,
-            end: s.start + s.duration,
-          })),
+          subtitles: mapSubtitlesForExport(subtitles),
           platformPreset: "抖音 / TikTok (9:16)",
           baseDedup: buildDedupOptions(false),
           count: fissionCount,
           outputDir: null,
-          sceneCuts: cutPoints.length > 0 ? cutPoints : [],
+          sceneCuts: cutPoints,
           bgmPath: bgmPath ?? null,
           bgmVolume,
           enableAudioDucking,
@@ -463,14 +502,14 @@ export function useExportController({
     try {
       const target = await saveDialog({
         title: "导出 FCPXML 1.10 专业时间线",
-        defaultPath: `${currentProject.project.name || "dramaxis"}.fcpxml`,
+        defaultPath: `${currentProject.project.name || "soli-lume"}.fcpxml`,
         filters: [{ name: "Final Cut Pro XML", extensions: ["fcpxml"] }],
       });
       if (!target) return;
 
       setIsExportingFcpxml(true);
       const options: FcpxmlOptions = {
-        projectName: currentProject.project.name || "Dramaxis Project",
+        projectName: currentProject.project.name || "soli-lume Project",
         fps: currentProject.project.settings?.fps ?? 30,
         width: 1080,
         height: 1920,
@@ -499,8 +538,8 @@ export function useExportController({
     try {
       const target = await saveDialog({
         title: "导出创作者资产模板包",
-        defaultPath: `${currentProject?.project.name || "studio-style"}.dramaxis-pack`,
-        filters: [{ name: "Dramaxis Pack", extensions: ["dramaxis-pack", "json"] }],
+        defaultPath: `${currentProject?.project.name || "studio-style"}.soli-lume-pack`,
+        filters: [{ name: "soli-lume Pack", extensions: ["soli-lume-pack", "json"] }],
       });
       if (!target) return;
 
@@ -509,12 +548,12 @@ export function useExportController({
         currentProject?.project.scripts
           ?.filter((s) => s.is_hook)
           .map((s) => s.text) ?? [];
-      const pack: DramaxisPack = {
+      const pack: SoliLumePack = {
         schemaVersion: "1.0",
         name: currentProject?.project.name
           ? `${currentProject.project.name} 风格包`
           : "工作室短剧模板包",
-        author: "Dramaxis Studio",
+        author: "soli-lume Studio",
         version: "1.0.0",
         description: "包含当前工程的爆款 Hook 模版、花字样式与多维母带消重参数",
         tags: ["短剧", "解说", "模板包"],
@@ -540,9 +579,9 @@ export function useExportController({
   const handleImportPack = useCallback(async () => {
     try {
       const selected = await openDialog({
-        title: "选择创作者资产模板包 (.dramaxis-pack)",
+        title: "选择创作者资产模板包 (.soli-lume-pack)",
         multiple: false,
-        filters: [{ name: "Dramaxis Pack", extensions: ["dramaxis-pack", "json"] }],
+        filters: [{ name: "soli-lume Pack", extensions: ["soli-lume-pack", "json"] }],
       });
       if (!selected || typeof selected !== "string") return;
 
@@ -560,29 +599,36 @@ export function useExportController({
         const m = pack.masterOptions;
         setDedupIntensity(m.intensity);
         onAntiDupZoomChange(m.zoomRate);
-        setEnableSpeed(m.enableSpeed);
-        setSpeedRate(m.speedRate);
-        setEnableMirror(m.enableMirror);
-        setEnableNoise(m.enableNoise);
-        setNoiseStrength(m.noiseStrength);
-        setEnableFpsDrift(m.enableFpsDrift);
-        setEnablePitchShift(m.enablePitchShift);
-        setPitchShiftRate(m.pitchShiftRate);
-        setEnableBgmReverb(m.enableBgmReverb);
-        setEnableMetadataScrub(m.enableMetadataScrub);
         setSubtitleMaskMode(m.subtitleMaskMode);
-        setEnableDynamicKenBurns(m.enableDynamicKenBurns);
-        setAiComplianceBadge(m.aiComplianceBadge);
+        patchMastering({
+          enableSpeed: m.enableSpeed,
+          speedRate: m.speedRate,
+          enableMirror: m.enableMirror,
+          enableNoise: m.enableNoise,
+          noiseStrength: m.noiseStrength,
+          enableFpsDrift: m.enableFpsDrift,
+          enablePitchShift: m.enablePitchShift,
+          pitchShiftRate: m.pitchShiftRate,
+          enableBgmReverb: m.enableBgmReverb,
+          enableMetadataScrub: m.enableMetadataScrub,
+          enableDynamicKenBurns: m.enableDynamicKenBurns,
+          aiComplianceBadge: m.aiComplianceBadge,
+        });
       }
       setImportedPackName(`${pack.name} (v${pack.version})`);
       toast.success(`已成功导入并应用模板包「${pack.name}」`);
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      toast.error("导入模板包失败", { description: err?.message ?? String(e) });
+      toast.error("导入模板包失败", { description: getErrorMessage(e) });
     } finally {
       setIsImportingPack(false);
     }
-  }, [onAntiDupZoomChange, setDedupIntensity, setSubtitleMaskMode, setSubtitleStyle]);
+  }, [
+    onAntiDupZoomChange,
+    patchMastering,
+    setDedupIntensity,
+    setSubtitleMaskMode,
+    setSubtitleStyle,
+  ]);
 
   const openFolderSafe = useCallback(async (path: string | null, okMsg: string, errPrefix: string) => {
     if (!path) return;
@@ -615,6 +661,15 @@ export function useExportController({
     }
   }, []);
 
+  const handleSelectAmbientAudio = useCallback(
+    () => handleSelectAudioTrack("ambient"),
+    [handleSelectAudioTrack],
+  );
+  const handleSelectBgmAudio = useCallback(
+    () => handleSelectAudioTrack("bgm"),
+    [handleSelectAudioTrack],
+  );
+
   return {
     subtitleStyle,
     setSubtitleStyle,
@@ -640,32 +695,10 @@ export function useExportController({
     renderProgress,
     renderPhase,
     renderedVideoPath,
-    enableSpeed,
-    setEnableSpeed,
-    speedRate,
-    setSpeedRate,
-    enableMirror,
-    setEnableMirror,
-    enableNoise,
-    setEnableNoise,
-    noiseStrength,
-    setNoiseStrength,
-    enableFpsDrift,
-    setEnableFpsDrift,
-    enablePitchShift,
-    setEnablePitchShift,
-    pitchShiftRate,
-    setPitchShiftRate,
-    enableBgmReverb,
-    setEnableBgmReverb,
-    enableMetadataScrub,
-    setEnableMetadataScrub,
+    mastering,
+    patchMastering,
     showAdvancedDedup,
     setShowAdvancedDedup,
-    enableDynamicKenBurns,
-    setEnableDynamicKenBurns,
-    aiComplianceBadge,
-    setAiComplianceBadge,
     preflightReport,
     isEvaluatingPreflight,
     isFissioning,
@@ -680,8 +713,8 @@ export function useExportController({
     importedPackName,
     handleRunPreflight,
     handleApplyPreset,
-    handleSelectAmbientAudio: () => handleSelectAudioTrack("ambient"),
-    handleSelectBgmAudio: () => handleSelectAudioTrack("bgm"),
+    handleSelectAmbientAudio,
+    handleSelectBgmAudio,
     handleExportJianying,
     handleOpenDraftFolder,
     handleLaunchJianying,

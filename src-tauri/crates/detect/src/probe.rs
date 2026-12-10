@@ -1,7 +1,7 @@
 //! 媒体探针与硬件加速识别 (Media Probe & Hardware Acceleration)
 
-use dramaxis_core::error::{DramaxisError, DramaxisResult};
-use dramaxis_core::CancelToken;
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
+use soli_lume_core::CancelToken;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ type ProbeCache = OnceLock<RwLock<HashMap<ProbeCacheKey, FfmpegProbe>>>;
 
 impl crate::ffmpeg::Ffmpeg {
     /// 探针:提取媒体元数据。
-    pub async fn probe(&self, path: &Path) -> DramaxisResult<FfmpegProbe> {
+    pub async fn probe(&self, path: &Path) -> SoliLumeResult<FfmpegProbe> {
         let cancel = CancelToken::new();
         self.probe_cancellable(path, &cancel).await
     }
@@ -50,11 +50,11 @@ impl crate::ffmpeg::Ffmpeg {
         &self,
         path: &Path,
         cancel: &CancelToken,
-    ) -> DramaxisResult<FfmpegProbe> {
+    ) -> SoliLumeResult<FfmpegProbe> {
         static PROBE_CACHE: ProbeCache = OnceLock::new();
 
         if !path.exists() {
-            return Err(DramaxisError::Ffmpeg(format!(
+            return Err(SoliLumeError::Ffmpeg(format!(
                 "输入文件不存在: {}",
                 path.display()
             )));
@@ -95,12 +95,12 @@ impl crate::ffmpeg::Ffmpeg {
         let output = cancel
             .run_command(&mut cmd)
             .await
-            .map_err(|e| DramaxisError::Ffmpeg(format!("ffprobe 进程启动失败: {e}")))?
-            .ok_or_else(|| DramaxisError::Ffmpeg("ffprobe 探测已被取消".into()))?;
+            .map_err(|e| SoliLumeError::Ffmpeg(format!("ffprobe 进程启动失败: {e}")))?
+            .ok_or_else(|| SoliLumeError::Ffmpeg("ffprobe 探测已被取消".into()))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(DramaxisError::Ffmpeg(format!(
+            return Err(SoliLumeError::Ffmpeg(format!(
                 "ffprobe 失败 (code {:?}): {}",
                 output.status.code(),
                 stderr.trim()
@@ -124,13 +124,13 @@ impl crate::ffmpeg::Ffmpeg {
 }
 
 /// 解析 `ffprobe -print_format json` 的输出。
-pub fn parse_probe_json(json: &str) -> DramaxisResult<FfmpegProbe> {
+pub fn parse_probe_json(json: &str) -> SoliLumeResult<FfmpegProbe> {
     let parsed: serde_json::Value = serde_json::from_str(json)
-        .map_err(|e| DramaxisError::Ffmpeg(format!("解析 ffprobe json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Ffmpeg(format!("解析 ffprobe json 失败: {e}")))?;
 
     let streams = parsed["streams"]
         .as_array()
-        .ok_or_else(|| DramaxisError::Ffmpeg("ffprobe 缺少 streams".into()))?;
+        .ok_or_else(|| SoliLumeError::Ffmpeg("ffprobe 缺少 streams".into()))?;
 
     let video_stream = streams
         .iter()
@@ -140,7 +140,7 @@ pub fn parse_probe_json(json: &str) -> DramaxisResult<FfmpegProbe> {
         .find(|s| s["codec_type"].as_str() == Some("audio"));
 
     if video_stream.is_none() && audio_stream.is_none() {
-        return Err(DramaxisError::Ffmpeg("未找到可用的音视频流".into()));
+        return Err(SoliLumeError::Ffmpeg("未找到可用的音视频流".into()));
     }
 
     let (width, height, video_codec) = if let Some(video) = video_stream {

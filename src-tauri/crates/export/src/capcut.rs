@@ -8,8 +8,8 @@
 //! - 支持直接由领域模型 Timeline 导出原生剪映草稿工程
 //! - 生成 draft_info.json, draft_meta_info.json 与 draft_content.json
 
-use dramaxis_core::domain::{MediaFile, Timeline, TrackKind};
-use dramaxis_core::error::{DramaxisError, DramaxisResult};
+use soli_lume_core::domain::{MediaFile, Timeline, TrackKind};
+use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -116,7 +116,7 @@ pub fn detect_jianying_draft_root() -> (PathBuf, bool) {
 }
 
 /// 核心生成器: 创建剪映完整 5 轨工程草稿
-pub fn create_capcut_draft(opts: CapcutDraftOptions) -> DramaxisResult<CapcutDraftResult> {
+pub fn create_capcut_draft(opts: CapcutDraftOptions) -> SoliLumeResult<CapcutDraftResult> {
     let (detected_root, is_installed) = detect_jianying_draft_root();
     let base_dir = if let Some(custom) = &opts.target_dir {
         PathBuf::from(custom)
@@ -124,11 +124,11 @@ pub fn create_capcut_draft(opts: CapcutDraftOptions) -> DramaxisResult<CapcutDra
         detected_root
     };
 
-    let draft_id = format!("dramaxis_draft_{}", chrono::Utc::now().timestamp_millis());
+    let draft_id = format!("soli_lume_draft_{}", chrono::Utc::now().timestamp_millis());
     let draft_folder = base_dir.join(&draft_id);
 
     std::fs::create_dir_all(&draft_folder)
-        .map_err(|e| DramaxisError::Io(format!("创建剪映工程目录失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("创建剪映工程目录失败: {e}")))?;
 
     // 1. 计算总时长 (优先视频时长，其次配音时长，兜底 60s)
     let total_duration_sec = opts
@@ -153,9 +153,9 @@ pub fn create_capcut_draft(opts: CapcutDraftOptions) -> DramaxisResult<CapcutDra
         }
     });
     let info_str = serde_json::to_string_pretty(&info_content)
-        .map_err(|e| DramaxisError::Io(format!("序列化 draft_info.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("序列化 draft_info.json 失败: {e}")))?;
     std::fs::write(draft_folder.join("draft_info.json"), info_str)
-        .map_err(|e| DramaxisError::Io(format!("写入 draft_info.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("写入 draft_info.json 失败: {e}")))?;
 
     // 3. 生成 draft_meta_info.json
     let meta_content = serde_json::json!({
@@ -169,9 +169,9 @@ pub fn create_capcut_draft(opts: CapcutDraftOptions) -> DramaxisResult<CapcutDra
         "tm_duration": total_duration_us
     });
     let meta_str = serde_json::to_string_pretty(&meta_content)
-        .map_err(|e| DramaxisError::Io(format!("序列化 draft_meta_info.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("序列化 draft_meta_info.json 失败: {e}")))?;
     std::fs::write(draft_folder.join("draft_meta_info.json"), meta_str)
-        .map_err(|e| DramaxisError::Io(format!("写入 draft_meta_info.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("写入 draft_meta_info.json 失败: {e}")))?;
 
     // 4. 组装 draft_content.json 中的材料与多轨
     let mut materials_videos = Vec::new();
@@ -492,9 +492,9 @@ pub fn create_capcut_draft(opts: CapcutDraftOptions) -> DramaxisResult<CapcutDra
     });
 
     let content_str = serde_json::to_string_pretty(&content_data)
-        .map_err(|e| DramaxisError::Io(format!("序列化 draft_content.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("序列化 draft_content.json 失败: {e}")))?;
     std::fs::write(draft_folder.join("draft_content.json"), content_str)
-        .map_err(|e| DramaxisError::Io(format!("写入 draft_content.json 失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("写入 draft_content.json 失败: {e}")))?;
 
     Ok(CapcutDraftResult {
         draft_folder: draft_folder.to_string_lossy().to_string(),
@@ -511,7 +511,7 @@ pub fn export_capcut_from_timeline(
     timeline: &Timeline,
     media_files: &[MediaFile],
     target_dir: Option<String>,
-) -> DramaxisResult<CapcutDraftResult> {
+) -> SoliLumeResult<CapcutDraftResult> {
     let mut video_path = None;
     let mut video_dur = None;
     let mut scene_cuts = Vec::new();
@@ -669,7 +669,7 @@ mod tests {
             chrono::Utc::now().timestamp_micros()
         ));
         let mut tl = Timeline::default_5tracks();
-        tl.tracks[0].clips.push(dramaxis_core::domain::Clip {
+        tl.tracks[0].clips.push(soli_lume_core::domain::Clip {
             id: "clip_v1".into(),
             media_ref: "/tmp/movie.mp4".into(),
             start_seconds: 0.0,
@@ -677,7 +677,7 @@ mod tests {
             out_seconds: 12.0,
             volume: None,
         });
-        tl.tracks[1].clips.push(dramaxis_core::domain::Clip {
+        tl.tracks[1].clips.push(soli_lume_core::domain::Clip {
             id: "clip_a1".into(),
             media_ref: "/tmp/voice.mp3".into(),
             start_seconds: 0.0,

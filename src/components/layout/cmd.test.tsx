@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useProjectStore, useThemeStore, useUiStore } from "@dramaxis/core";
+import { useProjectStore, useThemeStore, useUiStore } from "@soli-lume/core";
 import { CommandPalette } from "./cmd";
 
 const mockNavigate = vi.fn();
@@ -23,9 +23,9 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@dramaxis/ipc", async () => {
+vi.mock("@soli-lume/ipc", async () => {
   const actual =
-    await vi.importActual<Record<string, unknown>>("@dramaxis/ipc");
+    await vi.importActual<Record<string, unknown>>("@soli-lume/ipc");
   return {
     ...actual,
     agentIpc: {

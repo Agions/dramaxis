@@ -1,7 +1,7 @@
 //! Batch Jobs 持久化任务队列与租约机制
 
 use chrono::{DateTime, Utc};
-use dramaxis_core::domain::{BatchJob, BatchJobStatus, BatchJobType};
+use soli_lume_core::domain::{BatchJob, BatchJobStatus, BatchJobType};
 use rusqlite::{params, Connection, Result as SqlResult};
 
 // ── Batch Jobs 持久化任务队列 (P2-1) ───────────────────────────────────

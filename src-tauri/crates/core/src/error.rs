@@ -1,4 +1,4 @@
-//! dramaxis-core · 统一错误类型
+//! soli-lume-core · 统一错误类型
 //!
 //! 实现了 `serde::Serialize` 让 Tauri IPC 能直接传回前端 (前端拿到的是结构化 JSON)。
 
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// 全应用统一 Result 别名。
-pub type DramaxisResult<T> = Result<T, DramaxisError>;
+pub type SoliLumeResult<T> = Result<T, SoliLumeError>;
 
 /// 全应用统一错误。9 类变体覆盖所有业务失败路径。
 ///
@@ -18,7 +18,7 @@ pub type DramaxisResult<T> = Result<T, DramaxisError>;
 /// - `Updater` 由自动更新返回 (下载 / 校验)
 /// - `Other` 仅作为兜底,新增业务错误前优先复用现有变体
 #[derive(Debug, Error)]
-pub enum DramaxisError {
+pub enum SoliLumeError {
     /// IO 错误 (文件 / 网络 / 临时目录创建失败)
     #[error("IO error: {0}")]
     Io(String),
@@ -67,13 +67,13 @@ pub enum DramaxisError {
     Other(String),
 }
 
-impl From<std::io::Error> for DramaxisError {
+impl From<std::io::Error> for SoliLumeError {
     fn from(e: std::io::Error) -> Self {
-        DramaxisError::Io(e.to_string())
+        SoliLumeError::Io(e.to_string())
     }
 }
 
-/// LLM 提供商标识 (与 `dramaxis-llm::LlmManager` 中定义的 11 个 provider 一一对应)。
+/// LLM 提供商标识 (与 `soli-lume-llm::LlmManager` 中定义的 11 个 provider 一一对应)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LlmProviderKind {
@@ -140,8 +140,8 @@ pub enum TtsProviderKind {
     Mimo,
 }
 
-// 把 DramaxisError 序列化为 JSON 对象给 Tauri 前端
-impl Serialize for DramaxisError {
+// 把 SoliLumeError 序列化为 JSON 对象给 Tauri 前端
+impl Serialize for SoliLumeError {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let code = match self {
@@ -157,7 +157,7 @@ impl Serialize for DramaxisError {
             Self::InvalidInput(_) => "invalid_input",
             Self::Other(_) => "other",
         };
-        let mut st = s.serialize_struct("DramaxisError", 3)?;
+        let mut st = s.serialize_struct("SoliLumeError", 3)?;
         st.serialize_field("kind", code)?;
         st.serialize_field("code", code)?;
         st.serialize_field("message", &self.to_string())?;
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn serialization_shape() {
-        let err = DramaxisError::Config("missing api_key".into());
+        let err = SoliLumeError::Config("missing api_key".into());
         let json = serde_json::to_value(&err).unwrap();
         assert_eq!(json["code"], "config");
         assert_eq!(json["kind"], "config");
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn llm_error_carries_provider() {
-        let err = DramaxisError::Llm {
+        let err = SoliLumeError::Llm {
             provider: LlmProviderKind::OpenAi,
             message: "401".into(),
         };

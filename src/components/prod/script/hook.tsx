@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 黄金 3 秒爆款 Hook 公式引擎卡片 (HookEngineCard)
+ * soli-lume v1.1.0 · 黄金 3 秒爆款 Hook 公式引擎卡片 (HookEngineCard)
  *
  * 核心功能:
  * - 0~3s 黄金留存开篇推导 (结果前置 / 反常识 / 生存危机 / 极度共情)
@@ -9,7 +9,7 @@
 
 import { memo, useState } from "react";
 import { toast } from "sonner";
-import { scriptIpc, type HookCandidate } from "@dramaxis/ipc";
+import { scriptIpc, type HookCandidate } from "@soli-lume/ipc";
 
 interface HookEngineCardProps {
   userPrompt: string;

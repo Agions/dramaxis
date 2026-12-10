@@ -3,15 +3,10 @@
 //! 包含敏感凭据与重量级底层服务句柄 (LLM, TTS, ASR, FFmpeg, Config)
 //! 严格只驻留在 Rust 进程内存中，绝不随 AgentContext 序列化至前端 IPC。
 
-use std::path::PathBuf;
-
 use crate::types::AgentRole;
-use dramaxis_core::services::{AgentModelMatrix, ConfigSnapshot};
-use dramaxis_script::LlmProviderKind;
-use dramaxis_voice::{
-    engine, EdgeTtsOptions, GptSovitsOptions, MimoTtsOptions, OpenAiTtsOptions, TtsEngine,
-    TtsEngineConfig,
-};
+use soli_lume_core::services::{AgentModelMatrix, ConfigSnapshot};
+use soli_lume_script::LlmProviderKind;
+use soli_lume_voice::{TtsEngine, TtsFactoryParams};
 
 /// 智能体私有运行时依赖容器
 #[derive(Debug, Clone, Default)]
@@ -22,7 +17,7 @@ pub struct AgentRuntimeDeps {
     pub provider: Option<String>,
     pub matrix: Option<AgentModelMatrix>,
     /// 原片 ASR 语音转写配置（本地 whisper-cli / 局域网或云端 Whisper API）
-    pub asr_config: dramaxis_subtitle::AsrConfig,
+    pub asr_config: soli_lume_subtitle::AsrConfig,
     /// 配音 TTS 引擎配置（支持 Edge / OpenAI / MiMo / Mossland / GPT-SoVITS）
     pub tts_provider: Option<String>,
     pub tts_api_key: Option<String>,
@@ -36,23 +31,7 @@ pub struct AgentRuntimeDeps {
 impl AgentRuntimeDeps {
     /// 从系统配置快照构造（完整注入 LLM / ASR / TTS 运行时参数）
     pub fn from_config(snap: &ConfigSnapshot) -> Self {
-        let mut asr_config = dramaxis_subtitle::AsrConfig {
-            whisper_cli_path: snap.asr_whisper_cli_path.clone().map(PathBuf::from),
-            whisper_model_path: snap.asr_whisper_model_path.clone().map(PathBuf::from),
-            api_base_url: snap.asr_api_base_url.clone(),
-            api_key: snap.asr_api_key.clone(),
-            ..Default::default()
-        };
-        if let Some(ref model) = snap.asr_api_model {
-            if !model.trim().is_empty() {
-                asr_config.api_model = model.clone();
-            }
-        }
-        if let Some(ref lang) = snap.asr_language {
-            if !lang.trim().is_empty() {
-                asr_config.language = lang.clone();
-            }
-        }
+        let asr_config = soli_lume_subtitle::AsrConfig::from_config(snap, None);
 
         Self {
             api_key: snap.llm_api_key.clone(),
@@ -115,84 +94,17 @@ impl AgentRuntimeDeps {
 
     /// 根据注入的配音配置构建对应 TTS 引擎实例，返回 `(engine, voice_id, provider_id)`
     pub fn build_tts_engine(&self) -> (Box<dyn TtsEngine>, String, String) {
-        let provider = self
-            .tts_provider
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("edge")
-            .to_lowercase();
-        let voice = self
-            .tts_voice
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("zh-CN-YunxiNeural")
-            .to_string();
-
-        let cfg = match provider.as_str() {
-            "mossland" => TtsEngineConfig::OpenAi(OpenAiTtsOptions {
-                api_key: self.tts_api_key.clone().unwrap_or_default(),
-                base_url: self
-                    .tts_base_url
-                    .clone()
-                    .filter(|u| !u.trim().is_empty())
-                    .unwrap_or_else(|| "https://api.mossland.studio/v1".into()),
-                model: self
-                    .tts_model
-                    .clone()
-                    .filter(|m| !m.trim().is_empty())
-                    .unwrap_or_else(|| "moss-tts-v1".into()),
-                voice: voice.clone(),
-            }),
-            "open-ai" | "openai" | "custom" => TtsEngineConfig::OpenAi(OpenAiTtsOptions {
-                api_key: self
-                    .tts_api_key
-                    .clone()
-                    .or_else(|| self.api_key.clone())
-                    .unwrap_or_default(),
-                base_url: self
-                    .tts_base_url
-                    .clone()
-                    .filter(|u| !u.trim().is_empty())
-                    .unwrap_or_else(|| "https://api.openai.com/v1".into()),
-                model: self
-                    .tts_model
-                    .clone()
-                    .filter(|m| !m.trim().is_empty())
-                    .unwrap_or_else(|| "tts-1".into()),
-                voice: voice.clone(),
-            }),
-            "mimo" => TtsEngineConfig::Mimo(MimoTtsOptions {
-                api_key: self.tts_api_key.clone().unwrap_or_default(),
-                base_url: self
-                    .tts_base_url
-                    .clone()
-                    .filter(|u| !u.trim().is_empty())
-                    .unwrap_or_else(|| "https://api.xiaomimimo.com/v1".into()),
-                model: self
-                    .tts_model
-                    .clone()
-                    .filter(|m| !m.trim().is_empty())
-                    .unwrap_or_else(|| "mimo-v2.5-tts".into()),
-                voice: voice.clone(),
-            }),
-            "gpt-sovits" => TtsEngineConfig::GptSovits(GptSovitsOptions {
-                base_url: self
-                    .tts_base_url
-                    .clone()
-                    .filter(|u| !u.trim().is_empty())
-                    .unwrap_or_else(|| "http://127.0.0.1:9880".into()),
-                ref_audio_path: self.tts_ref_audio_path.clone().unwrap_or_default(),
-                prompt_text: self.tts_prompt_text.clone().unwrap_or_default(),
-                prompt_lang: "zh".into(),
-            }),
-            _ => TtsEngineConfig::Edge(EdgeTtsOptions {
-                voice: voice.clone(),
-            }),
-        };
-
-        (engine(cfg), voice, provider)
+        soli_lume_voice::from_params(TtsFactoryParams {
+            provider: self.tts_provider.clone(),
+            api_key: self.tts_api_key.clone(),
+            fallback_api_key: self.api_key.clone(),
+            base_url: self.tts_base_url.clone(),
+            model: self.tts_model.clone(),
+            voice: self.tts_voice.clone(),
+            ref_audio_path: self.tts_ref_audio_path.clone(),
+            prompt_text: self.tts_prompt_text.clone(),
+            default_edge_voice: "zh-CN-YunxiNeural".into(),
+        })
     }
 }
 
@@ -225,12 +137,12 @@ mod tests {
         let (engine_inst, voice, provider) = deps.build_tts_engine();
         assert_eq!(provider, "openai");
         assert_eq!(voice, "nova");
-        assert_eq!(engine_inst.kind(), dramaxis_voice::TtsProviderKind::OpenAi);
+        assert_eq!(engine_inst.kind(), soli_lume_voice::TtsProviderKind::OpenAi);
 
         let default_deps = AgentRuntimeDeps::default();
         let (default_engine, default_voice, default_provider) = default_deps.build_tts_engine();
         assert_eq!(default_provider, "edge");
         assert_eq!(default_voice, "zh-CN-YunxiNeural");
-        assert_eq!(default_engine.kind(), dramaxis_voice::TtsProviderKind::Edge);
+        assert_eq!(default_engine.kind(), soli_lume_voice::TtsProviderKind::Edge);
     }
 }

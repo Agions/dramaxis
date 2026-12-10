@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { useUiStore } from "@dramaxis/core";
+import { useUiStore } from "@soli-lume/core";
 import {
   detectIpc,
   settingsIpc,
   toolchainIpc,
   type ConfigSnapshot,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { EnvironmentSection } from "./env";
 import { LlmProvidersSection } from "./llm";
 import { KeybindingsSection } from "./keys";
@@ -23,9 +23,9 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@dramaxis/ipc", async () => {
+vi.mock("@soli-lume/ipc", async () => {
   const actual =
-    await vi.importActual<Record<string, unknown>>("@dramaxis/ipc");
+    await vi.importActual<Record<string, unknown>>("@soli-lume/ipc");
   return {
     ...actual,
     detectIpc: {

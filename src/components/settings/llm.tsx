@@ -1,14 +1,14 @@
 /**
- * dramaxis v1.3.0 · LlmProvidersSection
+ * soli-lume v1.3.0 · LlmProvidersSection
  *
  * 设置中心 · 大语言模型配置总控区 (分层模块化架构)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo, useCallback } from "react";
-import type { ConfigSnapshot } from "@dramaxis/ipc";
+import type { ConfigSnapshot } from "@soli-lume/ipc";
 import { LLM_OPTIONS, type LlmMeta } from "./llm/opt";
 import { useLlmConnectionTest } from "./llm/test";
 import { LlmProviderGrid } from "./llm/grid";

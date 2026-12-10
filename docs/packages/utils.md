@@ -1,6 +1,6 @@
-# @dramaxis/utils · 纯函数工具库与时间轴数学算子
+# @soli-lume/utils · 纯函数工具库与时间轴数学算子
 
-`@dramaxis/utils` 位于 `packages/utils`，提供零外部运行时依赖的通用高频工具函数、字节单位转换与针对音视频非编时间轴的高精度时间基数学算子。
+`@soli-lume/utils` 位于 `packages/utils`，提供零外部运行时依赖的通用高频工具函数、字节单位转换与针对音视频非编时间轴的高精度时间基数学算子。
 
 ---
 

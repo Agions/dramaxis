@@ -1,4 +1,4 @@
-//! dramaxis src-tauri · 批量持久化任务队列与算力节点探测命令
+//! soli-lume src-tauri · 批量持久化任务队列与算力节点探测命令
 //!
 //! 包含:
 //! - 批处理任务队列增删查与取消 (SQLite 原子性队列)
@@ -7,20 +7,18 @@
 use chrono::Utc;
 use uuid::Uuid;
 
-use dramaxis_core::compute::{
+use soli_lume_core::compute::{
     ComputeHealth, ComputeNodeConfig, ComputeProvider, HttpComputeProvider,
 };
-use dramaxis_core::domain::{BatchJob, BatchJobStatus, BatchJobType};
-use dramaxis_core::error::DramaxisError;
-use dramaxis_core::CancelToken;
-use dramaxis_storage::db::{
-    cancel_batch_job, complete_batch_job, fail_batch_job, fetch_next_pending_job, get_batch_job,
-    list_batch_jobs, save_batch_job, update_batch_job_progress,
+use soli_lume_core::domain::{BatchJob, BatchJobStatus, BatchJobType};
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_storage::db::{
+    cancel_batch_job, fetch_next_pending_job, get_batch_job, list_batch_jobs, save_batch_job,
 };
-use dramaxis_storage::DbPool;
+use soli_lume_storage::DbPool;
 use tauri::State;
 
-use crate::batch_worker::{execute_batch_job, BatchWorkerState};
+use crate::batch_worker::BatchWorkerState;
 use crate::commands::project::resolve_db_path;
 
 /// 创建并提交新的批量任务到持久化队列，并立即唤醒后台 Worker
@@ -34,7 +32,7 @@ pub async fn batch_create_job(
     payload: String,
     priority: Option<i32>,
     bundle_path: Option<String>,
-) -> Result<BatchJob, DramaxisError> {
+) -> Result<BatchJob, SoliLumeError> {
     let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
     let job = BatchJob {
         id: Uuid::new_v4().to_string(),
@@ -69,7 +67,7 @@ pub async fn batch_list_jobs(
     project_id: Option<String>,
     limit: Option<usize>,
     bundle_path: Option<String>,
-) -> Result<Vec<BatchJob>, DramaxisError> {
+) -> Result<Vec<BatchJob>, SoliLumeError> {
     let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
     let status_str = status.map(|s| s.to_string());
     let limit_val = limit.unwrap_or(50);
@@ -86,7 +84,7 @@ pub async fn batch_get_job(
     app: tauri::AppHandle,
     id: String,
     bundle_path: Option<String>,
-) -> Result<Option<BatchJob>, DramaxisError> {
+) -> Result<Option<BatchJob>, SoliLumeError> {
     let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
     DbPool::global()
         .exec(db_path, move |conn| get_batch_job(conn, &id))
@@ -100,7 +98,7 @@ pub async fn batch_cancel_job(
     worker: State<'_, BatchWorkerState>,
     id: String,
     bundle_path: Option<String>,
-) -> Result<(), DramaxisError> {
+) -> Result<(), SoliLumeError> {
     worker.cancel_active(&id).await;
     let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
     DbPool::global()
@@ -114,7 +112,7 @@ pub async fn batch_process_next(
     app: tauri::AppHandle,
     worker: State<'_, BatchWorkerState>,
     bundle_path: Option<String>,
-) -> Result<Option<BatchJob>, DramaxisError> {
+) -> Result<Option<BatchJob>, SoliLumeError> {
     let db_path = resolve_db_path(&app, bundle_path.as_deref())?;
     let Some(job) = DbPool::global()
         .exec(db_path.clone(), |conn| fetch_next_pending_job(conn))
@@ -124,38 +122,8 @@ pub async fn batch_process_next(
     };
 
     let job_id = job.id.clone();
-    let cancel = CancelToken::new();
-    worker.register_token(&job_id, cancel.clone()).await;
-
-    let id_progress = job_id.clone();
-    let _ = DbPool::global()
-        .exec(db_path.clone(), move |conn| {
-            update_batch_job_progress(conn, &id_progress, 20.0)
-        })
+    crate::batch_worker::process_claimed_job(app, worker.inner().clone(), db_path.clone(), job)
         .await;
-
-    let res = execute_batch_job(&app, &job, &cancel).await;
-    worker.unregister_token(&job_id).await;
-
-    match res {
-        Ok(result_json) => {
-            let id = job_id.clone();
-            DbPool::global()
-                .exec(db_path.clone(), move |conn| {
-                    complete_batch_job(conn, &id, &result_json)
-                })
-                .await?;
-        }
-        Err(err) => {
-            if !cancel.is_cancelled() {
-                let id = job_id.clone();
-                let msg = err.to_string();
-                DbPool::global()
-                    .exec(db_path.clone(), move |conn| fail_batch_job(conn, &id, &msg))
-                    .await?;
-            }
-        }
-    }
 
     DbPool::global()
         .exec(db_path, move |conn| get_batch_job(conn, &job_id))
@@ -166,7 +134,7 @@ pub async fn batch_process_next(
 #[tauri::command]
 pub async fn compute_check_health(
     config: ComputeNodeConfig,
-) -> Result<ComputeHealth, DramaxisError> {
+) -> Result<ComputeHealth, SoliLumeError> {
     let provider = HttpComputeProvider::new(config);
     provider.health_check().await
 }

@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-agent"
+name = "soli-lume-agent"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,11 @@ description = "Rust Native Multi-Agent Autonomous Video Storytelling Engine"
 workspace = true
 
 [dependencies]
-dramaxis-core = { path = "../core" }
-dramaxis-detect = { path = "../detect" }
-dramaxis-script = { path = "../script" }
-dramaxis-voice = { path = "../voice" }
-dramaxis-subtitle = { path = "../subtitle" }
+soli-lume-core = { path = "../core" }
+soli-lume-detect = { path = "../detect" }
+soli-lume-script = { path = "../script" }
+soli-lume-voice = { path = "../voice" }
+soli-lume-subtitle = { path = "../subtitle" }
 
 async-trait = { workspace = true }
 serde = { workspace = true }

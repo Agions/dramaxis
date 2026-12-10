@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use dramaxis_agent::{
+use soli_lume_agent::{
     build_global_shot_index, CompilationPlan, EdlArtifact, EpisodeShotRef, EpisodeSource,
     GlobalShotIndex,
 };
-use dramaxis_core::error::DramaxisError;
+use soli_lume_core::error::SoliLumeError;
 use tauri::State;
 use tokio::sync::RwLock;
 
@@ -30,9 +30,9 @@ pub async fn compilation_build_plan(
     style: String,
     target_duration_sec: u64,
     state: State<'_, CompilationState>,
-) -> Result<CompilationPlan, DramaxisError> {
+) -> Result<CompilationPlan, SoliLumeError> {
     if episodes.is_empty() {
-        return Err(DramaxisError::InvalidInput(
+        return Err(SoliLumeError::InvalidInput(
             "请至少选择 1 集原片视频".to_string(),
         ));
     }
@@ -52,7 +52,7 @@ pub async fn compilation_update_card(
     narration_text: Option<String>,
     shot_refs: Option<Vec<EpisodeShotRef>>,
     state: State<'_, CompilationState>,
-) -> Result<Option<CompilationPlan>, DramaxisError> {
+) -> Result<Option<CompilationPlan>, SoliLumeError> {
     let mut lock = state.active_compilation.write().await;
     if let Some(plan) = lock.as_mut() {
         if plan.update_card(&card_id, narration_text, shot_refs) {
@@ -66,7 +66,7 @@ pub async fn compilation_update_card(
 #[tauri::command]
 pub async fn compilation_get_plan(
     state: State<'_, CompilationState>,
-) -> Result<Option<CompilationPlan>, DramaxisError> {
+) -> Result<Option<CompilationPlan>, SoliLumeError> {
     Ok(state.active_compilation.read().await.clone())
 }
 
@@ -74,7 +74,7 @@ pub async fn compilation_get_plan(
 #[tauri::command]
 pub async fn compilation_to_edl(
     state: State<'_, CompilationState>,
-) -> Result<Option<EdlArtifact>, DramaxisError> {
+) -> Result<Option<EdlArtifact>, SoliLumeError> {
     let lock = state.active_compilation.read().await;
     Ok(lock.as_ref().map(|p| p.to_edl_artifact(1)))
 }

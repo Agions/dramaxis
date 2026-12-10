@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.4.0 · useToolchain
+ * soli-lume v1.4.0 · useToolchain
  *
  * AppData 托管工具链（FFmpeg / FFprobe / Whisper-CLI / Whisper Base 模型）探测与下载 Hook：
  * - 查询 `toolchainIpc.status()` 呈现托管目录与系统 PATH 就绪状态
@@ -14,20 +14,13 @@ import {
   type ToolchainComponent,
   type ToolchainProgressEvent,
   type ToolchainStatus,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
+import { getErrorMessage } from "@soli-lume/utils";
 import { toast } from "sonner";
 
 export type ToolchainProgressMap = Partial<
   Record<ToolchainComponent, ToolchainProgressEvent>
 >;
-
-function getErrorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  if (err && typeof err === "object" && "message" in err) {
-    return String((err as { message: unknown }).message);
-  }
-  return String(err);
-}
 
 export function useToolchain() {
   const qc = useQueryClient();

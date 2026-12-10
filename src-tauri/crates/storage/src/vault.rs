@@ -1,4 +1,4 @@
-//! dramaxis-storage::vault · 安全凭证隔离金库 (Secure Credential Vault)
+//! soli-lume-storage::vault · 安全凭证隔离金库 (Secure Credential Vault)
 //!
 //! 专为存储 OpenAI, Claude, DeepSeek, TTS, ASR 等 API 密钥而设计。
 //! 机制：
@@ -14,14 +14,13 @@ use std::sync::{Mutex, OnceLock};
 
 use ring::aead::{LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
 use ring::rand::{SecureRandom, SystemRandom};
-use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-const VAULT_SALT: &[u8] = b"dramaxis-credential-vault-v1-secure-salt";
+const VAULT_SALT: &[u8] = b"soli-lume-credential-vault-v1-secure-salt";
 const VAULT_MAGIC_V2: &[u8; 4] = b"DRA2";
 const VAULT_MAGIC_V3: &[u8; 4] = b"DRA3";
 
-const KEYCHAIN_SERVICE: &str = "com.dramaxis.desktop";
+const KEYCHAIN_SERVICE: &str = "com.soli-lume.desktop";
 const KEYCHAIN_ACCOUNT: &str = "vault-master-key";
 
 /// 将敏感密钥脱敏为掩码字符串（如 `sk-****abcd`），绝不跨 IPC 返回明文
@@ -61,7 +60,7 @@ pub struct CredentialVault {
 impl CredentialVault {
     /// 派生当前机器专属兼容密钥 (32 字节 / 256 位，用于迁移旧版 DRA2 / XOR 金库)
     fn derive_machine_key() -> Zeroizing<[u8; 32]> {
-        let mut hasher = Sha256::new();
+        let mut hasher = ring::digest::Context::new(&ring::digest::SHA256);
         hasher.update(VAULT_SALT);
 
         if let Ok(hostname) = std::env::var("HOSTNAME").or_else(|_| std::env::var("HOST")) {
@@ -74,9 +73,9 @@ impl CredentialVault {
             hasher.update(user.to_string_lossy().as_bytes());
         }
 
-        let result = hasher.finalize();
+        let result = hasher.finish();
         let mut key = Zeroizing::new([0u8; 32]);
-        key.copy_from_slice(&result[..32]);
+        key.copy_from_slice(&result.as_ref()[..32]);
         key
     }
 
@@ -114,7 +113,7 @@ impl CredentialVault {
         if cfg!(test) {
             return false;
         }
-        std::env::var("DRAMAXIS_VAULT_NO_KEYCHAIN").as_deref() != Ok("1")
+        std::env::var("SOLI_LUME_VAULT_NO_KEYCHAIN").as_deref() != Ok("1")
     }
 
     /// 从操作系统原生 Keychain / Credential Manager 读取 256 位主密钥
@@ -163,7 +162,7 @@ impl CredentialVault {
         #[cfg(target_os = "windows")]
         {
             if let Some(local_app) = dirs::data_local_dir() {
-                let dpapi_file = local_app.join("dramaxis").join("vault.key.dpapi");
+                let dpapi_file = local_app.join("soli-lume").join("vault.key.dpapi");
                 if dpapi_file.exists() {
                     if let Ok(enc_b64) = std::fs::read_to_string(&dpapi_file) {
                         let script = "$b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim());\
@@ -231,7 +230,7 @@ impl CredentialVault {
             if let Ok(mut child) = std::process::Command::new("secret-tool")
                 .args([
                     "store",
-                    "--label=Dramaxis Vault Master Key",
+                    "--label=soli-lume Vault Master Key",
                     "service",
                     KEYCHAIN_SERVICE,
                     "account",
@@ -255,7 +254,7 @@ impl CredentialVault {
         #[cfg(target_os = "windows")]
         {
             if let Some(local_app) = dirs::data_local_dir() {
-                let dir = local_app.join("dramaxis");
+                let dir = local_app.join("soli-lume");
                 let _ = std::fs::create_dir_all(&dir);
                 let dpapi_file = dir.join("vault.key.dpapi");
                 let script = "$raw=[Text.Encoding]::UTF8.GetBytes([Console]::In.ReadToEnd().Trim());\
@@ -430,12 +429,17 @@ impl CredentialVault {
 
         if let Ok(raw_bytes) = tokio::fs::read(path).await {
             if raw_bytes.starts_with(VAULT_MAGIC_V3) {
-                let master_key = Self::resolve_or_create_master_key(path);
-                if let Ok(decrypted) = Self::decrypt_aes256_gcm(&raw_bytes, &master_key) {
-                    if let Ok(entries) =
-                        serde_json::from_slice::<HashMap<String, String>>(&decrypted)
-                    {
-                        return Self { entries };
+                let path_owned = path.to_path_buf();
+                if let Ok(master_key) =
+                    tokio::task::spawn_blocking(move || Self::resolve_or_create_master_key(&path_owned))
+                        .await
+                {
+                    if let Ok(decrypted) = Self::decrypt_aes256_gcm(&raw_bytes, &master_key) {
+                        if let Ok(entries) =
+                            serde_json::from_slice::<HashMap<String, String>>(&decrypted)
+                        {
+                            return Self { entries };
+                        }
                     }
                 }
             }
@@ -467,7 +471,10 @@ impl CredentialVault {
             tokio::fs::create_dir_all(parent).await?;
         }
 
-        let key = Self::resolve_or_create_master_key(path);
+        let path_owned = path.to_path_buf();
+        let key = tokio::task::spawn_blocking(move || Self::resolve_or_create_master_key(&path_owned))
+            .await
+            .map_err(|e| std::io::Error::other(format!("vault key task join error: {e}")))?;
         let plain_bytes = Zeroizing::new(
             serde_json::to_vec(&self.entries)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?,

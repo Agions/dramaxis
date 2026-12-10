@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · 缩略图通用纯 UI 组件
+ * soli-lume v1.1.0 · 缩略图通用纯 UI 组件
  *
  * 规范设计:
  * - 纯展示型组件，不依赖业务层 hooks
@@ -8,8 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { basename, LRUCache } from "@dramaxis/utils";
+import { basename, LRUCache } from "@soli-lume/utils";
 
 export const thumbnailCache = new LRUCache<string, string>(250);
 
@@ -31,6 +30,8 @@ export interface ThumbnailImageProps {
     source: string,
     width: number,
   ) => Promise<{ thumbnailPath: string }>;
+  /** 将本地文件路径转换为渲染 URL 的解析器 (由宿主层注入，避免纯 UI 包耦合 Tauri) */
+  resolveSrc?: (path: string) => string;
 }
 
 const KIND_ICON: Record<string, string> = {
@@ -57,6 +58,7 @@ export function ThumbnailImage({
   alt,
   thumbnailUrl,
   fetchThumbnail,
+  resolveSrc,
 }: ThumbnailImageProps) {
   const [thumbPath, setThumbPath] = useState<string | null>(
     thumbnailUrl ?? null,
@@ -116,7 +118,7 @@ export function ThumbnailImage({
     >
       {state === "ready" && thumbPath ? (
         <img
-          src={convertFileSrc(thumbPath)}
+          src={resolveSrc ? resolveSrc(thumbPath) : thumbPath}
           alt={tail}
           className="h-full w-full object-cover"
           draggable={false}

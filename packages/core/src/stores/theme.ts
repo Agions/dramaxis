@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · theme store (Zustand)
+ * soli-lume v1.1.0 · theme store (Zustand)
  *
  * 架构规范:
  * - 统一管理 light / dark / system 模式
@@ -31,7 +31,7 @@ interface ThemeState {
   toggle: () => void;
 }
 
-const STORAGE_KEY = "dramaxis.theme";
+const STORAGE_KEY = "soli-lume.theme";
 const LEGACY_STORAGE_KEY = "splicr.theme";
 
 const safeStorage = {

@@ -1,14 +1,15 @@
 /**
- * dramaxis v1.4.0 · ProjectArchiveCard · 历史/本地工程档案卡片
+ * soli-lume v1.4.0 · ProjectArchiveCard · 历史/本地工程档案卡片
  *
  * - 严格 `min-w-0 w-full overflow-hidden` 约束，杜绝 CSS Grid 1fr 下长路径穿透边界
  * - 智能折叠系统深层目录路径（保留完整路径至原生 title 提示），突出工程名称与格式状态
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
-import { IconArrowRight, IconFolder } from "@dramaxis/ui";
+import { useEffect, useState } from "react";
+import { IconArrowRight, IconFolder, IconTrash } from "@soli-lume/ui";
 
 export interface ProjectArchiveMeta {
   name: string;
@@ -19,13 +20,13 @@ export interface ProjectArchiveMeta {
 export function parseProjectArchiveMeta(rawPath: string): ProjectArchiveMeta {
   const segments = rawPath.split(/[/\\]/).filter(Boolean);
   let last = segments[segments.length - 1] ?? rawPath;
-  if (last === "project.dramaxis.json" && segments.length >= 2) {
+  if (last === "project.soli-lume.json" && segments.length >= 2) {
     last = segments[segments.length - 2] ?? last;
   }
 
   const isLegacy = /\.splicr(\.json)?$/i.test(last);
-  const name = last.replace(/\.(dramaxis|splicr)(\.json)?$/i, "") || last;
-  const formatLabel = isLegacy ? "Splicr" : "Dramaxis";
+  const name = last.replace(/\.(soli-lume|splicr)(\.json)?$/i, "") || last;
+  const formatLabel = isLegacy ? "Splicr" : "soli-lume";
 
   // 折叠深层前缀目录，仅保留末尾 2~3 层路径以兼顾上下文与可读性
   const dirSegments = segments.slice(0, -1);
@@ -42,6 +43,7 @@ export interface ProjectArchiveCardProps {
   path: string;
   index: number;
   onOpen: (path: string) => void;
+  onDelete?: (path: string) => void;
   actionLabel?: string;
 }
 
@@ -49,14 +51,29 @@ export function ProjectArchiveCard({
   path,
   index,
   onOpen,
+  onDelete,
   actionLabel = "打开创作工作台",
 }: ProjectArchiveCardProps) {
   const { name, compactPath, formatLabel } = parseProjectArchiveMeta(path);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    if (!confirmingDelete) return;
+    const timer = setTimeout(() => setConfirmingDelete(false), 3000);
+    return () => clearTimeout(timer);
+  }, [confirmingDelete]);
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(path)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(path);
+        }
+      }}
       title={path}
       className="glass-card group flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-xl p-4 text-left cursor-pointer active:scale-[0.99]"
     >
@@ -80,6 +97,30 @@ export function ProjectArchiveCard({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               就绪
             </span>
+            {onDelete && (
+              <button
+                type="button"
+                aria-label={confirmingDelete ? "确认删除工程" : "删除工程"}
+                title={confirmingDelete ? "再次点击确认删除" : "删除工程"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!confirmingDelete) {
+                    setConfirmingDelete(true);
+                    return;
+                  }
+                  setConfirmingDelete(false);
+                  onDelete(path);
+                }}
+                className={`inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold transition-all cursor-pointer ${
+                  confirmingDelete
+                    ? "border-red-500/60 bg-red-500/15 text-red-400"
+                    : "border-transparent text-text-muted opacity-0 group-hover:opacity-100 hover:border-red-500/35 hover:bg-red-500/10 hover:text-red-400"
+                }`}
+              >
+                <IconTrash size={12} />
+                {confirmingDelete && <span>确认删除</span>}
+              </button>
+            )}
           </div>
         </div>
 
@@ -102,6 +143,6 @@ export function ProjectArchiveCard({
           className="shrink-0 transition-transform duration-150 group-hover:translate-x-1"
         />
       </div>
-    </button>
+    </div>
   );
 }

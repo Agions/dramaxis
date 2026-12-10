@@ -1,7 +1,7 @@
 //! 场景检测、关键帧抽取与高潮切点分析 (Scene Cut & Keyframe Extraction)
 
 use crate::probe::SceneCut;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 use std::path::{Path, PathBuf};
 
 impl crate::ffmpeg::Ffmpeg {
@@ -10,7 +10,7 @@ impl crate::ffmpeg::Ffmpeg {
         &self,
         input: &Path,
         threshold: f64,
-    ) -> DramaxisResult<Vec<SceneCut>> {
+    ) -> SoliLumeResult<Vec<SceneCut>> {
         let filter = format!("select='gt(scene,{threshold})',showinfo");
         let stderr = self
             .run_stderr(
@@ -36,7 +36,7 @@ impl crate::ffmpeg::Ffmpeg {
         input: &Path,
         timestamp_seconds: f64,
         output: &Path,
-    ) -> DramaxisResult<()> {
+    ) -> SoliLumeResult<()> {
         let ts = format!("{:.3}", timestamp_seconds);
         self.run_encode(
             &[
@@ -61,7 +61,7 @@ impl crate::ffmpeg::Ffmpeg {
         input: &Path,
         cuts: &[SceneCut],
         out_dir: &Path,
-    ) -> DramaxisResult<Vec<PathBuf>> {
+    ) -> SoliLumeResult<Vec<PathBuf>> {
         let _ = tokio::fs::create_dir_all(out_dir).await;
         let mut paths = Vec::new();
         for (idx, cut) in cuts.iter().enumerate() {

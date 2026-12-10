@@ -1,8 +1,8 @@
 /**
- * dramaxis v1.3.0 · 剪映工程草稿直出组件 (CapcutDraftCard)
+ * soli-lume v1.3.0 · 剪映工程草稿直出组件 (CapcutDraftCard)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { memo } from "react";
@@ -13,8 +13,8 @@ import {
   IconFolder,
   IconWave,
   IconZap,
-} from "@dramaxis/ui";
-import type { CapcutDraftResult } from "@dramaxis/ipc";
+} from "@soli-lume/ui";
+import type { CapcutDraftResult } from "@soli-lume/ipc";
 
 export interface CapcutDraftCardProps {
   isExportingDraft: boolean;

@@ -1,6 +1,6 @@
 # 核心流水线契约 (Pipeline Contract)
 
-> 范围：`dramaxis-compose` 的 7 步主流水线。本文是 **输入 / 输出 / 异常 / 取消** 的唯一规范来源，
+> 范围：`soli-lume-compose` 的 7 步主流水线。本文是 **输入 / 输出 / 异常 / 取消** 的唯一规范来源，
 > 与 `crates/compose/src/lib.rs`（状态机）、`executors.rs`（各步实现）一一对应。
 > 修改任一步的契约时，必须同步更新本文与对应单测。
 

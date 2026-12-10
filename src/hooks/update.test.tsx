@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · useUpdate hook 单测 (renderHook)
+ * soli-lume v1.1.0 · useUpdate hook 单测 (renderHook)
  *
  * 测试策略:
  * - mock @ipc/commands 中的 updateIpc
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUpdate } from "./update";
-import type { UpdateInfo, UpdateInstallResult, UpdateState } from "@dramaxis/ipc";
+import type { UpdateInfo, UpdateInstallResult, UpdateState } from "@soli-lume/ipc";
 
 // ─── mocks ─────────────────────────────────────────────────────────
 const getStateMock = vi.fn();
@@ -21,7 +21,7 @@ const downloadIpcMock = vi.fn();
 const installIpcMock = vi.fn();
 const resetIpcMock = vi.fn();
 
-vi.mock("@dramaxis/ipc", () => ({
+vi.mock("@soli-lume/ipc", () => ({
   updateIpc: {
     getState: (...a: unknown[]) => getStateMock(...a),
     check: (...a: unknown[]) => checkIpcMock(...a),
@@ -54,7 +54,7 @@ type StoreShape = {
 
 let storeState: StoreShape;
 
-vi.mock("@dramaxis/core", () => ({
+vi.mock("@soli-lume/core", () => ({
   useUpdateStore: (selector: (s: StoreShape) => unknown) =>
     selector(storeState),
 }));

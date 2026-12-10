@@ -1,5 +1,4 @@
 export * from "./bytes";
-export * from "./probe";
+export * from "./format";
 export * from "./lru";
-export * from "./vtime";
 export * from "./trange";

@@ -1,5 +1,5 @@
 [package]
-name = "dramaxis-storage"
+name = "soli-lume-storage"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ description = "素材资产管理: 扫描/元数据抽取/缩略图生成/搜索
 workspace = true
 
 [dependencies]
-dramaxis-core = { path = "../core" }
-dramaxis-detect = { path = "../detect" }
+soli-lume-core = { path = "../core" }
+soli-lume-detect = { path = "../detect" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
@@ -25,7 +25,6 @@ mime_guess = "2"
 dirs = { workspace = true }
 ring = { workspace = true }
 zeroize = { workspace = true }
-sha2 = "0.10"
 rusqlite = { workspace = true }
 chrono = { workspace = true }
 semver = { workspace = true }

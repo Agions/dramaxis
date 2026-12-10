@@ -1,6 +1,6 @@
 [package]
-name = "dramaxis-subtitle"
-description = "dramaxis Step 5 · 字幕合成：VAD端点检测·SRT/VTT/ASS·动态字幕·双语对齐"
+name = "soli-lume-subtitle"
+description = "soli-lume Step 5 · 字幕合成：VAD端点检测·SRT/VTT/ASS·动态字幕·双语对齐"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,12 +8,11 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
-dramaxis-core = { path = "../core" }
+soli-lume-core = { path = "../core" }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-anyhow = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 tracing = { workspace = true }

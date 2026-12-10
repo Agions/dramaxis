@@ -1,4 +1,4 @@
-//! dramaxis src-tauri · 持久化后台批处理任务调度器与真实算子分发器 (P0-3)
+//! soli-lume src-tauri · 持久化后台批处理任务调度器与真实算子分发器 (P0-3)
 //!
 //! 职责：
 //! - 维护后台异步 Worker 池，自动消费 SQLite `batch_jobs` 队列并支持崩溃后租约回收
@@ -12,25 +12,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
-use dramaxis_core::domain::{BatchJob, BatchJobType};
-use dramaxis_core::error::{DramaxisError, LlmProviderKind};
-use dramaxis_core::services::{ConfigService, ConfigSnapshot};
-use dramaxis_core::{AppContext, CancelToken, MediaScheduler, ResourceSlot};
-use dramaxis_detect::Ffmpeg;
-use dramaxis_export::renderer::{
-    execute_batch_fission_cancellable, render_video_pipeline, BatchFissionParams, RenderVideoParams,
+use soli_lume_core::domain::{BatchJob, BatchJobType};
+use soli_lume_core::error::{SoliLumeError, LlmProviderKind};
+use soli_lume_core::services::{ConfigService, ConfigSnapshot};
+use soli_lume_core::{AppContext, CancelToken, MediaScheduler, ResourceSlot};
+use soli_lume_detect::Ffmpeg;
+use soli_lume_export::renderer::{
+    execute_batch_fission_cancellable, BatchFissionParams, RenderVideoParams,
 };
-use dramaxis_script::{factory_custom, LlmRequest};
-use dramaxis_storage::db::{
+use soli_lume_script::{factory_custom, LlmRequest};
+use soli_lume_storage::db::{
     complete_batch_job, fail_batch_job, fetch_next_pending_job, get_batch_job,
     reclaim_stale_running_jobs, renew_batch_job_lease, update_batch_job_progress,
 };
-use dramaxis_storage::DbPool;
-use dramaxis_subtitle::{AsrConfig, AsrProvider, AutoAsrEngine};
-use dramaxis_voice::{
-    engine, EdgeTtsOptions, GptSovitsOptions, MimoTtsOptions, OpenAiTtsOptions, TtsEngineConfig,
-    TtsRequest,
-};
+use soli_lume_storage::DbPool;
+use soli_lume_subtitle::{AsrConfig, AsrProvider, AutoAsrEngine};
+use soli_lume_voice::TtsRequest;
 use tauri::{Emitter, Manager};
 use tokio::sync::{Notify, RwLock, Semaphore};
 
@@ -246,13 +243,13 @@ pub async fn execute_batch_job(
     app: &tauri::AppHandle,
     job: &BatchJob,
     cancel: &CancelToken,
-) -> Result<String, DramaxisError> {
+) -> Result<String, SoliLumeError> {
     if cancel.is_cancelled() {
-        return Err(DramaxisError::Pipeline("批量任务已被取消".into()));
+        return Err(SoliLumeError::Pipeline("批量任务已被取消".into()));
     }
 
     let payload: serde_json::Value = serde_json::from_str(&job.payload_json)
-        .map_err(|e| DramaxisError::InvalidInput(format!("无效的任务载荷 JSON: {e}")))?;
+        .map_err(|e| SoliLumeError::InvalidInput(format!("无效的任务载荷 JSON: {e}")))?;
 
     let config = load_config_snapshot(app).await;
 
@@ -260,49 +257,34 @@ pub async fn execute_batch_job(
         BatchJobType::AsrTranscribe => {
             let media_str =
                 extract_str(&payload, &["videoPath", "audioPath", "path"]).ok_or_else(|| {
-                    DramaxisError::InvalidInput("ASR 任务缺少 videoPath / audioPath 字段".into())
+                    SoliLumeError::InvalidInput("ASR 任务缺少 videoPath / audioPath 字段".into())
                 })?;
-            let asr_cfg = AsrConfig {
-                whisper_cli_path: config.asr_whisper_cli_path.clone().map(PathBuf::from),
-                whisper_model_path: config.asr_whisper_model_path.clone().map(PathBuf::from),
-                api_base_url: config.asr_api_base_url.clone(),
-                api_key: config.asr_api_key.clone(),
-                api_model: config
-                    .asr_api_model
-                    .clone()
-                    .unwrap_or_else(|| "whisper-1".into()),
-                language: payload
-                    .get("language")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string())
-                    .or_else(|| config.asr_language.clone())
-                    .unwrap_or_else(|| "zh".into()),
-            };
+            let media_path = crate::path_guard::ensure_readable_file(Path::new(&media_str))?;
+            let lang_override = payload
+                .get("language")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string);
+            let asr_cfg = AsrConfig::from_config(&config, lang_override);
             let engine = AutoAsrEngine::new(asr_cfg);
             let outcome = engine
-                .transcribe(Path::new(&media_str), cancel)
+                .transcribe(&media_path, cancel)
                 .await
-                .map_err(|e| DramaxisError::Pipeline(e.to_string()))?;
+                .map_err(|e| SoliLumeError::Pipeline(e.to_string()))?;
             serde_json::to_string(&outcome)
-                .map_err(|e| DramaxisError::Other(format!("序列化 ASR 结果失败: {e}")))
+                .map_err(|e| SoliLumeError::Other(format!("序列化 ASR 结果失败: {e}")))
         }
         BatchJobType::SceneAnalysis => {
             let video_str = extract_str(&payload, &["videoPath", "path"]).ok_or_else(|| {
-                DramaxisError::InvalidInput("场景分析任务缺少 videoPath 字段".into())
+                SoliLumeError::InvalidInput("场景分析任务缺少 videoPath 字段".into())
             })?;
             let threshold = payload
                 .get("threshold")
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.3);
-            let video_path = Path::new(&video_str);
-            if !video_path.exists() {
-                return Err(DramaxisError::InvalidInput(format!(
-                    "视频文件不存在: {video_str}"
-                )));
-            }
+            let video_path = crate::path_guard::ensure_readable_file(Path::new(&video_str))?;
             let ffmpeg = Ffmpeg::discover()?;
-            let probe = ffmpeg.probe_cancellable(video_path, cancel).await?;
-            let cuts = ffmpeg.detect_scenes(video_path, threshold).await?;
+            let probe = ffmpeg.probe_cancellable(&video_path, cancel).await?;
+            let cuts = ffmpeg.detect_scenes(&video_path, threshold).await?;
             Ok(serde_json::json!({
                 "videoPath": video_str,
                 "totalCuts": cuts.len(),
@@ -314,7 +296,7 @@ pub async fn execute_batch_job(
         BatchJobType::ScriptGeneration => {
             let user_prompt =
                 extract_str(&payload, &["user", "prompt", "text"]).ok_or_else(|| {
-                    DramaxisError::InvalidInput("剧本生成任务缺少 prompt / user 字段".into())
+                    SoliLumeError::InvalidInput("剧本生成任务缺少 prompt / user 字段".into())
                 })?;
             let system_prompt = extract_str(&payload, &["system"]).unwrap_or_else(|| {
                 "你是资深短剧与影视解说编剧，请生成结构紧凑、节奏紧凑的第一人称解说文案。".into()
@@ -325,7 +307,7 @@ pub async fn execute_batch_job(
             let _permit = MediaScheduler::global()
                 .acquire_cancellable(ResourceSlot::LlmApi, cancel)
                 .await
-                .ok_or_else(|| DramaxisError::Pipeline("LLM 任务已取消".into()))?;
+                .ok_or_else(|| SoliLumeError::Pipeline("LLM 任务已取消".into()))?;
             let provider = factory_custom(kind, api_key, config.llm_base_url.clone());
             let req = LlmRequest {
                 system: system_prompt,
@@ -348,16 +330,15 @@ pub async fn execute_batch_job(
             };
             let resp = provider.chat(&req).await?;
             serde_json::to_string(&resp)
-                .map_err(|e| DramaxisError::Other(format!("序列化剧本结果失败: {e}")))
+                .map_err(|e| SoliLumeError::Other(format!("序列化剧本结果失败: {e}")))
         }
         BatchJobType::VoiceSynthesis => {
             let text = extract_str(&payload, &["text", "narrationText"])
-                .ok_or_else(|| DramaxisError::InvalidInput("配音任务缺少 text 字段".into()))?;
-            let out_path = extract_str(&payload, &["outputPath"])
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    std::env::temp_dir().join(format!("dramaxis_batch_tts_{}.mp3", job.id))
-                });
+                .ok_or_else(|| SoliLumeError::InvalidInput("配音任务缺少 text 字段".into()))?;
+            let out_path = match extract_str(&payload, &["outputPath"]) {
+                Some(p) => crate::path_guard::ensure_writable_target(Path::new(&p))?,
+                None => std::env::temp_dir().join(format!("soli_lume_batch_tts_{}.mp3", job.id)),
+            };
             let voice = extract_str(&payload, &["voice"]).or_else(|| config.tts_voice.clone());
             let rate_percent = payload
                 .get("ratePercent")
@@ -366,8 +347,8 @@ pub async fn execute_batch_job(
             let _permit = MediaScheduler::global()
                 .acquire_cancellable(ResourceSlot::TtsApi, cancel)
                 .await
-                .ok_or_else(|| DramaxisError::Pipeline("TTS 任务已取消".into()))?;
-            let tts_engine = build_tts_from_config(&config, voice.clone());
+                .ok_or_else(|| SoliLumeError::Pipeline("TTS 任务已取消".into()))?;
+            let (tts_engine, _, _) = soli_lume_voice::from_config(&config, voice.as_deref());
             let outcome = tts_engine
                 .synthesize(&TtsRequest {
                     text,
@@ -385,18 +366,24 @@ pub async fn execute_batch_job(
         }
         BatchJobType::MasterRender => {
             let params: RenderVideoParams = serde_json::from_value(payload)
-                .map_err(|e| DramaxisError::InvalidInput(format!("母带渲染任务参数无效: {e}")))?;
-            let output_file = params
-                .output_path
-                .clone()
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    app.path()
-                        .download_dir()
-                        .unwrap_or_else(|_| std::env::temp_dir())
-                        .join(format!("dramaxis_batch_{}.mp4", job.id))
-                });
-            let (dur, bytes) = render_video_pipeline(
+                .map_err(|e| SoliLumeError::InvalidInput(format!("母带渲染任务参数无效: {e}")))?;
+            let video_p = crate::path_guard::ensure_readable_file(Path::new(&params.video_path))?;
+            let output_file = match params.output_path.as_deref() {
+                Some(p) => crate::path_guard::ensure_writable_target(Path::new(p))?,
+                None => app
+                    .path()
+                    .download_dir()
+                    .unwrap_or_else(|_| std::env::temp_dir())
+                    .join(format!("soli_lume_batch_{}.mp4", job.id)),
+            };
+            let ffmpeg = Ffmpeg::discover()?;
+            let probe = ffmpeg.probe_cancellable(&video_p, cancel).await?;
+            let hw_config = soli_lume_export::resolve_hardware_encoder(&ffmpeg).await;
+            let (dur, bytes) = soli_lume_export::render_video_pipeline_with_context(
+                &ffmpeg,
+                &probe,
+                &hw_config,
+                cancel,
                 &params.video_path,
                 params.voice_path.as_deref(),
                 &params.subtitles,
@@ -421,22 +408,21 @@ pub async fn execute_batch_job(
         }
         BatchJobType::FullFission => {
             let params: BatchFissionParams = serde_json::from_value(payload)
-                .map_err(|e| DramaxisError::InvalidInput(format!("批量裂变任务参数无效: {e}")))?;
-            let output_dir = params
-                .output_dir
-                .clone()
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    app.path()
-                        .download_dir()
-                        .unwrap_or_else(|_| std::env::temp_dir())
-                        .join(format!("fission_batch_{}", job.id))
-                });
+                .map_err(|e| SoliLumeError::InvalidInput(format!("批量裂变任务参数无效: {e}")))?;
+            let _ = crate::path_guard::ensure_readable_file(Path::new(&params.video_path))?;
+            let output_dir = match params.output_dir.as_deref() {
+                Some(p) => crate::path_guard::ensure_writable_target(Path::new(p))?,
+                None => app
+                    .path()
+                    .download_dir()
+                    .unwrap_or_else(|_| std::env::temp_dir())
+                    .join(format!("fission_batch_{}", job.id)),
+            };
             let res =
                 execute_batch_fission_cancellable(params, &output_dir, cancel, |_, _, _, _| {})
                     .await?;
             serde_json::to_string(&res)
-                .map_err(|e| DramaxisError::Other(format!("序列化裂变结果失败: {e}")))
+                .map_err(|e| SoliLumeError::Other(format!("序列化裂变结果失败: {e}")))
         }
     }
 }
@@ -458,52 +444,4 @@ fn extract_str(val: &serde_json::Value, keys: &[&str]) -> Option<String> {
             .filter(|s| !s.is_empty())
             .map(ToString::to_string)
     })
-}
-
-fn build_tts_from_config(
-    config: &ConfigSnapshot,
-    voice_override: Option<String>,
-) -> Box<dyn dramaxis_voice::TtsEngine> {
-    let provider = config.tts_provider.as_deref().unwrap_or("edge");
-    let voice = voice_override
-        .or_else(|| config.tts_voice.clone())
-        .unwrap_or_else(|| "zh-CN-XiaoxiaoNeural".into());
-    let cfg = match provider {
-        "open-ai" | "openai" | "custom" | "mossland" => TtsEngineConfig::OpenAi(OpenAiTtsOptions {
-            api_key: config
-                .tts_api_key
-                .clone()
-                .or_else(|| config.llm_api_key.clone())
-                .unwrap_or_default(),
-            base_url: config
-                .tts_base_url
-                .clone()
-                .unwrap_or_else(|| "https://api.openai.com/v1".into()),
-            model: config.tts_model.clone().unwrap_or_else(|| "tts-1".into()),
-            voice,
-        }),
-        "mimo" => TtsEngineConfig::Mimo(MimoTtsOptions {
-            api_key: config.tts_api_key.clone().unwrap_or_default(),
-            base_url: config
-                .tts_base_url
-                .clone()
-                .unwrap_or_else(|| "https://api.xiaomimimo.com/v1".into()),
-            model: config
-                .tts_model
-                .clone()
-                .unwrap_or_else(|| "mimo-v2.5-tts".into()),
-            voice,
-        }),
-        "gpt-sovits" => TtsEngineConfig::GptSovits(GptSovitsOptions {
-            base_url: config
-                .tts_base_url
-                .clone()
-                .unwrap_or_else(|| "http://127.0.0.1:9880".into()),
-            ref_audio_path: config.tts_ref_audio_path.clone().unwrap_or_default(),
-            prompt_text: config.tts_prompt_text.clone().unwrap_or_default(),
-            prompt_lang: "zh".into(),
-        }),
-        _ => TtsEngineConfig::Edge(EdgeTtsOptions { voice }),
-    };
-    engine(cfg)
 }

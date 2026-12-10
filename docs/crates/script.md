@@ -1,6 +1,6 @@
-# dramaxis-script · 11 大主流 LLM 网关与创作飞轮引擎
+# soli-lume-script · 11 大主流 LLM 网关与创作飞轮引擎
 
-`dramaxis-script` 是影视剧本创作与叙事理解的核心算子库。它不仅统一封装了国内外 11 家主流商业与开源大语言模型的通信协议，更内建了面向短剧高完播率的 **爆款飞轮引擎 (`ScriptFlywheelEngine`)** 与 **黄金 3 秒 Hook 公式库 (`HookEngine`)**。
+`soli-lume-script` 是影视剧本创作与叙事理解的核心算子库。它不仅统一封装了国内外 11 家主流商业与开源大语言模型的通信协议，更内建了面向短剧高完播率的 **爆款飞轮引擎 (`ScriptFlywheelEngine`)** 与 **黄金 3 秒 Hook 公式库 (`HookEngine`)**。
 
 ---
 
@@ -28,7 +28,7 @@
 
 ```rust
 use async_trait::async_trait;
-use dramaxis_core::error::{LlmProviderKind, DramaxisResult};
+use soli_lume_core::error::{LlmProviderKind, soli-lumeResult};
 
 #[derive(Debug, Clone, Default)]
 pub struct LlmRequest {
@@ -54,7 +54,7 @@ pub struct LlmResponse {
 pub trait LlmProvider: Send + Sync {
     fn kind(&self) -> LlmProviderKind;
     fn default_model(&self) -> &'static str;
-    async fn chat(&self, req: &LlmRequest) -> DramaxisResult<LlmResponse>;
+    async fn chat(&self, req: &LlmRequest) -> soli-lumeResult<LlmResponse>;
 }
 ```
 
@@ -62,7 +62,7 @@ pub trait LlmProvider: Send + Sync {
 
 ## 3. 创作飞轮与黄金 Hook 算子 (`flywheel.rs`)
 
-`dramaxis-script` 内建了工业级创作飞轮算法：
+`soli-lume-script` 内建了工业级创作飞轮算法：
 
 1. **爆款样本风格解构 (`deconstruct_reference_script`)**：
    通过词频密度、句长方差与情绪转折点打分，逆向提取参考剧本的叙事节奏参数（如每秒字数密度、转折频率、疑问句占比）。

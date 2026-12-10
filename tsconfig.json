@@ -30,14 +30,14 @@
       "@components/*": ["./src/components/*"],
       "@hooks/*": ["./src/hooks/*"],
       "@styles/*": ["./src/styles/*"],
-      "@dramaxis/ipc": ["./packages/ipc/src/index.ts"],
-      "@dramaxis/ipc/*": ["./packages/ipc/src/*"],
-      "@dramaxis/core": ["./packages/core/src/index.ts"],
-      "@dramaxis/core/*": ["./packages/core/src/*"],
-      "@dramaxis/ui": ["./packages/ui/src/index.ts"],
-      "@dramaxis/ui/*": ["./packages/ui/src/*"],
-      "@dramaxis/utils": ["./packages/utils/src/index.ts"],
-      "@dramaxis/utils/*": ["./packages/utils/src/*"]
+      "@soli-lume/ipc": ["./packages/ipc/src/index.ts"],
+      "@soli-lume/ipc/*": ["./packages/ipc/src/*"],
+      "@soli-lume/core": ["./packages/core/src/index.ts"],
+      "@soli-lume/core/*": ["./packages/core/src/*"],
+      "@soli-lume/ui": ["./packages/ui/src/index.ts"],
+      "@soli-lume/ui/*": ["./packages/ui/src/*"],
+      "@soli-lume/utils": ["./packages/utils/src/index.ts"],
+      "@soli-lume/utils/*": ["./packages/utils/src/*"]
     }
   },
   "include": ["src", "packages", "e2e"],

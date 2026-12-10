@@ -1,8 +1,8 @@
 # 剪映 PC 端原生工程草稿 (.draft) 导出技术指南
 
-Dramaxis (剧枢) 的核心工业级优势之一在于支持 **零转码直出剪映 PC 端 (CapCut / JianYing Pro) 原生工程草稿**。
+soli-lume (剧枢) 的核心工业级优势之一在于支持 **零转码直出剪映 PC 端 (CapCut / JianYing Pro) 原生工程草稿**。
 
-传统 AI 视频生产流水线通常需要耗费数分钟至数十分钟对视频进行全帧 GPU/CPU 渲染与重新编码。创作者一旦需要微调某句台词、调色或替换局部镜头，往往必须推倒重来。Dramaxis 打破这一痛点，直接在二进制与工程 DSL 层面构建剪映草稿，实现毫秒级工程导出与无缝后期精修。
+传统 AI 视频生产流水线通常需要耗费数分钟至数十分钟对视频进行全帧 GPU/CPU 渲染与重新编码。创作者一旦需要微调某句台词、调色或替换局部镜头，往往必须推倒重来。soli-lume 打破这一痛点，直接在二进制与工程 DSL 层面构建剪映草稿，实现毫秒级工程导出与无缝后期精修。
 
 ---
 
@@ -10,8 +10,8 @@ Dramaxis (剧枢) 的核心工业级优势之一在于支持 **零转码直出�
 
 ```mermaid
 graph TD
-    subgraph DramaxisRuntime ["Dramaxis 运行时 (Rust Engine)"]
-        Timeline["5 轨多媒体工程模型 (Timeline)"] --> Exporter["dramaxis-export 草稿构造器"]
+    subgraph soli-lumeRuntime ["soli-lume 运行时 (Rust Engine)"]
+        Timeline["5 轨多媒体工程模型 (Timeline)"] --> Exporter["soli-lume-export 草稿构造器"]
     end
 
     subgraph DraftBundle ["CapCut 标准工程草稿包 (.draft)"]
@@ -45,7 +45,7 @@ graph TD
 
 ## 2. 剪映工程目录结构规范
 
-Dramaxis 依照剪映专业版的工程协议标准在本地目标目录下生成标准包：
+soli-lume 依照剪映专业版的工程协议标准在本地目标目录下生成标准包：
 
 ```text
 com.lveditor.draft/
@@ -69,7 +69,7 @@ com.lveditor.draft/
 
 ### 第一步：时间轴工程校验与监看
 
-在 Dramaxis **「制作工坊」** 确认时间轴装配状态：
+在 soli-lume **「制作工坊」** 确认时间轴装配状态：
 - 确认独白人声轨与视频切片关键动作点已由 `DualDrivenAligner` 自动对齐。
 - 确认已选定预期的花字字幕风格（如“琥珀金调光”）。
 
@@ -84,7 +84,7 @@ com.lveditor.draft/
 ### 第三步：剪映唤醒与二次包装
 
 1. 启动剪映专业版（JianYing Pro 或 CapCut Desktop）。
-2. 在客户端首屏「本地草稿」列表中，Dramaxis 生成的草稿已立即可见。
+2. 在客户端首屏「本地草稿」列表中，soli-lume 生成的草稿已立即可见。
 3. 双击打开工程：
    - 视频片段、人声独白、BGM 与字幕全部归位就绪。
    - 创作者可直接调用剪映内置的特有能力（如一键智能抠像、高级变音、画中画粒子特效与音效音效包）进行润色。
@@ -98,6 +98,6 @@ com.lveditor.draft/
 > 剪映工程草稿通过本地绝对路径建立媒体索引。导出草稿后，请切勿移动、重命名或清理导入的原视频文件与配音临时目录；若出现提示「素材丢失」，可在剪映弹窗中一键重新关联原始目录。
 
 - **多版本适配矩阵**：
-  Dramaxis 草稿构造器兼容剪映 PC 端 v4.x、v5.x、v6.x 及 CapCut Desktop 全版本。
+  soli-lume 草稿构造器兼容剪映 PC 端 v4.x、v5.x、v6.x 及 CapCut Desktop 全版本。
 - **动态字幕样式继承**：
   导出的字幕文本片段已携带字体大小、行间距与描边色彩，打开工程即可直接渲染，无需在剪映内重新排版。

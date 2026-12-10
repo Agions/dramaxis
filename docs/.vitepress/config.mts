@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
-  title: 'Dramaxis (剧枢) 官方架构与开发文档',
+  title: 'Dramaxis (剧枢) 架构与开发文档',
   description: '工业级 Rust Native + Multi-Agent 短剧 AI 叙事与视频工程自动化生产桌面引擎',
   lang: 'zh-CN',
   base: '/',
@@ -68,10 +68,8 @@ export default defineConfig({
             { text: 'dramaxis-script (11 大 LLM 矩阵适配)', link: '/crates/script' },
             { text: 'dramaxis-voice (48kHz TTS/音色克隆)', link: '/crates/voice' },
             { text: 'dramaxis-subtitle (VAD/动态字幕)', link: '/crates/sub' },
-            { text: 'dramaxis-detect (FFmpeg 突变打点)', link: '/crates/detect' },
-            { text: 'dramaxis-intake (4 大生成策略分流)', link: '/crates/intake' },
-            { text: 'dramaxis-compose (5 轨毫秒级磁吸)', link: '/crates/compose' },
-            { text: 'dramaxis-export (剪映二进制/母带压制)', link: '/crates/export' },
+            { text: 'dramaxis-detect (FFmpeg 突变打点/代理/对齐)', link: '/crates/detect' },
+            { text: 'dramaxis-export (剪映/FCPXML/母带/策略规划)', link: '/crates/export' },
             { text: 'dramaxis-storage (资产扫描与持久化)', link: '/crates/storage' },
             { text: 'dramaxis-update (断点续传/自更新)', link: '/crates/update' }
           ]
@@ -92,7 +90,7 @@ export default defineConfig({
         {
           text: '🔌 Tauri IPC 契约字典',
           items: [
-            { text: '全量 46 个 IPC 指令字典', link: '/api/cmd' },
+            { text: '全量 95 个 IPC 指令字典', link: '/api/cmd' },
             { text: '实时事件监听矩阵 (Event Matrix)', link: '/api/event' }
           ]
         }

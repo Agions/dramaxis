@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useUiStore } from "@dramaxis/core";
-import { settingsIpc, toolchainIpc, type ConfigSnapshot } from "@dramaxis/ipc";
+import { useUiStore } from "@soli-lume/core";
+import { settingsIpc, toolchainIpc, type ConfigSnapshot } from "@soli-lume/ipc";
 import { FirstRunWizard } from "./wizard";
 
-vi.mock("@dramaxis/ipc", async () => {
+vi.mock("@soli-lume/ipc", async () => {
   const actual =
-    await vi.importActual<Record<string, unknown>>("@dramaxis/ipc");
+    await vi.importActual<Record<string, unknown>>("@soli-lume/ipc");
   return {
     ...actual,
     settingsIpc: {
@@ -25,7 +25,7 @@ vi.mock("@dramaxis/ipc", async () => {
       status: vi.fn(),
       download: vi.fn(),
       cancel: vi.fn().mockResolvedValue(true),
-      openDir: vi.fn().mockResolvedValue("/tmp/dramaxis/tools"),
+      openDir: vi.fn().mockResolvedValue("/tmp/soli-lume/tools"),
     },
   };
 });
@@ -70,7 +70,7 @@ describe("FirstRunWizard", () => {
     vi.mocked(settingsIpc.get).mockResolvedValue(INITIAL_CONFIG);
     vi.mocked(toolchainIpc.status).mockResolvedValue({
       platform: "macos-arm64",
-      toolsDir: "/tmp/dramaxis/tools",
+      toolsDir: "/tmp/soli-lume/tools",
       ffmpeg: {
         ready: false,
         managed: false,
@@ -108,18 +108,18 @@ describe("FirstRunWizard", () => {
     });
     vi.mocked(toolchainIpc.download).mockResolvedValue({
       platform: "macos-arm64",
-      toolsDir: "/tmp/dramaxis/tools",
+      toolsDir: "/tmp/soli-lume/tools",
       ffmpeg: {
         ready: true,
         managed: true,
-        path: "/tmp/dramaxis/tools/bin/ffmpeg",
+        path: "/tmp/soli-lume/tools/bin/ffmpeg",
         version: "ffmpeg version 7.0",
         sizeBytes: 60_000_000,
       },
       ffprobe: {
         ready: true,
         managed: true,
-        path: "/tmp/dramaxis/tools/bin/ffprobe",
+        path: "/tmp/soli-lume/tools/bin/ffprobe",
         version: "ffprobe version 7.0",
         sizeBytes: 60_000_000,
       },

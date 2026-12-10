@@ -2,7 +2,7 @@
 
 use crate::{tts_err, write_output, TtsEngine, TtsOutcome, TtsProviderKind, TtsRequest};
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 
 #[derive(Debug, Clone)]
 pub struct OpenAiTtsOptions {
@@ -33,7 +33,7 @@ impl OpenAiTtsEngine {
     pub fn new(opts: OpenAiTtsOptions) -> Self {
         Self {
             opts,
-            client: dramaxis_core::http::shared_http_client().clone(),
+            client: soli_lume_core::http::shared_http_client().clone(),
         }
     }
 }
@@ -44,7 +44,7 @@ impl TtsEngine for OpenAiTtsEngine {
         TtsProviderKind::OpenAi
     }
 
-    async fn synthesize(&self, req: &TtsRequest) -> DramaxisResult<TtsOutcome> {
+    async fn synthesize(&self, req: &TtsRequest) -> SoliLumeResult<TtsOutcome> {
         let base = self.opts.base_url.trim().trim_end_matches('/');
         let url = if base.ends_with("/audio/speech") {
             base.to_string()

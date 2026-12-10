@@ -1,4 +1,4 @@
-/** dramaxis v1.4.0 · 剧枢 · Studio Design System
+/** soli-lume v1.4.0 · 剧枢 · Studio Design System
  * 融合 Linear 极简分层、Final Cut Pro 工作室质感与 DaVinci Resolve 调光美学
  * 支持 Obsidian Darkroom (曜石黑金) 与 Ivory Studio (晨雾暖象牙) 双主题
  */
@@ -409,13 +409,6 @@ html[data-theme="light"] select {
   transform: translateY(-1px);
 }
 
-.gold-glow-border {
-  border: 1px solid rgba(243, 198, 79, 0.45);
-  box-shadow:
-    var(--studio-inset-highlight),
-    0 0 18px -4px var(--color-gold-glow);
-}
-
 .btn-gold {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
@@ -487,14 +480,6 @@ input[type="range"] {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-.pt-safe {
-  padding-top: env(safe-area-inset-top);
-}
-
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (max-width: 767px) {

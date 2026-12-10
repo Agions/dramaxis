@@ -1,12 +1,12 @@
 /**
- * dramaxis · export/pro.tsx · 专业 NLE 交接 (FCPXML 1.10) 与创作者资产模板包 (.dramaxis-pack)
+ * soli-lume · export/pro.tsx · 专业 NLE 交接 (FCPXML 1.10) 与创作者资产模板包 (.soli-lume-pack)
  *
  * 将后端 P2-3 的 `export_fcpxml_timeline` / `export_template_pack` / `import_template_pack`
  * 能力接入导出工坊。
  */
 
 import { memo } from "react";
-import { IconFilm } from "@dramaxis/ui";
+import { IconFilm } from "@soli-lume/ui";
 
 export interface ProExportCardProps {
   isExportingFcpxml: boolean;
@@ -85,12 +85,12 @@ export const ProExportCard = memo(function ProExportCard({
         )}
       </div>
 
-      {/* .dramaxis-pack 模板包区 */}
+      {/* .soli-lume-pack 模板包区 */}
       <div className="rounded-lg border border-border bg-bg/85 p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-semibold text-text-primary truncate">
-              创作者资产模板包 (.dramaxis-pack)
+              创作者资产模板包 (.soli-lume-pack)
             </div>
             <div className="text-[10px] text-text-muted truncate">
               打包/导入文案 Prompt、黄金 Hook、花字样式与母带消重预设

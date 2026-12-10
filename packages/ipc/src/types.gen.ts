@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · Tauri Command 类型契约 (单源真相)
+ * soli-lume v1.1.0 · Tauri Command 类型契约 (单源真相)
  *
  * M3+ 由 pnpm `gen:ipc` 自动生成两段:
  *   - "gen-ipc start" 标记: IpcContracts (commands/*.rs 的 #[tauri::command] 函数)
@@ -8,7 +8,7 @@
  * 设计原则:
  * - 与 src-tauri/src/commands/*.rs 1:1 对应
  * - 字段命名严格 camelCase (Rust 命令参数序列化策略)
- * - 错误统一从 DramaxisError JSON 反序列化
+ * - 错误统一从 SoliLumeError JSON 反序列化
  */
 
 import type { Channel } from "@tauri-apps/api/core";
@@ -32,10 +32,10 @@ export type LlmProviderKind =
   | "qwen37";
 
 // ────────────────────────────────────────────────────────────────────────
-// 错误类型 (与 dramaxis-core::DramaxisError wire 格式 1:1)
+// 错误类型 (与 soli-lume-core::SoliLumeError wire 格式 1:1)
 // ────────────────────────────────────────────────────────────────────────
 
-export interface DramaxisError {
+export interface SoliLumeError {
   kind:
     | "io"
     | "config"
@@ -51,15 +51,15 @@ export interface DramaxisError {
 }
 
 export type CommandResult<T> = T;
-export type CommandError = DramaxisError | { error: DramaxisError };
+export type CommandError = SoliLumeError | { error: SoliLumeError };
 
 /* >>> gen-ipc start */
 export interface IpcContracts {
-  greet: {
-    args: { name: string };
-    result: string;
+  // ─────── app · 4 个 ───────
+  app_ready: {
+    args: void;
+    result: void;
   };
-  // ─────── app · 3 个 ───────
   app_started_at: {
     args: void;
     result: string;
@@ -364,7 +364,7 @@ export interface IpcContracts {
   };
   export_template_pack: {
     args: {
-      pack: DramaxisPack;
+      pack: SoliLumePack;
       outputPath: string;
     };
     result: string;
@@ -667,7 +667,7 @@ export interface IpcContracts {
     args: {
       packPath: string;
     };
-    result: DramaxisPack;
+    result: SoliLumePack;
   };
   // ─────── toolchain · 4 个 ───────
   toolchain_cancel: {
@@ -1140,40 +1140,6 @@ export type AgentEventPayload =
   | "workflow_completed"
   | "error";
 
-// Rust 端 InterleavedTimelineBlock (pub struct, rename_all = "camelCase")
-export interface InterleavedTimelineBlock {
-  segmentId: string;
-  kind: SegmentKind;
-  timelineStart: number;
-  timelineEnd: number;
-  sourceIn: number;
-  sourceOut: number;
-  text: string;
-  duckBgm: boolean;
-  keepOriginalAudio: boolean;
-}
-
-// Rust 端 AlignmentMatch (pub struct, rename_all = "camelCase")
-export interface AlignmentMatch {
-  scriptIndex: number;
-  scriptText: string;
-  scriptEmotion: string;
-  matchedSceneId: number;
-  sceneStart: number;
-  sceneEnd: number;
-  sceneEmotion: string;
-  matchScore: number;
-  speedAdjustment: number;
-  isBrollInserted: boolean;
-}
-
-// Rust 端 AlignmentPlan (pub struct, rename_all = "camelCase")
-export interface AlignmentPlan {
-  overallSyncScore: number;
-  matches: AlignmentMatch[];
-  totalDuration: number;
-}
-
 // Rust 端 ComputeNodeConfig (pub struct, rename_all = "camelCase")
 export interface ComputeNodeConfig {
   id: string;
@@ -1558,6 +1524,40 @@ export interface AgentModelMatrix {
   director?: AgentModelOverride | null;
 }
 
+// Rust 端 InterleavedTimelineBlock (pub struct, rename_all = "camelCase")
+export interface InterleavedTimelineBlock {
+  segmentId: string;
+  kind: SegmentKind;
+  timelineStart: number;
+  timelineEnd: number;
+  sourceIn: number;
+  sourceOut: number;
+  text: string;
+  duckBgm: boolean;
+  keepOriginalAudio: boolean;
+}
+
+// Rust 端 AlignmentMatch (pub struct, rename_all = "camelCase")
+export interface AlignmentMatch {
+  scriptIndex: number;
+  scriptText: string;
+  scriptEmotion: string;
+  matchedSceneId: number;
+  sceneStart: number;
+  sceneEnd: number;
+  sceneEmotion: string;
+  matchScore: number;
+  speedAdjustment: number;
+  isBrollInserted: boolean;
+}
+
+// Rust 端 AlignmentPlan (pub struct, rename_all = "camelCase")
+export interface AlignmentPlan {
+  overallSyncScore: number;
+  matches: AlignmentMatch[];
+  totalDuration: number;
+}
+
 // Rust 端 RawExecOutput (pub struct)
 export interface RawExecOutput {
   stdout: string;
@@ -1606,6 +1606,28 @@ export type HardwareAccelerationKind =
   | "amf"
   | "vaapi"
   | "none";
+
+// Rust 端 ProxyConfig (pub struct, rename_all = "camelCase")
+export interface ProxyConfig {
+  maxHeight: number;
+  gopSize: number;
+  crf: number;
+  maxCacheBytes: number;
+}
+
+// Rust 端 ProxyArtifact (pub struct, rename_all = "camelCase")
+export interface ProxyArtifact {
+  proxyPath: string;
+  cacheHit: boolean;
+  fingerprint: string;
+}
+
+// Rust 端 WaveformPeaks (pub struct, rename_all = "camelCase")
+export interface WaveformPeaks {
+  fingerprint: string;
+  buckets: number;
+  peaks: number[];
+}
 
 // Rust 端 CapcutSubtitleItem (pub struct, rename_all = "camelCase")
 export interface CapcutSubtitleItem {
@@ -1749,8 +1771,8 @@ export type DedupRiskLevel =
   | "medium"
   | "high";
 
-// Rust 端 DramaxisPack (pub struct, rename_all = "camelCase")
-export interface DramaxisPack {
+// Rust 端 SoliLumePack (pub struct, rename_all = "camelCase")
+export interface SoliLumePack {
   schemaVersion: string;
   name: string;
   author: string;
@@ -1763,6 +1785,29 @@ export interface DramaxisPack {
   subtitleStylePreset?: string | null;
   masterOptions?: DedupOptions | null;
 }
+
+// Rust 端 PlanOptions (pub struct)
+export interface PlanOptions {
+  base_name: string;
+  series_context?: string | null;
+  episode_template: string;
+}
+
+// Rust 端 OutputPlan (pub struct)
+export interface OutputPlan {
+  name: string;
+  ordered_sources: string[];
+  episode_number?: number | null;
+  episode_label?: string | null;
+  series_context?: string | null;
+}
+
+// Rust 端 VideoPlanError (pub enum)
+export type VideoPlanError =
+  | "SourceCountMismatch"
+  | "MissingSeriesContext"
+  | "BadEpisodeTemplate"
+  | "BadSourcePath";
 
 // Rust 端 RenderVideoParams (pub struct, rename_all = "camelCase")
 export interface RenderVideoParams {
@@ -1839,51 +1884,6 @@ export interface HardwareEncoderConfig {
   args: string[];
 }
 
-// Rust 端 PlanOptions (pub struct)
-export interface PlanOptions {
-  base_name: string;
-  series_context?: string | null;
-  episode_template: string;
-}
-
-// Rust 端 OutputPlan (pub struct)
-export interface OutputPlan {
-  name: string;
-  ordered_sources: string[];
-  episode_number?: number | null;
-  episode_label?: string | null;
-  series_context?: string | null;
-}
-
-// Rust 端 VideoPlanError (pub enum)
-export type VideoPlanError =
-  | "SourceCountMismatch"
-  | "MissingSeriesContext"
-  | "BadEpisodeTemplate"
-  | "BadSourcePath";
-
-// Rust 端 ProxyConfig (pub struct, rename_all = "camelCase")
-export interface ProxyConfig {
-  maxHeight: number;
-  gopSize: number;
-  crf: number;
-  maxCacheBytes: number;
-}
-
-// Rust 端 ProxyArtifact (pub struct, rename_all = "camelCase")
-export interface ProxyArtifact {
-  proxyPath: string;
-  cacheHit: boolean;
-  fingerprint: string;
-}
-
-// Rust 端 WaveformPeaks (pub struct, rename_all = "camelCase")
-export interface WaveformPeaks {
-  fingerprint: string;
-  buckets: number;
-  peaks: number[];
-}
-
 // Rust 端 TensionPoint (pub struct, rename_all = "camelCase")
 export interface TensionPoint {
   timestampSec: number;
@@ -1929,8 +1929,8 @@ export type HookFormula =
   | "high_stakes_empathy"
   | "lethal_mystery";
 
-// Rust 端 DramaxisBundle (pub struct)
-export interface DramaxisBundle {
+// Rust 端 SoliLumeBundle (pub struct)
+export interface SoliLumeBundle {
   path: string;
 }
 
@@ -2141,6 +2141,19 @@ export type UpdatePhase =
   | "downloading"
   | "ready";
 
+// Rust 端 TtsFactoryParams (pub struct)
+export interface TtsFactoryParams {
+  provider?: string | null;
+  api_key?: string | null;
+  fallback_api_key?: string | null;
+  base_url?: string | null;
+  model?: string | null;
+  voice?: string | null;
+  ref_audio_path?: string | null;
+  prompt_text?: string | null;
+  default_edge_voice: string;
+}
+
 // Rust 端 MimoTtsOptions (pub struct)
 export interface MimoTtsOptions {
   api_key: string;
@@ -2164,45 +2177,15 @@ export type CommandArgs<C extends IpcCommand> = IpcContracts[C]["args"];
 export type CommandResultOf<C extends IpcCommand> = IpcContracts[C]["result"];
 
 // ────────────────────────────────────────────────────────────────────────
-// IPC event 类型表 (M3+ 占位 · specta 自动生成阶段尚未启用)
-// 后端通过 tokio::sync::broadcast::Sender<PipelineEvent> 等推送 → 前端 listen 订阅
+// IPC event 类型表（与后端 app.emit(...) 真实事件保持一致）
 // ────────────────────────────────────────────────────────────────────────
 
 export interface IpcEventPayloads {
-  "pipeline:step_started": { runId: string; stepId: string };
-  "pipeline:step_completed": { runId: string; stepId: string };
-  "pipeline:step_failed": {
-    runId: string;
-    stepId: string;
-    error: DramaxisError;
-  };
-  "pipeline:progress": { runId: string; percent: number };
-  "pipeline:log": {
-    runId: string;
-    line: string;
-    level: "info" | "warn" | "error";
-  };
-  "pipeline:finished": { runId: string; ok: boolean };
-  "assets:imported": { projectId: string; ids: string[] };
-  "assets:thumbnail_ready": { assetId: string };
-  "assets:scan_progress": { scanned: number; total: number };
-  "assets:removed": { ids: string[] };
-  "updater:available": { version: string };
-  "updater:downloading": { version: string };
-  "updater:download_progress": { percent: number };
-  "updater:ready": { version: string };
-  "updater:error": { error: DramaxisError };
+  "agent://event": AgentEventPayload;
   "updater:event": UpdateState | UpdateInfo | UpdateProgress | string;
-  "app:theme_changed": { theme: string };
+  "batch://job_updated": BatchJob;
+  "script:token": { token: string; done?: boolean };
   "app:locale_changed": { locale: string };
-  "app:window_focus": { focused: boolean };
-  "app:config_reloaded": Record<string, never>;
-  "app:secure_key_rotated": Record<string, never>;
-  "app:service_started": { name: string };
-  "app:service_stopped": { name: string };
-  "app:error_reported": { error: DramaxisError };
-  "app:log_flushed": { lines: number };
 }
 
 export type IpcEvent = keyof IpcEventPayloads;
-// TEST MARKER

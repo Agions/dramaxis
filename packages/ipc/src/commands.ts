@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · IPC Commands 类型化包装
+ * soli-lume v1.1.0 · IPC Commands 类型化包装
  *
  * 设计:
  * - 每个方法直接对应一个 Tauri command,compile-time 类型由 types.gen.ts 保障
@@ -100,7 +100,7 @@ import type {
   ComputeHealth,
   ComputeNodeKind,
   FcpxmlOptions,
-  DramaxisPack,
+  SoliLumePack,
 } from "./types.gen";
 
 export type {
@@ -117,7 +117,7 @@ export type {
   ComputeHealth,
   ComputeNodeKind,
   FcpxmlOptions,
-  DramaxisPack,
+  SoliLumePack,
   AgentContext,
   AgentCheckpointRecord,
   AgentMessage,
@@ -414,9 +414,9 @@ export const exportIpc = {
       options,
       outputPath,
     }),
-  exportPack: (pack: DramaxisPack, outputPath: string): Promise<string> =>
+  exportPack: (pack: SoliLumePack, outputPath: string): Promise<string> =>
     callIpc("export_template_pack", { pack, outputPath }),
-  importPack: (packPath: string): Promise<DramaxisPack> =>
+  importPack: (packPath: string): Promise<SoliLumePack> =>
     callIpc("import_template_pack", { packPath }),
 } as const;
 
@@ -462,7 +462,7 @@ export const videoIpc = {
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────
-// help · 内置帮助主题 + 加权搜索 (3/3 · M5.7 接 dramaxis-core::help)
+// help · 内置帮助主题 + 加权搜索 (3/3 · M5.7 接 soli-lume-core::help)
 // ─────────────────────────────────────────────────────────────────────────
 
 export const helpIpc = {
@@ -475,7 +475,7 @@ export const helpIpc = {
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────────
-// theme · 后端文案 / Locale 切换 (3/3 · M5.6 接 dramaxis-core::i18n)
+// theme · 后端文案 / Locale 切换 (3/3 · M5.6 接 soli-lume-core::i18n)
 // ─────────────────────────────────────────────────────────────────────────
 
 export const themeIpc = {
@@ -723,6 +723,7 @@ export const ipc = {
   detect: detectIpc,
   subtitle: subtitleIpc,
   agent: agentIpc,
+  compilation: compilationIpc,
   batch: batchIpc,
   compute: computeIpc,
   toolchain: toolchainIpc,

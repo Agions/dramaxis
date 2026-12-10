@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" role="img" aria-label="Dramaxis (剧枢) Horizontal Brand Logo">
-  <title>Dramaxis 剧枢 - 电影级多智能体影视叙事与智能解说创作平台</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" role="img" aria-label="soli-lume (剧枢) Horizontal Brand Logo">
+  <title>soli-lume 剧枢 - 电影级多智能体影视叙事与智能解说创作平台</title>
   <defs>
     <!-- 渐变与滤镜定义 -->
     <linearGradient id="hzGoldMain" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -32,7 +32,7 @@
     </filter>
   </defs>
 
-  <!-- 1. 左侧：高精度微缩版 Dramaxis 徽标 (140x140 区域，居中) -->
+  <!-- 1. 左侧：高精度微缩版 soli-lume 徽标 (140x140 区域，居中) -->
   <g transform="translate(20, 20) scale(0.2734375)">
     <!-- 曜石底板 -->
     <rect width="512" height="512" rx="112" ry="112" fill="#0E1018"/>
@@ -75,7 +75,7 @@
     </g>
   </g>
 
-  <!-- 2. 右侧：Dramaxis 电影品牌排版组合 -->
+  <!-- 2. 右侧：soli-lume 电影品牌排版组合 -->
   <g transform="translate(184, 40)">
     <!-- 品牌英文名称 -->
     <text x="0" y="56"
@@ -84,7 +84,7 @@
           font-weight="900"
           letter-spacing="-0.8"
           fill="url(#hzTextGrad)"
-          filter="url(#hzGlow)">Dramaxis</text>
+          filter="url(#hzGlow)">soli-lume</text>
 
     <!-- 中文「剧枢」微拟态科技徽章 -->
     <g transform="translate(276, 14)">

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the Dramaxis project will be documented in this file.
+All notable changes to the soli-lume project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Concurrency & Deadlock Prevention**: Reduced `RwLock` write-lock duration during `agent_run_dag`推演, preventing frontend polling starvation on blackboard and context queries.
   - **Pipeline Memory & Event Leaks**: Eliminated permanent tokio broadcast subscriber tasks in `commands/pipeline.rs` and aligned parameter mappings.
 - **Architectural Crate Reorganization & Thin-IPC**:
-  - Re-aligned crate boundaries: moved media intake and thumbnail generation to `dramaxis-intake`, moved export planning to `dramaxis-export`, and unified subtitle data models in `dramaxis-subtitle`.
+  - Re-aligned crate boundaries: moved media intake and thumbnail generation to `soli-lume-intake`, moved export planning to `soli-lume-export`, and unified subtitle data models in `soli-lume-subtitle`.
   - Streamlined `src-tauri/src/commands/` into a thin dispatch adapter, eliminating duplicated LLM/TTS factory parsing.
 - **Frontend State Flow Harmonization**:
   - Consolidated Project state into a single source of truth, resolving query-key type conflicts.
@@ -48,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - **Qwen37**: `qwen3.8-omni-flash` (multimodal experimental endpoint).
   - Deprecated and removed legacy/unsupported model IDs (`moonshot-v1-*`, `doubao-pro-*`, `hunyuan-standard`) to prevent 404 runtime errors.
 - **Comprehensive Documentation Suite Update**:
-  - Synchronized VitePress technical docs (`docs/index.md`, `docs/guide/getting-started.md`, `docs/guide/multi-agent-studio.md`, `docs/crates/dramaxis-script.md`).
+  - Synchronized VitePress technical docs (`docs/index.md`, `docs/guide/getting-started.md`, `docs/guide/multi-agent-studio.md`, `docs/crates/soli-lume-script.md`).
   - Synchronized offline user manuals and printable guides (`resources/docs/tmpl.html`, `resources/docs/quick.md`).
   - Synchronized UI controls: `LlmConfigForm.tsx`, `llmOptions.ts`, `ScriptStudioPanel.tsx`, and `AgentModelMatrixCard.tsx`.
 

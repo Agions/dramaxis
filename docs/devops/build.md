@@ -1,12 +1,12 @@
 # 跨平台构建打包与持续交付指南 (Build & Release)
 
-本文档面向运维工程师与发行负责人，详细说明如何打包编译 **Dramaxis (剧枢)** 生产环境的跨平台桌面客户端安装包以及部署官方静态架构文档站点。
+本文档面向运维工程师与发行负责人，详细说明如何打包编译 **soli-lume (剧枢)** 生产环境的跨平台桌面客户端安装包以及部署静态架构文档站点。
 
 ---
 
 ## 1. 架构文档站点构建与校验
 
-Dramaxis 官方文档站点基于 VitePress 构建，集成严格的本地死链检测与排版风格自动化审查：
+soli-lume 文档站点基于 VitePress 构建，集成严格的本地死链检测与排版风格自动化审查：
 
 ```bash
 # 启动本地开发热重载服务器 (http://localhost:5173)
@@ -52,7 +52,7 @@ pnpm tauri build
 
 ## 3. GitHub Actions 自动化发行工作流
 
-Dramaxis 配置了工业级云端持续交付 (CI/CD) 矩阵流水线：
+soli-lume 配置了工业级云端持续交付 (CI/CD) 矩阵流水线：
 
 ```mermaid
 sequenceDiagram
@@ -61,7 +61,7 @@ sequenceDiagram
     participant Git as GitHub 仓库
     participant CI as GitHub Actions Runner (macOS & Windows)
     participant Release as GitHub Releases 分发中心
-    participant Client as 终端客户端 (dramaxis-update)
+    participant Client as 终端客户端 (soli-lume-update)
 
     Developer->>Git: git tag v1.3.0 && git push origin v1.3.0
     Git->>CI: 触发 release.yml 流水线
@@ -73,4 +73,4 @@ sequenceDiagram
 1. **版本签名与加固**：
    所有发行版本在编译后自动生成对应的 SHA-256 Checksum 与 Ed25519 签名密钥，杜绝网络传输劫持风险；
 2. **差分更新清单 (`latest.json`)**：
-   CI 构建完成后自动生成包含更新日志、版本号与分发 CDN 地址的清单，直通客户端内的 `dramaxis-update` 引擎。
+   CI 构建完成后自动生成包含更新日志、版本号与分发 CDN 地址的清单，直通客户端内的 `soli-lume-update` 引擎。

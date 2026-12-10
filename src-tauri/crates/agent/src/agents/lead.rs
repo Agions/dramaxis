@@ -4,7 +4,7 @@ use super::Agent;
 use crate::context::AgentContext;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use dramaxis_core::error::DramaxisResult;
+use soli_lume_core::error::SoliLumeResult;
 
 #[derive(Debug)]
 pub struct DirectorAgent;
@@ -19,7 +19,7 @@ impl Agent for DirectorAgent {
         "🎬 总控导演 (Director)"
     }
 
-    async fn execute(&self, ctx: &mut AgentContext) -> DramaxisResult<Option<String>> {
+    async fn execute(&self, ctx: &mut AgentContext) -> SoliLumeResult<Option<String>> {
         let media_count = ctx.project.media_files.len();
         let project_name = &ctx.project.name;
 

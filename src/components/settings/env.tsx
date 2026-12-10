@@ -1,19 +1,19 @@
 /**
- * dramaxis v1.3.0 · 设置中心 · 系统环境与硬件加速配置区 (EnvironmentSection)
+ * soli-lume v1.3.0 · 设置中心 · 系统环境与硬件加速配置区 (EnvironmentSection)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { detectIpc, type ConfigSnapshot, type HardwareAccelerationKind } from "@dramaxis/ipc";
-import { Badge, Button, Card, Switch } from "@dramaxis/ui";
+import { detectIpc, type ConfigSnapshot, type HardwareAccelerationKind } from "@soli-lume/ipc";
+import { Badge, Button, Card, Switch } from "@soli-lume/ui";
 import {
   useSettingsStore,
   useThemeStore,
   useUiStore,
   type Theme,
-} from "@dramaxis/core";
+} from "@soli-lume/core";
 import { ToolchainManagerPanel } from "./tools";
 
 interface EnvironmentSectionProps {

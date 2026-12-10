@@ -2,7 +2,7 @@
 //!
 //! 为轻量安装包架构提供首次启动及设置页按需安装能力：
 //! - 统一将外部二进制与离线模型托管安装至 `<app_data_dir>/tools/{bin,models}`
-//! - 通过 `dramaxis_core::tools::register_tool_bin_dir` 自动接入全局发现链，无需修改系统 PATH
+//! - 通过 `soli_lume_core::tools::register_tool_bin_dir` 自动接入全局发现链，无需修改系统 PATH
 //! - 下载流支持 `toolchain://progress` 进度推送、`CancelToken` 即时中止、自定义镜像 URL 覆盖
 
 use std::collections::HashMap;
@@ -16,12 +16,12 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use dramaxis_core::error::DramaxisError;
-use dramaxis_core::services::ConfigService;
-use dramaxis_core::tools::{
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_core::services::ConfigService;
+use soli_lume_core::tools::{
     register_tool_bin_dir, resolve_binary_origin, resolve_default_whisper_model,
 };
-use dramaxis_core::{AppContext, CancelToken};
+use soli_lume_core::{AppContext, CancelToken};
 
 use crate::commands::settings::persist_snapshot;
 
@@ -141,11 +141,11 @@ pub fn default_download_url(component: ToolchainComponent) -> &'static str {
     }
 }
 
-fn app_tools_root(app: &tauri::AppHandle) -> Result<PathBuf, DramaxisError> {
+fn app_tools_root(app: &tauri::AppHandle) -> Result<PathBuf, SoliLumeError> {
     let base = app
         .path()
         .app_data_dir()
-        .map_err(|e| DramaxisError::Io(format!("无法获取 app data 目录: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("无法获取 app data 目录: {e}")))?;
     Ok(base.join("tools"))
 }
 
@@ -233,7 +233,7 @@ fn app_tools_dir_match(path: &Path) -> bool {
 pub async fn toolchain_status(
     app: tauri::AppHandle,
     app_ctx: State<'_, AppContext>,
-) -> Result<ToolchainStatus, DramaxisError> {
+) -> Result<ToolchainStatus, SoliLumeError> {
     let tools_dir = app_tools_root(&app)?;
     register_tool_bin_dir(tools_dir.join("bin"));
 
@@ -287,12 +287,12 @@ impl ProgressSink<'_> {
     }
 }
 
-fn validate_http_url(raw: &str) -> Result<reqwest::Url, DramaxisError> {
+fn validate_http_url(raw: &str) -> Result<reqwest::Url, SoliLumeError> {
     let url = reqwest::Url::parse(raw.trim())
-        .map_err(|e| DramaxisError::InvalidInput(format!("下载地址格式无效: {e}")))?;
+        .map_err(|e| SoliLumeError::InvalidInput(format!("下载地址格式无效: {e}")))?;
     match url.scheme() {
         "https" | "http" => Ok(url),
-        other => Err(DramaxisError::InvalidInput(format!(
+        other => Err(SoliLumeError::InvalidInput(format!(
             "仅支持 http/https 下载协议，不支持: {other}"
         ))),
     }
@@ -303,30 +303,30 @@ async fn stream_download_to_file(
     url: &reqwest::Url,
     dest_file: &Path,
     cancel: &CancelToken,
-) -> Result<u64, DramaxisError> {
+) -> Result<u64, SoliLumeError> {
     if let Some(parent) = dest_file.parent() {
         tokio::fs::create_dir_all(parent)
             .await
-            .map_err(|e| DramaxisError::Io(e.to_string()))?;
+            .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     }
     let part_file = dest_file.with_extension("part");
     let client = reqwest::Client::builder()
-        .user_agent("Dramaxis/1.3.0")
+        .user_agent("soli-lume/1.3.0")
         .build()
-        .map_err(|e| DramaxisError::Updater(format!("初始化 HTTP 客户端失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Updater(format!("初始化 HTTP 客户端失败: {e}")))?;
 
     let resp = tokio::select! {
         biased;
         _ = cancel.cancelled() => {
-            return Err(DramaxisError::Updater("下载已被用户取消".into()));
+            return Err(SoliLumeError::Updater("下载已被用户取消".into()));
         }
         r = client.get(url.clone()).send() => {
-            r.map_err(|e| DramaxisError::Updater(format!("请求工具链失败: {e}")))?
+            r.map_err(|e| SoliLumeError::Updater(format!("请求工具链失败: {e}")))?
         }
     };
 
     if !resp.status().is_success() {
-        return Err(DramaxisError::Updater(format!(
+        return Err(SoliLumeError::Updater(format!(
             "下载服务器返回异常状态: HTTP {}",
             resp.status().as_u16()
         )));
@@ -335,7 +335,7 @@ async fn stream_download_to_file(
     let total = resp.content_length();
     let mut file = tokio::fs::File::create(&part_file)
         .await
-        .map_err(|e| DramaxisError::Io(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     let mut stream = resp.bytes_stream();
     let mut downloaded: u64 = 0;
     let mut last_reported_mb: u64 = 0;
@@ -355,7 +355,7 @@ async fn stream_download_to_file(
                 drop(file);
                 let _ = tokio::fs::remove_file(&part_file).await;
                 sink.send("cancelled", downloaded, total, "已取消下载");
-                return Err(DramaxisError::Updater("下载已被用户取消".into()));
+                return Err(SoliLumeError::Updater("下载已被用户取消".into()));
             }
             item = stream.next() => item,
         };
@@ -368,13 +368,13 @@ async fn stream_download_to_file(
             Err(e) => {
                 drop(file);
                 let _ = tokio::fs::remove_file(&part_file).await;
-                return Err(DramaxisError::Updater(format!("下载数据流中断: {e}")));
+                return Err(SoliLumeError::Updater(format!("下载数据流中断: {e}")));
             }
         };
 
         file.write_all(&chunk)
             .await
-            .map_err(|e| DramaxisError::Io(e.to_string()))?;
+            .map_err(|e| SoliLumeError::Io(e.to_string()))?;
         downloaded = downloaded.saturating_add(chunk.len() as u64);
 
         let cur_mb = downloaded / (512 * 1024);
@@ -391,20 +391,20 @@ async fn stream_download_to_file(
 
     file.flush()
         .await
-        .map_err(|e| DramaxisError::Io(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     drop(file);
 
     tokio::fs::rename(&part_file, dest_file)
         .await
-        .map_err(|e| DramaxisError::Io(format!("重命名下载文件失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("重命名下载文件失败: {e}")))?;
 
     Ok(downloaded)
 }
 
-async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), DramaxisError> {
+async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), SoliLumeError> {
     tokio::fs::create_dir_all(stage_dir)
         .await
-        .map_err(|e| DramaxisError::Io(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?;
 
     let lower = archive_path
         .file_name()
@@ -432,10 +432,10 @@ async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), Dr
             .await;
 
         let ok = status
-            .map_err(|e| DramaxisError::Io(format!("调用 unzip 解压失败: {e}")))?
+            .map_err(|e| SoliLumeError::Io(format!("调用 unzip 解压失败: {e}")))?
             .success();
         if !ok {
-            return Err(DramaxisError::Updater(
+            return Err(SoliLumeError::Updater(
                 "ZIP 解压失败，请确认压缩包完整".into(),
             ));
         }
@@ -451,14 +451,14 @@ async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), Dr
             .arg(stage_dir)
             .status()
             .await
-            .map_err(|e| DramaxisError::Io(format!("调用 tar 解压失败: {e}")))?;
+            .map_err(|e| SoliLumeError::Io(format!("调用 tar 解压失败: {e}")))?;
         if !status.success() {
-            return Err(DramaxisError::Updater(
+            return Err(SoliLumeError::Updater(
                 "归档解压失败，请确认文件完整".into(),
             ));
         }
     } else {
-        return Err(DramaxisError::InvalidInput(
+        return Err(SoliLumeError::InvalidInput(
             "不支持的归档格式，请提供 .zip / .tar.gz / .tar.xz 或直接指向目标二进制".into(),
         ));
     }
@@ -506,15 +506,15 @@ pub fn find_extracted_binaries(root: &Path, targets: &[&str]) -> Vec<(String, Pa
     found
 }
 
-async fn finalize_executable(src: &Path, dest: &Path) -> Result<(), DramaxisError> {
+async fn finalize_executable(src: &Path, dest: &Path) -> Result<(), SoliLumeError> {
     if let Some(parent) = dest.parent() {
         tokio::fs::create_dir_all(parent)
             .await
-            .map_err(|e| DramaxisError::Io(e.to_string()))?;
+            .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     }
     tokio::fs::copy(src, dest)
         .await
-        .map_err(|e| DramaxisError::Io(format!("安装二进制失败: {e}")))?;
+        .map_err(|e| SoliLumeError::Io(format!("安装二进制失败: {e}")))?;
 
     #[cfg(unix)]
     {
@@ -522,7 +522,7 @@ async fn finalize_executable(src: &Path, dest: &Path) -> Result<(), DramaxisErro
         let perms = std::fs::Permissions::from_mode(0o755);
         tokio::fs::set_permissions(dest, perms)
             .await
-            .map_err(|e| DramaxisError::Io(e.to_string()))?;
+            .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     }
 
     #[cfg(target_os = "macos")]
@@ -550,14 +550,14 @@ async fn install_binary_bundle(
     sink: &ProgressSink<'_>,
     spec: BundleInstallSpec<'_>,
     cancel: &CancelToken,
-) -> Result<Vec<PathBuf>, DramaxisError> {
+) -> Result<Vec<PathBuf>, SoliLumeError> {
     stream_download_to_file(sink, spec.url, spec.archive_file, cancel).await?;
     sink.send("extracting", 0, None, "正在解压并校验二进制...");
 
     extract_archive(spec.archive_file, spec.stage_dir).await?;
     let hits = find_extracted_binaries(spec.stage_dir, spec.target_names);
     if hits.is_empty() {
-        return Err(DramaxisError::Updater(format!(
+        return Err(SoliLumeError::Updater(format!(
             "解压完成但未在压缩包内找到目标可执行文件 ({})",
             spec.target_names.join(", ")
         )));
@@ -586,6 +586,7 @@ async fn install_binary_bundle(
         installed.push(dest);
     }
 
+    let _ = tokio::fs::remove_file(spec.archive_file).await;
     Ok(installed)
 }
 
@@ -598,14 +599,14 @@ pub async fn toolchain_download(
     component: ToolchainComponent,
     custom_url: Option<String>,
     on_progress: tauri::ipc::Channel<ToolchainProgressEvent>,
-) -> Result<ToolchainStatus, DramaxisError> {
+) -> Result<ToolchainStatus, SoliLumeError> {
     let key = component.key().to_string();
     let cancel = CancelToken::new();
 
     {
         let mut guard = state.active.lock().await;
         if guard.contains_key(&key) {
-            return Err(DramaxisError::Pipeline(format!(
+            return Err(SoliLumeError::Pipeline(format!(
                 "{} 正在下载中，请勿重复启动",
                 component.label()
             )));
@@ -636,7 +637,7 @@ async fn run_download_install(
     app_ctx: &AppContext,
     custom_url: Option<&str>,
     cancel: &CancelToken,
-) -> Result<(), DramaxisError> {
+) -> Result<(), SoliLumeError> {
     let app = sink.app;
     let component = sink.component;
     let tools_dir = app_tools_root(app)?;
@@ -652,7 +653,7 @@ async fn run_download_install(
         .unwrap_or_else(|| default_download_url(component));
     let url = validate_http_url(raw_url)?;
 
-    let install_res: Result<(), DramaxisError> = match component {
+    let install_res: Result<(), SoliLumeError> = match component {
         ToolchainComponent::Ffmpeg => {
             let ext = if raw_url.ends_with(".tar.xz") {
                 "ffmpeg.tar.xz"
@@ -707,7 +708,7 @@ async fn run_download_install(
                 && !url.path().ends_with(".tgz")
                 && !url.path().ends_with(".tar.xz")
             {
-                return Err(DramaxisError::InvalidInput(
+                return Err(SoliLumeError::InvalidInput(
                     "当前平台暂无直链预编译 Whisper-CLI，请在高级选项输入预编译归档 URL 或使用系统包管理器安装 (brew install whisper-cpp)".into(),
                 ));
             }
@@ -774,7 +775,7 @@ async fn run_download_install(
 pub async fn toolchain_cancel(
     state: State<'_, ToolchainState>,
     component: Option<ToolchainComponent>,
-) -> Result<bool, DramaxisError> {
+) -> Result<bool, SoliLumeError> {
     let guard = state.active.lock().await;
     if let Some(c) = component {
         if let Some(tok) = guard.get(c.key()) {
@@ -792,31 +793,19 @@ pub async fn toolchain_cancel(
 
 /// 在系统文件管理器中打开 AppData 托管工具目录（方便手动放入二进制或离线模型）
 #[tauri::command]
-pub async fn toolchain_open_dir(app: tauri::AppHandle) -> Result<String, DramaxisError> {
+pub async fn toolchain_open_dir(app: tauri::AppHandle) -> Result<String, SoliLumeError> {
     let tools_dir = app_tools_root(&app)?;
     tokio::fs::create_dir_all(tools_dir.join("bin"))
         .await
-        .map_err(|e| DramaxisError::Io(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?;
     tokio::fs::create_dir_all(tools_dir.join("models"))
         .await
-        .map_err(|e| DramaxisError::Io(e.to_string()))?;
+        .map_err(|e| SoliLumeError::Io(e.to_string()))?;
 
-    #[cfg(target_os = "macos")]
-    {
-        let _ = tokio::process::Command::new("open").arg(&tools_dir).spawn();
-    }
-    #[cfg(target_os = "windows")]
-    {
-        let _ = tokio::process::Command::new("explorer.exe")
-            .arg(&tools_dir)
-            .spawn();
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let _ = tokio::process::Command::new("xdg-open")
-            .arg(&tools_dir)
-            .spawn();
-    }
+    use tauri_plugin_opener::OpenerExt;
+    let _ = app
+        .opener()
+        .open_path(tools_dir.to_string_lossy().as_ref(), None::<&str>);
 
     Ok(tools_dir.to_string_lossy().into_owned())
 }
@@ -842,7 +831,7 @@ mod tests {
     #[test]
     fn test_find_extracted_binaries_ignores_empty_and_finds_nested() {
         let root = std::env::temp_dir().join(format!(
-            "dramaxis_extract_test_{}",
+            "soli_lume_extract_test_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()

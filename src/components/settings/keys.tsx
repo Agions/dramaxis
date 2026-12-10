@@ -1,11 +1,11 @@
 /**
- * dramaxis v1.3.0 · 设置中心 · 全局与工作台快捷键表 (KeybindingsSection)
+ * soli-lume v1.3.0 · 设置中心 · 全局与工作台快捷键表 (KeybindingsSection)
  *
  * @author Agions
- * @copyright (c) 2026 Dramaxis. All rights reserved.
+ * @copyright (c) 2026 soli-lume. All rights reserved.
  */
 
-import { Card } from "@dramaxis/ui";
+import { Card } from "@soli-lume/ui";
 
 export function KeybindingsSection() {
   const SHORTCUTS = [

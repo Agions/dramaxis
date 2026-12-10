@@ -1,5 +1,5 @@
 /**
- * dramaxis · assets/series.tsx · 短剧连载矩阵 (Series → Episode → Variant) 与设定集 (StoryBible)
+ * soli-lume · assets/series.tsx · 短剧连载矩阵 (Series → Episode → Variant) 与设定集 (StoryBible)
  *
  * 完整打通后端 P1-1 持久化原语：
  * - Series 剧集总括 CRUD
@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button, IconClapper, IconPlus, IconSave } from "@dramaxis/ui";
+import { Button, IconClapper, IconPlus, IconSave } from "@soli-lume/ui";
 import {
   projectIpc,
   type CharacterProfile,
@@ -18,7 +18,7 @@ import {
   type Series,
   type StoryBible,
   type Variant,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { useProject } from "@hooks/project";
 
 export function SeriesManagerPanel() {

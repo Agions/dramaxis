@@ -1,4 +1,4 @@
-//! dramaxis-detect v1.0.0 · 智能拆条与视觉检测
+//! soli-lume-detect v1.0.0 · 智能拆条与视觉检测
 //!
 //! ## 模块划分 (严格遵循文件名 <= 8 字母规范)
 //! - `ffmpeg`: 二进制发现 (`ffmpeg` / `ffprobe` PATH 探测与进程执行) (ffmpeg.rs)
@@ -7,17 +7,24 @@
 //! - `audio`: 音轨抽取与字幕辅助工具 (audio.rs)
 //! - `multimodal`: 跨模态 Scene-RAG 向量检索
 
+pub mod align;
 pub mod audio;
 pub mod ffmpeg;
 pub mod multi;
 pub use multi as multimodal;
 pub mod probe;
+pub mod proxy;
 pub mod scene;
 
+pub use align::{AlignmentMatch, AlignmentPlan, DualDrivenAligner, InterleavedTimelineBlock};
 pub use audio::*;
 pub use ffmpeg::*;
 pub use multi::{SceneRagEngine, SceneVisualFeature, VlmSceneAnnotation};
 pub use probe::*;
+pub use proxy::{
+    evict_cache_lru, extract_audio_peaks, generate_proxy_video, ProxyArtifact, ProxyConfig,
+    WaveformPeaks,
+};
 pub use scene::*;
 
 #[cfg(test)]

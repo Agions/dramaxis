@@ -1,8 +1,8 @@
-//! dramaxis v1.1.0 · FFmpeg 智能拆条与镜头检测 Tauri 命令
+//! soli-lume v1.1.0 · FFmpeg 智能拆条与镜头检测 Tauri 命令
 
 use crate::path_guard::ensure_readable_file;
-use dramaxis_core::error::DramaxisError;
-use dramaxis_detect::{
+use soli_lume_core::error::SoliLumeError;
+use soli_lume_detect::{
     Ffmpeg, FfmpegProbe, HardwareAccelerationKind, SceneCut, SceneRagEngine, SceneVisualFeature,
 };
 use std::path::Path;
@@ -20,7 +20,7 @@ pub struct DetectScenesResult {
 pub async fn detect_scenes(
     file_path: String,
     threshold: Option<f64>,
-) -> Result<DetectScenesResult, DramaxisError> {
+) -> Result<DetectScenesResult, SoliLumeError> {
     let path = ensure_readable_file(Path::new(&file_path))?;
 
     let thresh = threshold.unwrap_or(0.3);
@@ -40,7 +40,7 @@ pub async fn detect_scenes(
             probe,
         })
     } else {
-        Err(DramaxisError::Ffmpeg(
+        Err(SoliLumeError::Ffmpeg(
             "FFmpeg 未安装或不在 PATH 中，请安装 FFmpeg 后重试".into(),
         ))
     }
@@ -48,12 +48,12 @@ pub async fn detect_scenes(
 
 /// 探测当前系统的 GPU 硬件加速编解码器支持
 #[tauri::command]
-pub async fn detect_hardware_acceleration() -> Result<Vec<HardwareAccelerationKind>, DramaxisError>
+pub async fn detect_hardware_acceleration() -> Result<Vec<HardwareAccelerationKind>, SoliLumeError>
 {
     if let Ok(ffmpeg) = Ffmpeg::discover() {
         Ok(ffmpeg.probe_hardware_acceleration().await)
     } else {
-        Err(DramaxisError::Ffmpeg(
+        Err(SoliLumeError::Ffmpeg(
             "FFmpeg 未安装或不在 PATH 中，请安装 FFmpeg 后重试".into(),
         ))
     }
@@ -64,11 +64,11 @@ pub async fn detect_hardware_acceleration() -> Result<Vec<HardwareAccelerationKi
 pub async fn detect_analyze_scenes_rag(
     file_path: String,
     cuts: Option<Vec<f64>>,
-) -> Result<Vec<SceneVisualFeature>, DramaxisError> {
+) -> Result<Vec<SceneVisualFeature>, SoliLumeError> {
     let path = ensure_readable_file(Path::new(&file_path))?;
 
     let ffmpeg = Ffmpeg::discover()
-        .map_err(|_| DramaxisError::Ffmpeg("FFmpeg 未安装或不在 PATH 中".into()))?;
+        .map_err(|_| SoliLumeError::Ffmpeg("FFmpeg 未安装或不在 PATH 中".into()))?;
 
     let probe = ffmpeg.probe(&path).await.ok();
     let total_duration = probe.as_ref().map(|p| p.duration_seconds).unwrap_or(60.0);

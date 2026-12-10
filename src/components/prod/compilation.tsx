@@ -3,9 +3,10 @@ import type {
   CompilationPlan,
   EpisodeSource,
   StoryboardCard,
-} from "@dramaxis/ipc";
+} from "@soli-lume/ipc";
 import { useCompilationWorkflow } from "@/hooks/compilation";
-import { Button, IconLayers, IconSparkles } from "@dramaxis/ui";
+import { Button, IconLayers, IconSparkles } from "@soli-lume/ui";
+import { formatTime } from "@soli-lume/utils";
 
 export interface CompilationStoryboardProps {
   episodes: EpisodeSource[];
@@ -14,10 +15,7 @@ export interface CompilationStoryboardProps {
 }
 
 function formatMs(ms: number): string {
-  const totalSec = Math.max(0, Math.round(ms / 1000));
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return formatTime(Math.round(Math.max(0, ms) / 1000));
 }
 
 const StoryboardCardItem = memo(function StoryboardCardItem({

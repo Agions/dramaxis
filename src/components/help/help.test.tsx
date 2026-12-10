@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · HelpPage 单测 (M4.5)
+ * soli-lume v1.1.0 · HelpPage 单测 (M4.5)
  *
  * 覆盖场景:
  * - 加载状态(loading)
@@ -15,7 +15,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelpPage } from "./help";
-import type { HelpTopic } from "@dramaxis/ipc";
+import type { HelpTopic } from "@soli-lume/ipc";
 
 // ─── invoke mock ─────────────────────────────────────────────────
 const invokeMock = vi.fn();

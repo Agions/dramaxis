@@ -1,9 +1,9 @@
 {
-  "name": "dramaxis",
+  "name": "soli-lume",
   "private": true,
   "version": "1.3.0",
   "type": "module",
-  "description": "Dramaxis (剧枢) · 电影级多智能体影视叙事与智能解说创作平台 (Tauri 2 + Rust + React 19)",
+  "description": "soli-lume (剧枢) · 电影级多智能体影视叙事与智能解说创作平台 (Tauri 2 + Rust + React 19)",
   "scripts": {
     "gen:ipc": "node scripts/gen-ipc.mjs",
     "gen:ipc:check": "node scripts/gen-ipc.mjs --check",
@@ -30,10 +30,10 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@dramaxis/core": "workspace:*",
-    "@dramaxis/ipc": "workspace:*",
-    "@dramaxis/ui": "workspace:*",
-    "@dramaxis/utils": "workspace:*",
+    "@soli-lume/core": "workspace:*",
+    "@soli-lume/ipc": "workspace:*",
+    "@soli-lume/ui": "workspace:*",
+    "@soli-lume/utils": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
     "@tanstack/react-router": "^1.95.0",
     "@tauri-apps/api": "^2",
@@ -47,7 +47,6 @@
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "@tailwindcss/vite": "^4.0.0",
-    "@tanstack/router-devtools": "^1.95.0",
     "@tanstack/router-vite-plugin": "^1.95.0",
     "@tauri-apps/cli": "^2",
     "@testing-library/jest-dom": "^7.0.0",

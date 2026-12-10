@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · useAgentWorkflow
+ * soli-lume v1.1.0 · useAgentWorkflow
  *
  * 6-Agent 多智能体协同流水线核心调度 Hook:
  * - 集中管理 Agent 运行状态、步骤推进、断点协同 (HITL) 与实时消息日志
@@ -20,24 +20,11 @@ import {
   type Blackboard,
   type Project,
   type WorkflowProfile,
-} from "@dramaxis/ipc";
-import { useProjectStore } from "@dramaxis/core";
+} from "@soli-lume/ipc";
+import { useProjectStore } from "@soli-lume/core";
+import { formatTime, getErrorMessage } from "@soli-lume/utils";
 import { useTauriEvent } from "./event";
 import { toast } from "sonner";
-
-function formatSec(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-function getErrorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  if (err && typeof err === "object" && "message" in err) {
-    return String((err as { message: unknown }).message);
-  }
-  return String(err);
-}
 
 type AgentStreamEvent =
   | { type: "step_started"; data?: { step_idx?: number } }
@@ -87,6 +74,8 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
   const currentProjectId = useProjectStore((s) => s.current?.id);
   const currentBundlePath = useProjectStore((s) => s.currentPath);
   const isMountedRef = useRef(true);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -104,7 +93,7 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
         let prevTime = 0;
         const sceneItems = bb.visualBrief.sceneCutsSec.map(
           (cut: number, idx: number) => {
-            const timeStr = `${formatSec(prevTime)} - ${formatSec(cut)}`;
+            const timeStr = `${formatTime(prevTime)} - ${formatTime(cut)}`;
             prevTime = cut;
             const tag =
               idx === 0
@@ -118,7 +107,7 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
             return { id: idx + 1, time: timeStr, tag, emotion, cutSec: cut };
           },
         );
-        options?.onSceneCutsGenerated?.(sceneItems);
+        optionsRef.current?.onSceneCutsGenerated?.(sceneItems);
       }
 
       // 剧本产物
@@ -127,13 +116,13 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
           bb.scriptVersions[bb.activeScriptIndex] ||
           bb.scriptVersions[bb.scriptVersions.length - 1];
         if (activeScript?.text) {
-          options?.onScriptGenerated?.(activeScript.text);
+          optionsRef.current?.onScriptGenerated?.(activeScript.text);
         }
       }
 
       // 配音产物
       if (bb.voiceArtifact) {
-        options?.onVoiceGenerated?.(
+        optionsRef.current?.onVoiceGenerated?.(
           bb.voiceArtifact.audioPath,
           bb.voiceArtifact.durationSeconds,
         );
@@ -150,10 +139,10 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
           suggestions: bb.qualityReport.suggestions,
         };
         setQualityReport(qr);
-        options?.onQualityEvaluated?.(qr);
+        optionsRef.current?.onQualityEvaluated?.(qr);
       }
     },
-    [options],
+    [],
   );
 
   const syncBlackboardArtifacts = useCallback(async () => {
@@ -191,7 +180,7 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
     if (payload.type === "step_started") {
       const idx = payload.data?.step_idx ?? 0;
       setCurrentStepIndex(idx);
-      options?.onStepChange?.(idx);
+      optionsRef.current?.onStepChange?.(idx);
       void syncContextAndBlackboard();
     } else if (payload.type === "breakpoint_required") {
       setBreakpoint(payload.data ?? null);
@@ -212,17 +201,20 @@ export function useAgentWorkflow(options?: UseAgentWorkflowOptions) {
       if (payload.data) {
         const report = payload.data as QualityReport;
         setQualityReport(report);
-        options?.onQualityEvaluated?.(report);
+        optionsRef.current?.onQualityEvaluated?.(report);
       }
       void syncBlackboardArtifacts();
     } else if (payload.type === "workflow_completed") {
       setIsAgentRunning(false);
       setCurrentStepIndex(6);
       void syncContextAndBlackboard();
-      options?.onWorkflowComplete?.();
-      toast.success(
-        "Multi-Agent 6-Agent 工作流全线交付完成！已自动切换至【草稿导出】视窗。",
-      );
+      if (optionsRef.current?.onWorkflowComplete) {
+        optionsRef.current.onWorkflowComplete();
+      } else {
+        toast.success(
+          "Multi-Agent 6-Agent 工作流全线交付完成！已自动切换至【草稿导出】视窗。",
+        );
+      }
     } else if (payload.type === "error") {
       setIsAgentRunning(false);
       toast.error(`Agent 协同异常: ${payload.data?.message ?? "未知错误"}`);

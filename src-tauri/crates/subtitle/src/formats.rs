@@ -1,4 +1,4 @@
-//! dramaxis-subtitle · formats — 字幕格式序列化
+//! soli-lume-subtitle · formats — 字幕格式序列化
 
 use crate::{SubtitleError, SubtitleFormat, SubtitleTrack};
 

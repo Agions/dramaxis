@@ -171,6 +171,8 @@ pub fn init_database(conn: &Connection) -> SqlResult<()> {
         CREATE INDEX IF NOT EXISTS idx_media_project ON media_assets(project_id);
         CREATE INDEX IF NOT EXISTS idx_tracks_project ON timeline_tracks(project_id, track_order);
         CREATE INDEX IF NOT EXISTS idx_clips_track ON timeline_clips(track_id, clip_order);
+        CREATE INDEX IF NOT EXISTS idx_clips_project ON timeline_clips(project_id);
+        CREATE INDEX IF NOT EXISTS idx_exports_project ON exports(project_id);
         CREATE INDEX IF NOT EXISTS idx_scripts_project ON script_segments(project_id, segment_order);
         CREATE INDEX IF NOT EXISTS idx_undo_project ON undo_redo_log(project_id, id);
         CREATE INDEX IF NOT EXISTS idx_agent_ckpt_session ON agent_checkpoints(session_id, id DESC);

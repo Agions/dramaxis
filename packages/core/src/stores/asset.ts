@@ -1,5 +1,5 @@
 /**
- * dramaxis v1.1.0 · assets store (Zustand)
+ * soli-lume v1.1.0 · assets store (Zustand)
  *
  * 设计:
  * - ids: 当前项目素材 id 列表

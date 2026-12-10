@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ScriptStudioPanel } from "./script";
-import { scriptIpc, type HookCandidate } from "@dramaxis/ipc";
+import { scriptIpc, type HookCandidate } from "@soli-lume/ipc";
 import { toast } from "sonner";
 
-vi.mock("@dramaxis/ipc", () => ({
+vi.mock("@soli-lume/ipc", () => ({
   scriptIpc: {
     generate: vi.fn(),
     generateHooks: vi.fn(),

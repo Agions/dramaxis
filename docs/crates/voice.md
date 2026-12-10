@@ -1,12 +1,12 @@
-# dramaxis-voice · 48kHz 影视级语音合成与音色克隆引擎
+# soli-lume-voice · 48kHz 影视级语音合成与音色克隆引擎
 
-`dramaxis-voice` 负责影视剧解说的人声合成、角色声线匹配、SSML 停顿与语速控制，以及基于本地 GPT-SoVITS 的零样本音色克隆。引擎输出的音频严格重采样至 **48kHz 广播级工业标准**，并具备毫秒级真实时长探针校准能力。
+`soli-lume-voice` 负责影视剧解说的人声合成、角色声线匹配、SSML 停顿与语速控制，以及基于本地 GPT-SoVITS 的零样本音色克隆。引擎输出的音频严格重采样至 **48kHz 广播级工业标准**，并具备毫秒级真实时长探针校准能力。
 
 ---
 
 ## 1. 核心架构与多引擎工厂
 
-`dramaxis-voice` 通过 `TtsEngine` Trait 抽象底层语音合成管线，支持多供应商无缝热切换：
+`soli-lume-voice` 通过 `TtsEngine` Trait 抽象底层语音合成管线，支持多供应商无缝热切换：
 
 ```mermaid
 graph TD
@@ -54,9 +54,9 @@ pub fn build_ssml(text: &str, voice: &str, rate_percent: i32) -> String {
 
 ## 3. 真实时长探针与离线保底保障
 
-在视频剪辑工程中，预估时长与真实发音时长微小的几百毫秒偏差即可导致全片音画脱节。`dramaxis-voice` 实施了两重可靠性保障：
+在视频剪辑工程中，预估时长与真实发音时长微小的几百毫秒偏差即可导致全片音画脱节。`soli-lume-voice` 实施了两重可靠性保障：
 
 1. **真实时长探针校准**：
-   合成成功后，引擎主动调用 `dramaxis-detect::Ffmpeg::probe` 读取生成音频的毫秒级准确时长，作为下游 `DualDrivenAligner` 磁吸排布的唯一基准。
+   合成成功后，引擎主动调用 `soli-lume-detect::Ffmpeg::probe` 读取生成音频的毫秒级准确时长，作为下游 `DualDrivenAligner` 磁吸排布的唯一基准。
 2. **离线与断网确定性保底**：
    若处于完全离线环境或外部 TTS 服务发生网络超时，引擎将通过本地 FFmpeg 生成合法的微静音音频并写入缓存，杜绝由于外部网络抖动导致输出不存在的虚构路径引发下游渲染崩溃。
