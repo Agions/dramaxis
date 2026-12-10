@@ -11,10 +11,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
 use soli_lume_core::CancelToken;
 use soli_lume_detect::{Ffmpeg, FfmpegProbe, HardwareAccelerationKind};
-use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 

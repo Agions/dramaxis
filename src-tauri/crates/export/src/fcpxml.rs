@@ -6,8 +6,8 @@
 //! - 规范化处理基于分数秒的 FCPXML 1.10 时间码 (e.g. 100/3000s)
 
 use crate::ExportError;
-use soli_lume_core::domain::{Clip, MediaFile, Timeline, TrackKind};
 use serde::{Deserialize, Serialize};
+use soli_lume_core::domain::{Clip, MediaFile, Timeline, TrackKind};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};

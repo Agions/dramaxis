@@ -30,7 +30,7 @@ pub mod hooks;
 pub use flywheel::*;
 pub use hooks::*;
 
-pub use soli_lume_core::error::{SoliLumeError, SoliLumeResult, LlmProviderKind};
+pub use soli_lume_core::error::{LlmProviderKind, SoliLumeError, SoliLumeResult};
 
 // ════════════════════════════════════════════════════════════════════════
 // 输入 / 输出契约

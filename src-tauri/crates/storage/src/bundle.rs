@@ -16,8 +16,8 @@
 use crate::db::{init_database, load_project, redo, save_checkpoint, save_project, undo};
 use crate::pool::DbPool;
 use crate::AssetError;
-use soli_lume_core::domain::Project;
 use rusqlite::Connection;
+use soli_lume_core::domain::Project;
 use std::fs;
 use std::path::{Path, PathBuf};
 

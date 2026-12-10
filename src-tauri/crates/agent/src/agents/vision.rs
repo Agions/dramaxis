@@ -17,19 +17,22 @@ impl VisualCriticAgent {
     async fn run_visual_io(
         first_media: Option<std::path::PathBuf>,
     ) -> SoliLumeResult<(Vec<f64>, f64, Vec<std::path::PathBuf>)> {
-        let media_path = first_media
-            .filter(|p| p.exists())
-            .ok_or_else(|| SoliLumeError::Project("未找到有效视频文件，无法执行视觉场景分析".into()))?;
+        let media_path = first_media.filter(|p| p.exists()).ok_or_else(|| {
+            SoliLumeError::Project("未找到有效视频文件，无法执行视觉场景分析".into())
+        })?;
 
         let ffmpeg = Ffmpeg::discover()
             .map_err(|e| SoliLumeError::Ffmpeg(format!("未检测到可用 FFmpeg: {e}")))?;
 
         let path_obj = media_path.as_path();
         let probe = ffmpeg.probe(path_obj).await?;
-        let cuts = ffmpeg.detect_scenes(path_obj, 0.3).await.unwrap_or_default();
+        let cuts = ffmpeg
+            .detect_scenes(path_obj, 0.3)
+            .await
+            .unwrap_or_default();
 
-        let temp_frames_dir = std::env::temp_dir()
-            .join(format!("soli_lume_frames_{}", uuid::Uuid::new_v4()));
+        let temp_frames_dir =
+            std::env::temp_dir().join(format!("soli_lume_frames_{}", uuid::Uuid::new_v4()));
         let sample_cuts: Vec<f64> = if cuts.is_empty() {
             vec![(probe.duration_seconds * 0.1).max(0.0)]
         } else {
@@ -51,7 +54,6 @@ impl VisualCriticAgent {
         duration: f64,
         keyframes_b64: Vec<std::path::PathBuf>,
     ) -> Option<String> {
-
         let cuts_json = serde_json::to_string(&cuts_vec).unwrap_or_else(|_| "[]".into());
         let cuts_count = cuts_vec.len();
         let keyframe_paths: Vec<String> = keyframes_b64
@@ -166,10 +168,7 @@ impl VisualCriticAgent {
                 keyframe_paths.len()
             ),
         );
-        Some(format!(
-            "完成 {} 个镜头分镜切片与多模态帧提取",
-            cuts_count
-        ))
+        Some(format!("完成 {} 个镜头分镜切片与多模态帧提取", cuts_count))
     }
 
     /// 无锁执行视觉分析：短读锁获取媒体路径 -> 无锁执行 FFmpeg 探测/切点/抽帧 -> 短写锁提交黑板

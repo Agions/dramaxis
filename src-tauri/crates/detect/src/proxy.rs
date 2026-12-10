@@ -5,8 +5,8 @@
 //! 2. 预计算归一化音频波形峰值 `.peaks.json`，供时间轴 Canvas 零延迟渲染；
 //! 3. 基于文件头尾采样 + 尺寸的毫秒级内容指纹去重，并内置可配置上限的 LRU 磁盘自动回收。
 
-use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom};

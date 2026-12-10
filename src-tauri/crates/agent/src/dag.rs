@@ -154,19 +154,69 @@ impl DagOrchestrator {
         let nodes = match profile {
             WorkflowProfile::StandardDrama => {
                 let specs = [
-                    spec("director_plan", "🎬 总控导演 · 统筹策划与任务派发", AgentRole::Director, &[]),
-                    spec("visual_analysis", "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取", AgentRole::VisualCritic, &["director_plan"]),
-                    spec("dialogue_probe", "🎧 音频分析师 · 原片原声对白与节奏探测", AgentRole::SoundEngineer, &["director_plan"]),
-                    spec("screenwriter_draft", "✍️ 金牌编剧 · 第一人称爆款解说撰写", AgentRole::Screenwriter, &["visual_analysis", "dialogue_probe"]),
-                    spec("critic_review", "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭环", AgentRole::QualityReviewer, &["screenwriter_draft"]),
+                    spec(
+                        "director_plan",
+                        "🎬 总控导演 · 统筹策划与任务派发",
+                        AgentRole::Director,
+                        &[],
+                    ),
+                    spec(
+                        "visual_analysis",
+                        "👁️ 视觉分析师 · 场景突变硬切与关键帧萃取",
+                        AgentRole::VisualCritic,
+                        &["director_plan"],
+                    ),
+                    spec(
+                        "dialogue_probe",
+                        "🎧 音频分析师 · 原片原声对白与节奏探测",
+                        AgentRole::SoundEngineer,
+                        &["director_plan"],
+                    ),
+                    spec(
+                        "screenwriter_draft",
+                        "✍️ 金牌编剧 · 第一人称爆款解说撰写",
+                        AgentRole::Screenwriter,
+                        &["visual_analysis", "dialogue_probe"],
+                    ),
+                    spec(
+                        "critic_review",
+                        "🔍 剧本质检 · 节奏密度与黄金前3秒评审闭环",
+                        AgentRole::QualityReviewer,
+                        &["screenwriter_draft"],
+                    ),
                     NodeSpec {
                         is_hitl: true,
-                        ..spec("hitl_approval", "🤝 人机协同 · 剧本精修与终版确认 (HITL)", AgentRole::Director, &["critic_review"])
+                        ..spec(
+                            "hitl_approval",
+                            "🤝 人机协同 · 剧本精修与终版确认 (HITL)",
+                            AgentRole::Director,
+                            &["critic_review"],
+                        )
                     },
-                    spec("voice_synthesis", "🎙️ 配音师 · 48kHz 影视广播级人声合成", AgentRole::VoiceArtist, &["hitl_approval"]),
-                    spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &["voice_synthesis"]),
-                    spec("timeline_compose", "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让", AgentRole::SoundEngineer, &["rough_cut_edl"]),
-                    spec("quality_gate", "🛡️ 终审守门员 · 视听合规与全案质检", AgentRole::QualityReviewer, &["timeline_compose"]),
+                    spec(
+                        "voice_synthesis",
+                        "🎙️ 配音师 · 48kHz 影视广播级人声合成",
+                        AgentRole::VoiceArtist,
+                        &["hitl_approval"],
+                    ),
+                    spec(
+                        "rough_cut_edl",
+                        "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                        AgentRole::RoughCutEditor,
+                        &["voice_synthesis"],
+                    ),
+                    spec(
+                        "timeline_compose",
+                        "🎛️ 音频调音师 · 5轨毫秒级磁吸与智能避让",
+                        AgentRole::SoundEngineer,
+                        &["rough_cut_edl"],
+                    ),
+                    spec(
+                        "quality_gate",
+                        "🛡️ 终审守门员 · 视听合规与全案质检",
+                        AgentRole::QualityReviewer,
+                        &["timeline_compose"],
+                    ),
                 ];
                 let dag_nodes = register_specs(&mut graph, &specs);
 
@@ -214,20 +264,60 @@ impl DagOrchestrator {
             }
             WorkflowProfile::FastCommentary => {
                 let specs = [
-                    spec("director_plan", "🎬 总控导演 · 统筹策划与任务派发", AgentRole::Director, &[]),
-                    spec("visual_analysis", "👁️ 视觉分析师 · 场景关键帧萃取", AgentRole::VisualCritic, &["director_plan"]),
-                    spec("screenwriter_draft", "✍️ 金牌编剧 · 极速解说文案撰写", AgentRole::Screenwriter, &["visual_analysis"]),
+                    spec(
+                        "director_plan",
+                        "🎬 总控导演 · 统筹策划与任务派发",
+                        AgentRole::Director,
+                        &[],
+                    ),
+                    spec(
+                        "visual_analysis",
+                        "👁️ 视觉分析师 · 场景关键帧萃取",
+                        AgentRole::VisualCritic,
+                        &["director_plan"],
+                    ),
+                    spec(
+                        "screenwriter_draft",
+                        "✍️ 金牌编剧 · 极速解说文案撰写",
+                        AgentRole::Screenwriter,
+                        &["visual_analysis"],
+                    ),
                     NodeSpec {
                         is_hitl: true,
-                        ..spec("hitl_approval", "🤝 人机协同 · 文案终审确认 (HITL)", AgentRole::Director, &["screenwriter_draft"])
+                        ..spec(
+                            "hitl_approval",
+                            "🤝 人机协同 · 文案终审确认 (HITL)",
+                            AgentRole::Director,
+                            &["screenwriter_draft"],
+                        )
                     },
-                    spec("voice_synthesis", "🎙️ 配音师 · 快速独白人声合成", AgentRole::VoiceArtist, &["hitl_approval"]),
+                    spec(
+                        "voice_synthesis",
+                        "🎙️ 配音师 · 快速独白人声合成",
+                        AgentRole::VoiceArtist,
+                        &["hitl_approval"],
+                    ),
                     NodeSpec {
                         include_in_dag_nodes: false,
-                        ..spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &["voice_synthesis"])
+                        ..spec(
+                            "rough_cut_edl",
+                            "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                            AgentRole::RoughCutEditor,
+                            &["voice_synthesis"],
+                        )
                     },
-                    spec("timeline_compose", "🎛️ 音频调音师 · 5轨极速对齐", AgentRole::SoundEngineer, &["voice_synthesis"]),
-                    spec("quality_gate", "🛡️ 终审守门员 · 快速成片验收", AgentRole::QualityReviewer, &["timeline_compose"]),
+                    spec(
+                        "timeline_compose",
+                        "🎛️ 音频调音师 · 5轨极速对齐",
+                        AgentRole::SoundEngineer,
+                        &["voice_synthesis"],
+                    ),
+                    spec(
+                        "quality_gate",
+                        "🛡️ 终审守门员 · 快速成片验收",
+                        AgentRole::QualityReviewer,
+                        &["timeline_compose"],
+                    ),
                 ];
                 let dag_nodes = register_specs(&mut graph, &specs);
                 for pair in specs.windows(2) {
@@ -237,14 +327,39 @@ impl DagOrchestrator {
             }
             WorkflowProfile::PureBrollMontage => {
                 let specs = [
-                    spec("director_plan", "🎬 总控导演 · 混剪统筹与节奏打点", AgentRole::Director, &[]),
-                    spec("visual_analysis", "👁️ 视觉分析师 · 镜头突变高能切点分析", AgentRole::VisualCritic, &["director_plan"]),
+                    spec(
+                        "director_plan",
+                        "🎬 总控导演 · 混剪统筹与节奏打点",
+                        AgentRole::Director,
+                        &[],
+                    ),
+                    spec(
+                        "visual_analysis",
+                        "👁️ 视觉分析师 · 镜头突变高能切点分析",
+                        AgentRole::VisualCritic,
+                        &["director_plan"],
+                    ),
                     NodeSpec {
                         include_in_dag_nodes: false,
-                        ..spec("rough_cut_edl", "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排", AgentRole::RoughCutEditor, &[])
+                        ..spec(
+                            "rough_cut_edl",
+                            "✂️ 剪辑决策师 · 声明式 EDL 选段与转场编排",
+                            AgentRole::RoughCutEditor,
+                            &[],
+                        )
                     },
-                    spec("timeline_compose", "🎛️ 混剪师 · 卡点转场与 BGM 动态混流", AgentRole::SoundEngineer, &["visual_analysis"]),
-                    spec("quality_gate", "🛡️ 终审守门员 · 视听连贯度终验", AgentRole::QualityReviewer, &["timeline_compose"]),
+                    spec(
+                        "timeline_compose",
+                        "🎛️ 混剪师 · 卡点转场与 BGM 动态混流",
+                        AgentRole::SoundEngineer,
+                        &["visual_analysis"],
+                    ),
+                    spec(
+                        "quality_gate",
+                        "🛡️ 终审守门员 · 视听连贯度终验",
+                        AgentRole::QualityReviewer,
+                        &["timeline_compose"],
+                    ),
                 ];
                 let dag_nodes = register_specs(&mut graph, &specs);
                 graph.add_edge("director_plan", "visual_analysis");
@@ -255,13 +370,48 @@ impl DagOrchestrator {
             WorkflowProfile::DeterministicLinear => {
                 // P0-3: 收编原 7 步线性流水线为确定性 StateGraph Profile（顺序执行、无反思回路、无 HITL 阻塞）
                 let specs = [
-                    spec("director_plan", "🎬 步骤 1 · 媒体校验与总控策划", AgentRole::Director, &[]),
-                    spec("visual_analysis", "👁️ 步骤 2 · 场景切点与视觉分析", AgentRole::VisualCritic, &["director_plan"]),
-                    spec("dialogue_probe", "🎧 步骤 3 · 原片 VAD 与 ASR 台词提取", AgentRole::SoundEngineer, &["visual_analysis"]),
-                    spec("screenwriter_draft", "✍️ 步骤 4 · 确定性解说剧本生成", AgentRole::Screenwriter, &["dialogue_probe"]),
-                    spec("voice_synthesis", "🎙️ 步骤 5 · 48kHz 配音合成", AgentRole::VoiceArtist, &["screenwriter_draft"]),
-                    spec("timeline_compose", "🎛️ 步骤 6 · 5 轨声画对齐与混流", AgentRole::SoundEngineer, &["voice_synthesis"]),
-                    spec("quality_gate", "🛡️ 步骤 7 · 成片合规质检与交付准备", AgentRole::QualityReviewer, &["timeline_compose"]),
+                    spec(
+                        "director_plan",
+                        "🎬 步骤 1 · 媒体校验与总控策划",
+                        AgentRole::Director,
+                        &[],
+                    ),
+                    spec(
+                        "visual_analysis",
+                        "👁️ 步骤 2 · 场景切点与视觉分析",
+                        AgentRole::VisualCritic,
+                        &["director_plan"],
+                    ),
+                    spec(
+                        "dialogue_probe",
+                        "🎧 步骤 3 · 原片 VAD 与 ASR 台词提取",
+                        AgentRole::SoundEngineer,
+                        &["visual_analysis"],
+                    ),
+                    spec(
+                        "screenwriter_draft",
+                        "✍️ 步骤 4 · 确定性解说剧本生成",
+                        AgentRole::Screenwriter,
+                        &["dialogue_probe"],
+                    ),
+                    spec(
+                        "voice_synthesis",
+                        "🎙️ 步骤 5 · 48kHz 配音合成",
+                        AgentRole::VoiceArtist,
+                        &["screenwriter_draft"],
+                    ),
+                    spec(
+                        "timeline_compose",
+                        "🎛️ 步骤 6 · 5 轨声画对齐与混流",
+                        AgentRole::SoundEngineer,
+                        &["voice_synthesis"],
+                    ),
+                    spec(
+                        "quality_gate",
+                        "🛡️ 步骤 7 · 成片合规质检与交付准备",
+                        AgentRole::QualityReviewer,
+                        &["timeline_compose"],
+                    ),
                 ];
                 let dag_nodes = register_specs(&mut graph, &specs);
                 for pair in specs.windows(2) {

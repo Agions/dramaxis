@@ -17,13 +17,8 @@ pub fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         ..Default::default()
     };
 
-    let open_settings = MenuItem::with_id(
-        app,
-        "nav_settings",
-        "偏好设置…",
-        true,
-        Some("CmdOrCtrl+,"),
-    )?;
+    let open_settings =
+        MenuItem::with_id(app, "nav_settings", "偏好设置…", true, Some("CmdOrCtrl+,"))?;
 
     let app_menu = Submenu::with_items(
         app,
@@ -52,7 +47,13 @@ pub fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         Some("CmdOrCtrl+O"),
     )?;
-    let file_save = MenuItem::with_id(app, "file_save", "保存配置 / 工程", true, Some("CmdOrCtrl+S"))?;
+    let file_save = MenuItem::with_id(
+        app,
+        "file_save",
+        "保存配置 / 工程",
+        true,
+        Some("CmdOrCtrl+S"),
+    )?;
     let file_export = MenuItem::with_id(
         app,
         "nav_prod",
@@ -99,8 +100,20 @@ pub fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         Some("CmdOrCtrl+K"),
     )?;
     let view_home = MenuItem::with_id(app, "nav_home", "工作台", true, Some("CmdOrCtrl+1"))?;
-    let view_prod = MenuItem::with_id(app, "nav_prod_view", "Agent 创作", true, Some("CmdOrCtrl+2"))?;
-    let view_assets = MenuItem::with_id(app, "nav_assets_view", "项目与资产中心", true, Some("CmdOrCtrl+3"))?;
+    let view_prod = MenuItem::with_id(
+        app,
+        "nav_prod_view",
+        "Agent 创作",
+        true,
+        Some("CmdOrCtrl+2"),
+    )?;
+    let view_assets = MenuItem::with_id(
+        app,
+        "nav_assets_view",
+        "项目与资产中心",
+        true,
+        Some("CmdOrCtrl+3"),
+    )?;
 
     let view_menu = Submenu::with_items(
         app,

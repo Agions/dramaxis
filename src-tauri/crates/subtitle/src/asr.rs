@@ -11,8 +11,8 @@
 
 use crate::SubtitleError;
 use async_trait::async_trait;
-use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 
@@ -238,11 +238,8 @@ impl AutoAsrEngine {
 
         static ASR_WAV_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let seq = ASR_WAV_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let out_wav = std::env::temp_dir().join(format!(
-            "soli_lume_asr_{}_{}.wav",
-            std::process::id(),
-            seq
-        ));
+        let out_wav =
+            std::env::temp_dir().join(format!("soli_lume_asr_{}_{}.wav", std::process::id(), seq));
 
         let ffmpeg_bin = soli_lume_core::tools::resolve_binary("ffmpeg")
             .unwrap_or_else(|| PathBuf::from("ffmpeg"));

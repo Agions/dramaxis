@@ -29,12 +29,12 @@ pub use soli_lume_export::renderer::{
     BatchFissionParams, BatchFissionResult, FissionProgressPayload, RenderProgressPayload,
     RenderVideoParams, RenderVideoResult,
 };
+use soli_lume_export::{build_plans, OutputPlan, PlanOptions};
 use soli_lume_export::{
     create_capcut_draft, execute_batch_fission, render_subtitles, render_video_pipeline,
     validate_params, ExportMode, ExportParams, ExportPlan, ExportPlanner, SubtitleFormat,
     SubtitleItem,
 };
-use soli_lume_export::{build_plans, OutputPlan, PlanOptions};
 use tauri::Manager;
 
 /// 按模式生成导出计划
@@ -239,10 +239,7 @@ pub async fn export_batch_fission(
 
 /// 在操作系统文件资源管理器中安全打开指定路径
 #[tauri::command]
-pub async fn export_open_folder(
-    app: tauri::AppHandle,
-    path: String,
-) -> Result<(), SoliLumeError> {
+pub async fn export_open_folder(app: tauri::AppHandle, path: String) -> Result<(), SoliLumeError> {
     let p = std::path::PathBuf::from(&path);
     let canon = if p.is_dir() {
         ensure_readable_dir(&p)?

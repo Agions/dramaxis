@@ -5,8 +5,8 @@
 //! - 自动打标视听情绪（"激烈动作", "悬疑对峙", "情绪爆发", "绝望痛点", "温情舒缓"）
 //! - 基于语义线索 (Semantic Cues) 从视频库中检索最契合的镜头切片
 
-use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use serde::{Deserialize, Serialize};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 

@@ -9,10 +9,10 @@
 
 use soli_lume_core::error::SoliLumeError;
 use soli_lume_core::AppContext;
-use soli_lume_detect::FfmpegProbe;
 use soli_lume_detect::proxy::{
     extract_audio_peaks, generate_proxy_video, ProxyArtifact, ProxyConfig, WaveformPeaks,
 };
+use soli_lume_detect::FfmpegProbe;
 use soli_lume_storage::{AssetService, ScanResult, ThumbnailResult};
 use tauri::{Manager, State};
 

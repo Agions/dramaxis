@@ -11,7 +11,9 @@ use soli_lume_core::domain::{Episode, MediaFile, Project, Series, StoryBible, Va
 use soli_lume_core::error::SoliLumeError;
 use soli_lume_core::services::ProjectService;
 use soli_lume_core::AppContext;
-use soli_lume_storage::bundle::{create_bundle, open_bundle, redo_bundle, save_bundle, undo_bundle};
+use soli_lume_storage::bundle::{
+    create_bundle, open_bundle, redo_bundle, save_bundle, undo_bundle,
+};
 use soli_lume_storage::db::{
     list_episodes, list_series, list_variants, load_story_bible, save_episode, save_series,
     save_story_bible, save_variant, search_script_segments_fts, ScriptSegmentHit,

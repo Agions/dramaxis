@@ -45,7 +45,10 @@ async fn test_dag_orchestrator_hitl_breakpoint() {
     assert!(snap.nodes.iter().any(|n| n.id == "hitl_approval"));
 
     let bp = orchestrator.run_dag().await.expect("run dag");
-    assert!(bp.is_some(), "auto_mode=false should pause on hitl_approval");
+    assert!(
+        bp.is_some(),
+        "auto_mode=false should pause on hitl_approval"
+    );
     let err = orchestrator
         .resume_breakpoint("批准", None)
         .await

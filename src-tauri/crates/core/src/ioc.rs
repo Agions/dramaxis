@@ -72,7 +72,10 @@ impl ServiceContainer {
 
     /// 当前已注册服务数 (主要用于单元测试断言)。
     pub async fn len(&self) -> usize {
-        self.services.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.services
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub async fn is_empty(&self) -> bool {

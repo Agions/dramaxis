@@ -5,8 +5,8 @@
 //! （macOS `/Volumes/Share/...`、Windows `Z:\Share\...`、Linux `/mnt/share/...`）
 //! 导致的素材脱机红屏问题。
 
-use soli_lume_core::domain::Project;
 use serde::{Deserialize, Serialize};
+use soli_lume_core::domain::Project;
 use std::path::{Path, PathBuf};
 
 /// 路径映射单条前缀规则

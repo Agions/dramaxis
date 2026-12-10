@@ -205,10 +205,18 @@ impl ProjectAgentSession {
         }
     }
 
-    async fn execute_dag_op<F, Fut>(&self, op: F) -> Result<Option<BreakpointRequest>, SoliLumeError>
+    async fn execute_dag_op<F, Fut>(
+        &self,
+        op: F,
+    ) -> Result<Option<BreakpointRequest>, SoliLumeError>
     where
         F: FnOnce(DagOrchestrator) -> Fut,
-        Fut: std::future::Future<Output = (DagOrchestrator, soli_lume_core::error::SoliLumeResult<Option<BreakpointRequest>>)>,
+        Fut: std::future::Future<
+            Output = (
+                DagOrchestrator,
+                soli_lume_core::error::SoliLumeResult<Option<BreakpointRequest>>,
+            ),
+        >,
     {
         struct RunningResetGuard<'a>(&'a AtomicBool);
         impl Drop for RunningResetGuard<'_> {

@@ -1,8 +1,8 @@
 //! 媒体探针与硬件加速识别 (Media Probe & Hardware Acceleration)
 
+use serde::{Deserialize, Serialize};
 use soli_lume_core::error::{SoliLumeError, SoliLumeResult};
 use soli_lume_core::CancelToken;
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};

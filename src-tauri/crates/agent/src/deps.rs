@@ -143,6 +143,9 @@ mod tests {
         let (default_engine, default_voice, default_provider) = default_deps.build_tts_engine();
         assert_eq!(default_provider, "edge");
         assert_eq!(default_voice, "zh-CN-YunxiNeural");
-        assert_eq!(default_engine.kind(), soli_lume_voice::TtsProviderKind::Edge);
+        assert_eq!(
+            default_engine.kind(),
+            soli_lume_voice::TtsProviderKind::Edge
+        );
     }
 }

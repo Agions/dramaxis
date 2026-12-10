@@ -1,12 +1,12 @@
 //! 工程主实体增量保存与读取
 
 use chrono::{DateTime, Utc};
+use rusqlite::{params, Connection, Result as SqlResult};
+use serde::Serialize;
 use soli_lume_core::domain::{
     Clip, ExportRecord, ExportStrategy, MediaFile, Project, ProjectSettings, ScriptSegment,
     Timeline, Track, TrackKind,
 };
-use rusqlite::{params, Connection, Result as SqlResult};
-use serde::Serialize;
 use std::path::PathBuf;
 
 fn section_hash<T: Serialize>(value: &T) -> String {

@@ -11,7 +11,7 @@ use crate::context::AgentContext;
 use crate::deps::AgentRuntimeDeps;
 use crate::types::AgentRole;
 use async_trait::async_trait;
-use soli_lume_core::{CancelToken, SoliLumeResult, MediaScheduler, ResourceSlot};
+use soli_lume_core::{CancelToken, MediaScheduler, ResourceSlot, SoliLumeResult};
 use soli_lume_detect::SceneRagEngine;
 use soli_lume_script::flywheel::ScriptFlywheelEngine;
 use soli_lume_script::LlmRequest;

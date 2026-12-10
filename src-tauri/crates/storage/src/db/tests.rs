@@ -1,10 +1,10 @@
 use super::*;
 use chrono::Utc;
+use rusqlite::{params, Connection};
 use soli_lume_core::domain::{
     BatchJob, BatchJobStatus, BatchJobType, Clip, Episode, MediaFile, PlatformId, Project,
     ScriptSegment, Series, StoryBible, Timeline, Variant,
 };
-use rusqlite::{params, Connection};
 use std::path::PathBuf;
 
 #[test]

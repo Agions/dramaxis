@@ -3,9 +3,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
+use serde::Serialize;
 use soli_lume_core::AppContext;
 use soli_lume_detect::Ffmpeg;
-use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 static MAIN_REVEALED: AtomicBool = AtomicBool::new(false);

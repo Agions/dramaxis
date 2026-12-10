@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use soli_lume_core::error::SoliLumeError;
 use rusqlite::{Connection, Result as SqlResult};
+use soli_lume_core::error::SoliLumeError;
 
 use crate::db::init_database;
 

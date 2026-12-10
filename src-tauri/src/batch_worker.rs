@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use soli_lume_core::domain::{BatchJob, BatchJobType};
-use soli_lume_core::error::{SoliLumeError, LlmProviderKind};
+use soli_lume_core::error::{LlmProviderKind, SoliLumeError};
 use soli_lume_core::services::{ConfigService, ConfigSnapshot};
 use soli_lume_core::{AppContext, CancelToken, MediaScheduler, ResourceSlot};
 use soli_lume_detect::Ffmpeg;

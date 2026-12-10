@@ -1,8 +1,8 @@
 //! src-tauri 命令 · compose 声画时空对齐算子
 
-use soli_lume_detect::{AlignmentPlan, DualDrivenAligner};
 use soli_lume_core::error::SoliLumeError;
 use soli_lume_detect::SceneVisualFeature;
+use soli_lume_detect::{AlignmentPlan, DualDrivenAligner};
 
 /// 语义 + 情绪双驱动时空对齐与微变速规划
 #[tauri::command]

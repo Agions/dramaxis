@@ -430,9 +430,10 @@ impl CredentialVault {
         if let Ok(raw_bytes) = tokio::fs::read(path).await {
             if raw_bytes.starts_with(VAULT_MAGIC_V3) {
                 let path_owned = path.to_path_buf();
-                if let Ok(master_key) =
-                    tokio::task::spawn_blocking(move || Self::resolve_or_create_master_key(&path_owned))
-                        .await
+                if let Ok(master_key) = tokio::task::spawn_blocking(move || {
+                    Self::resolve_or_create_master_key(&path_owned)
+                })
+                .await
                 {
                     if let Ok(decrypted) = Self::decrypt_aes256_gcm(&raw_bytes, &master_key) {
                         if let Ok(entries) =
@@ -472,9 +473,10 @@ impl CredentialVault {
         }
 
         let path_owned = path.to_path_buf();
-        let key = tokio::task::spawn_blocking(move || Self::resolve_or_create_master_key(&path_owned))
-            .await
-            .map_err(|e| std::io::Error::other(format!("vault key task join error: {e}")))?;
+        let key =
+            tokio::task::spawn_blocking(move || Self::resolve_or_create_master_key(&path_owned))
+                .await
+                .map_err(|e| std::io::Error::other(format!("vault key task join error: {e}")))?;
         let plain_bytes = Zeroizing::new(
             serde_json::to_vec(&self.entries)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?,
