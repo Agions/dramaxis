@@ -57,12 +57,12 @@ export function Sidebar({ currentPath }: SidebarProps) {
 
   return (
     <aside
-      className="flex w-[64px] flex-col items-center justify-between border-r border-border bg-surface/80 py-3 flex-shrink-0 z-30 select-none"
+      className="flex w-full md:w-[64px] flex-row md:flex-col items-center justify-around md:justify-between border-t md:border-t-0 md:border-r border-border bg-surface/95 md:bg-surface/80 backdrop-blur-xl px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:px-0 md:py-3 flex-shrink-0 z-30 select-none"
       aria-label="Dramaxis 主导航"
     >
       {/* 1. 主功能导航轨 */}
       <nav
-        className="flex flex-col items-center gap-1.5 w-full px-1.5"
+        className="flex flex-1 md:flex-none flex-row md:flex-col items-center justify-around md:justify-start gap-1 md:gap-1.5 md:w-full md:px-1.5"
         role="navigation"
       >
         {TOP_NAV_ITEMS.map((item) => {
@@ -79,16 +79,16 @@ export function Sidebar({ currentPath }: SidebarProps) {
               onClick={() => void navigate({ to: item.to })}
               title={`${t(item.key, locale)} (${item.hint})`}
               id={`sidebar-nav-${item.hint.toLowerCase()}`}
-              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 cursor-pointer transition-all duration-150 ${
+              className={`group relative flex flex-1 md:flex-none md:w-full flex-col items-center justify-center rounded-xl py-1.5 md:py-2.5 px-1 cursor-pointer transition-all duration-150 ${
                 active
                   ? "bg-surface-elevated border border-gold/35 text-gold shadow-[var(--studio-inset-highlight)]"
                   : "border border-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary"
               }`}
               aria-current={active ? "page" : undefined}
             >
-              {/* 左侧 2px 发光金线指示器 */}
+              {/* 左侧 2px 发光金线指示器（桌面端） */}
               {active && (
-                <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
+                <span className="hidden md:block absolute -left-1.5 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
               )}
 
               <IconComp
@@ -117,9 +117,9 @@ export function Sidebar({ currentPath }: SidebarProps) {
         })}
       </nav>
 
-      {/* 2. 底部系统导航 */}
-      <div className="flex flex-col items-center gap-1.5 w-full px-1.5">
-        <div className="mb-1 h-[1px] w-7 bg-border" />
+      {/* 2. 底部系统导航（移动端并入 Bottom TabBar 同行展示） */}
+      <div className="flex flex-row md:flex-col items-center gap-1 md:gap-1.5 md:w-full md:px-1.5">
+        <div className="hidden md:block mb-1 h-[1px] w-7 bg-border" />
 
         {BOTTOM_NAV_ITEMS.map((item) => {
           const active = activePath.startsWith(item.to);
@@ -133,7 +133,7 @@ export function Sidebar({ currentPath }: SidebarProps) {
               onClick={() => void navigate({ to: item.to })}
               title={t(item.key, locale)}
               id={`sidebar-nav-${item.hint.toLowerCase()}`}
-              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 cursor-pointer transition-all duration-150 ${
+              className={`group relative flex min-w-[54px] md:min-w-0 md:w-full flex-col items-center justify-center rounded-xl py-1.5 md:py-2 px-1.5 md:px-1 cursor-pointer transition-all duration-150 ${
                 active
                   ? "bg-surface-elevated border border-gold/35 text-gold shadow-[var(--studio-inset-highlight)]"
                   : "border border-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary"
@@ -141,7 +141,7 @@ export function Sidebar({ currentPath }: SidebarProps) {
               aria-current={active ? "page" : undefined}
             >
               {active && (
-                <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
+                <span className="hidden md:block absolute -left-1.5 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-full bg-gold shadow-[0_0_8px_var(--color-gold-glow)]" />
               )}
 
               {showUpdateBadge && (

@@ -293,12 +293,12 @@ pub async fn export_launch_jianying() -> Result<(), DramaxisError> {
             .args(["-a", "JianyingPro"])
             .status()
             .await;
-        if status.is_err() || !status.as_ref().unwrap().success() {
+        if !matches!(status, Ok(ref s) if s.success()) {
             let alt_status = tokio::process::Command::new("open")
                 .args(["-a", "剪映专业版"])
                 .status()
                 .await;
-            if alt_status.is_err() || !alt_status.unwrap().success() {
+            if !matches!(alt_status, Ok(ref s) if s.success()) {
                 return Err(DramaxisError::Other(
                     "未能在本机发现已安装的剪映专业版应用程序".into(),
                 ));

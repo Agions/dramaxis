@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { SceneCutsList, type SceneCut } from "./cuts";
-import { detectIpc } from "@dramaxis/ipc";
+import { detectIpc, type SceneVisualFeature } from "@dramaxis/ipc";
 import { toast } from "sonner";
 
 vi.mock("@dramaxis/ipc", () => ({
@@ -84,7 +84,7 @@ describe("SceneCutsList", () => {
   });
 
   it("点击视听感知分析按钮成功触发 Scene-RAG 提取", async () => {
-    vi.mocked(detectIpc.analyzeScenesRag).mockResolvedValueOnce([
+    const mockFeatures: SceneVisualFeature[] = [
       {
         sceneId: 1,
         startTime: 0.0,
@@ -95,8 +95,11 @@ describe("SceneCutsList", () => {
         emotionTag: "冲突",
         conflictScore: 90.0,
         visualSummary: "反转打脸镜头",
+        isVlmVerified: false,
+        hasHardSubtitle: false,
       },
-    ] as any);
+    ];
+    vi.mocked(detectIpc.analyzeScenesRag).mockResolvedValueOnce(mockFeatures);
 
     render(
       <SceneCutsList

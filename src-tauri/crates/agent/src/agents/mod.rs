@@ -29,13 +29,14 @@ use crate::types::AgentRole;
 use async_trait::async_trait;
 use dramaxis_core::error::{DramaxisResult, LlmProviderKind};
 
-/// 异构模型路由解析器：支持按角色专精覆盖，未配置时优雅继承全局默认参数
+/// 非敏感模型路由元数据解析器（仅读取 `AgentContext.memory` 中的模型与端点配置，不读取任何密钥）；
+/// 带 API Key 执行请统一通过 `AgentRuntimeDeps::resolve_agent_llm` 注入。
 pub fn resolve_agent_llm(
     ctx: &AgentContext,
     role: AgentRole,
 ) -> (LlmProviderKind, String, Option<String>, Option<String>, f32) {
     let deps = crate::deps::AgentRuntimeDeps {
-        api_key: ctx.memory.get("llm_api_key").cloned(),
+        api_key: None,
         base_url: ctx.memory.get("llm_base_url").cloned(),
         model: ctx.memory.get("llm_model").cloned(),
         provider: ctx.memory.get("llm_provider").cloned(),
@@ -45,7 +46,8 @@ pub fn resolve_agent_llm(
             .and_then(|j| serde_json::from_str(j).ok()),
         ..Default::default()
     };
-    deps.resolve_agent_llm(role)
+    let (kind, _, model_override, base_url, temp) = deps.resolve_agent_llm(role);
+    (kind, String::new(), model_override, base_url, temp)
 }
 
 #[async_trait]

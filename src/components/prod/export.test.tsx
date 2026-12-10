@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ExportStudioPanel } from "./export";
-import { exportIpc, type ProjectRecord } from "@dramaxis/ipc";
+import {
+  exportIpc,
+  type DedupOptions,
+  type ProjectRecord,
+} from "@dramaxis/ipc";
 import { useWorkshopStore } from "@dramaxis/core";
 import { toast } from "sonner";
 
@@ -208,25 +212,45 @@ describe("ExportStudioPanel", () => {
   });
 
   it("点击防重预设与批量裂变按钮成功触发 batchFission", async () => {
+    const mockDedup: DedupOptions = {
+      intensity: "standard",
+      enableZoom: true,
+      zoomRate: 1.03,
+      enableSpeed: false,
+      speedRate: 1.0,
+      enableMirror: false,
+      enableNoise: false,
+      noiseStrength: 0,
+      enableFpsDrift: false,
+      fpsDriftVal: 0,
+      enablePitchShift: false,
+      pitchShiftRate: 0,
+      enableBgmReverb: false,
+      reverbDecay: 0,
+      enableMetadataScrub: true,
+      subtitleMaskMode: "none",
+      enableDynamicKenBurns: false,
+      aiComplianceBadge: true,
+    };
     vi.mocked(exportIpc.batchFission).mockResolvedValueOnce({
       variants: [
         {
           index: 1,
           outputPath: "/downloads/fission/variant_01.mp4",
           sizeBytes: 20 * 1024 * 1024,
-          dedupOptions: {} as any,
+          dedupOptions: mockDedup,
         },
         {
           index: 2,
           outputPath: "/downloads/fission/variant_02.mp4",
           sizeBytes: 20 * 1024 * 1024,
-          dedupOptions: {} as any,
+          dedupOptions: mockDedup,
         },
         {
           index: 3,
           outputPath: "/downloads/fission/variant_03.mp4",
           sizeBytes: 20 * 1024 * 1024,
-          dedupOptions: {} as any,
+          dedupOptions: mockDedup,
         },
       ],
       totalDurationSeconds: 45,

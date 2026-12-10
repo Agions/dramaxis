@@ -2,9 +2,13 @@
 name = "dramaxis-agent"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Rust Native Multi-Agent Autonomous Video Storytelling Engine"
+
+[lints]
+workspace = true
 
 [dependencies]
 dramaxis-core = { path = "../core" }
@@ -13,12 +17,12 @@ dramaxis-script = { path = "../script" }
 dramaxis-voice = { path = "../voice" }
 dramaxis-subtitle = { path = "../subtitle" }
 
-async-trait = "0.1"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-tokio = { version = "1", features = ["full"] }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
 futures = { workspace = true }
-tracing = "0.1"
-chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1.10", features = ["v4", "serde"] }
-base64 = "0.22"
+tracing = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+base64 = { workspace = true }

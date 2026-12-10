@@ -109,8 +109,9 @@ describe("VoiceStudioPanel", () => {
   it("文案有效时点击生成配音成功调用 IPC 并触发 onAudioGenerated 回调", async () => {
     vi.mocked(voiceIpc.preview).mockResolvedValueOnce({
       filePath: "/output/voice.mp3",
+      format: "mp3",
       bytesWritten: 10240,
-    } as any);
+    });
 
     render(
       <VoiceStudioPanel

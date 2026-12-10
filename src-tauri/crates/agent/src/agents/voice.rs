@@ -12,6 +12,7 @@ use dramaxis_detect::Ffmpeg;
 use dramaxis_voice::TtsRequest;
 use std::path::Path;
 
+#[derive(Debug)]
 pub struct VoiceArtistAgent;
 
 impl VoiceArtistAgent {

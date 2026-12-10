@@ -18,8 +18,6 @@
 //! ## 后续模块规划 (M3+)
 //! - 详见 docs/refactor/v3-migration/03-rust-backend.md § Core Layer
 
-#![allow(dead_code, unused_imports)]
-
 pub mod compute;
 pub mod context;
 pub mod domain;

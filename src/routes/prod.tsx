@@ -12,7 +12,7 @@
  * @copyright (c) 2026 Dramaxis. All rights reserved.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { BatchImportDialog } from "@components/dialogs/import";
@@ -23,6 +23,7 @@ import { ProductionInspector } from "@components/prod/inspect";
 import { useProductionSession } from "@hooks/session";
 
 type StudioFocusMode = "balanced" | "storyboard" | "inspector";
+type MobileStudioPane = "workspace" | "pipeline" | "inspector";
 
 const DEFAULT_LEFT_WIDTH = 256;
 const DEFAULT_RIGHT_WIDTH = 340;
@@ -59,6 +60,7 @@ function ProductionCinemaStudio() {
   const [leftWidth, setLeftWidth] = useState(DEFAULT_LEFT_WIDTH);
   const [rightWidth, setRightWidth] = useState(DEFAULT_RIGHT_WIDTH);
   const [focusMode, setFocusMode] = useState<StudioFocusMode>("balanced");
+  const [mobilePane, setMobilePane] = useState<MobileStudioPane>("workspace");
   const dragSideRef = useRef<"left" | "right" | null>(null);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
@@ -120,13 +122,44 @@ function ProductionCinemaStudio() {
         isAgentRunning={isAgentRunning}
       />
 
-      {/* ── 1b. 轻量布局聚焦模式切换条 ── */}
-      <div className="flex items-center justify-between border-b border-border bg-surface/75 px-3.5 py-1.5 text-[11px] text-text-muted">
-        <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-text-muted">
+      {/* ── 1b. 轻量布局聚焦模式切换条（桌面端显示三栏视角，iOS/窄屏切换单栏视图） ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/75 px-3 py-1.5 text-[11px] text-text-muted lg:px-3.5">
+        <span className="hidden lg:inline-flex items-center gap-1.5 font-mono text-[10px] text-text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-gold/80" />
-          <span>多集无时间线编排 · 48kHz 声画磁吸工作台</span>
+          <span>单视频 6-Agent 闭环 · 48kHz 声画磁吸工作台</span>
         </span>
-        <div className="ml-auto flex items-center gap-2">
+
+        {/* iPhone / iPad 竖屏分段面板切换器 */}
+        <div
+          className="grid w-full grid-cols-3 gap-1 rounded-lg border border-border bg-bg p-0.5 lg:hidden"
+          role="tablist"
+          aria-label="移动端工作区视图切换"
+        >
+          {(
+            [
+              ["workspace", "监看与分镜"],
+              ["pipeline", "Agent 队列"],
+              ["inspector", "工坊控制台"],
+            ] as const
+          ).map(([pane, label]) => (
+            <button
+              key={pane}
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === pane}
+              onClick={() => setMobilePane(pane)}
+              className={`rounded-md py-1 text-[11px] font-medium transition-all ${
+                mobilePane === pane
+                  ? "border border-gold/35 bg-surface text-gold font-semibold"
+                  : "border border-transparent text-text-secondary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="ml-auto hidden lg:flex items-center gap-2">
           <span className="text-[10.5px] font-medium text-text-muted">工作区视角</span>
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-bg p-0.5 shadow-[var(--studio-inset-highlight)]">
             {(
@@ -153,10 +186,15 @@ function ProductionCinemaStudio() {
         </div>
       </div>
 
-      {/* ── 2. 中间可拖拽三栏主体架构 (P1-3) ── */}
-      <div className="flex flex-1 overflow-hidden">
+      {/* ── 2. 中间可拖拽三栏主体架构（< lg 自动切换单栏全宽视窗） ── */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* ── 左栏: Multi-Agent 动态 DAG 机架 & 场景切片 ── */}
-        <div style={{ width: leftWidth }} className="h-full shrink-0 overflow-hidden">
+        <div
+          style={{ "--left-w": `${leftWidth}px` } as CSSProperties}
+          className={`${
+            mobilePane === "pipeline" ? "flex w-full" : "hidden"
+          } h-full min-h-0 shrink-0 overflow-hidden lg:flex lg:w-[var(--left-w)]`}
+        >
           <ProductionLeftSidebar
             currentStepIndex={currentStepIndex}
             mediaPath={mediaPath}
@@ -166,18 +204,22 @@ function ProductionCinemaStudio() {
           />
         </div>
 
-        {/* 左分隔拖拽条（双击恢复默认宽度） */}
+        {/* 左分隔拖拽条（桌面端） */}
         <div
           role="separator"
           aria-orientation="vertical"
           title="拖拽调整左栏宽度，双击重置"
           onMouseDown={() => startResize("left")}
           onDoubleClick={() => setLeftWidth(DEFAULT_LEFT_WIDTH)}
-          className="w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
+          className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
         />
 
-        {/* ── 中栏: 无时间线多集聚合分镜卡片流 ── */}
-        <div className="h-full min-w-0 flex-1 overflow-hidden">
+        {/* ── 中栏: CinemaMonitor + 剧本/分镜联动条 ── */}
+        <div
+          className={`${
+            mobilePane === "workspace" ? "flex w-full" : "hidden"
+          } h-full min-h-0 min-w-0 flex-1 overflow-hidden lg:flex`}
+        >
           <ProductionWorkspace
             hasUploadedVideo={hasUploadedVideo}
             mediaPath={mediaPath}
@@ -187,18 +229,23 @@ function ProductionCinemaStudio() {
           />
         </div>
 
-        {/* 右分隔拖拽条（双击恢复默认宽度） */}
+        {/* 右分隔拖拽条（桌面端） */}
         <div
           role="separator"
           aria-orientation="vertical"
           title="拖拽调整右栏宽度，双击重置"
           onMouseDown={() => startResize("right")}
           onDoubleClick={() => setRightWidth(DEFAULT_RIGHT_WIDTH)}
-          className="w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
+          className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-border-subtle hover:bg-gold/50 transition-colors"
         />
 
         {/* ── 右栏: Multi-Agent 控制台与创作工坊 ── */}
-        <div style={{ width: rightWidth }} className="h-full shrink-0 overflow-hidden">
+        <div
+          style={{ "--right-w": `${rightWidth}px` } as CSSProperties}
+          className={`${
+            mobilePane === "inspector" ? "flex w-full" : "hidden"
+          } h-full min-h-0 shrink-0 overflow-hidden lg:flex lg:w-[var(--right-w)]`}
+        >
           <ProductionInspector
             currentProject={currentProject}
             currentStepIndex={currentStepIndex}

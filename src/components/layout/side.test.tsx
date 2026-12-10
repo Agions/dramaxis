@@ -33,4 +33,12 @@ describe("Sidebar", () => {
     fireEvent.click(settingsBtn);
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/settings" });
   });
+
+  it("移动端自动切换为带 safe-area-inset-bottom 的底部 TabBar 样式", () => {
+    const { container } = render(<Sidebar currentPath="/" />);
+    const aside = container.querySelector("aside");
+    expect(aside?.className).toContain("flex-row");
+    expect(aside?.className).toContain("md:flex-col");
+    expect(aside?.className).toContain("safe-area-inset-bottom");
+  });
 });

@@ -49,7 +49,7 @@ export function Modal({
 
       {/* Dialog Window */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--studio-inset-highlight),0_24px_64px_-12px_rgba(0,0,0,0.65)] animate-fade-in`}
+        className={`relative z-10 flex max-h-[90dvh] w-full flex-col ${maxWidthClass} rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--studio-inset-highlight),0_24px_64px_-12px_rgba(0,0,0,0.65)] animate-fade-in`}
         role="dialog"
         aria-modal="true"
       >
@@ -92,11 +92,13 @@ export function Modal({
         )}
 
         {/* Body */}
-        <div className="p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto scroll-touch p-4 sm:p-5">
+          {children}
+        </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/40 p-4 rounded-b-2xl">
+          <div className="flex shrink-0 items-center justify-end gap-3 rounded-b-2xl border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {footer}
           </div>
         )}

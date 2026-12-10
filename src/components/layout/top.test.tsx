@@ -1,9 +1,17 @@
 import { describe, it, expect, vi } from "vitest";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { TopBar } from "./top";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...props }: any) => (
+  Link: ({
+    children,
+    to,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & {
+    children?: ReactNode;
+    to: string;
+  }) => (
     <a href={to} {...props}>
       {children}
     </a>

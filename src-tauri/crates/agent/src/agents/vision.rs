@@ -9,6 +9,7 @@ use dramaxis_core::error::DramaxisResult;
 use dramaxis_detect::Ffmpeg;
 use std::path::Path;
 
+#[derive(Debug)]
 pub struct VisualCriticAgent;
 
 #[async_trait]

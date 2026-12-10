@@ -28,7 +28,10 @@ pub async fn detect_scenes(
     // 尝试寻找 PATH 中的 ffmpeg
     if let Ok(ffmpeg) = Ffmpeg::discover() {
         let probe = ffmpeg.probe(&path).await.ok();
-        let cuts = ffmpeg.detect_scenes(&path, thresh).await.unwrap_or_default();
+        let cuts = ffmpeg
+            .detect_scenes(&path, thresh)
+            .await
+            .unwrap_or_default();
         let total = cuts.len();
 
         Ok(DetectScenesResult {

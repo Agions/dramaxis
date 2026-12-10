@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ScriptStudioPanel } from "./script";
-import { scriptIpc } from "@dramaxis/ipc";
+import { scriptIpc, type HookCandidate } from "@dramaxis/ipc";
 import { toast } from "sonner";
 
 vi.mock("@dramaxis/ipc", () => ({
@@ -50,7 +50,7 @@ describe("ScriptStudioPanel", () => {
   });
 
   it("triggers generateHooks when clicking the hook button", async () => {
-    const mockHooks = [
+    const mockHooks: HookCandidate[] = [
       {
         formula: "result_first",
         formulaName: "结果前置型 (高潮前置)",
@@ -67,7 +67,7 @@ describe("ScriptStudioPanel", () => {
       },
     ];
 
-    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks as any);
+    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks);
 
     render(<ScriptStudioPanel {...defaultProps} />);
 
@@ -92,7 +92,7 @@ describe("ScriptStudioPanel", () => {
   });
 
   it("applies selected hook to script text when clicking adopt button", async () => {
-    const mockHooks = [
+    const mockHooks: HookCandidate[] = [
       {
         formula: "result_first",
         formulaName: "结果前置型 (高潮前置)",
@@ -102,7 +102,7 @@ describe("ScriptStudioPanel", () => {
       },
     ];
 
-    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks as any);
+    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks);
 
     render(<ScriptStudioPanel {...defaultProps} />);
 

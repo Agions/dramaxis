@@ -196,10 +196,7 @@ pub fn allow_asset_dir(app: &tauri::AppHandle, dir: &Path, recursive: bool) {
 }
 
 /// 为工程内所有媒体文件、配音、配乐及环境音效统一授予 Webview `asset://` 读取权限
-pub fn authorize_project_media(
-    app: &tauri::AppHandle,
-    project: &dramaxis_core::domain::Project,
-) {
+pub fn authorize_project_media(app: &tauri::AppHandle, project: &dramaxis_core::domain::Project) {
     for media in &project.media_files {
         allow_asset_file(app, &media.path);
     }

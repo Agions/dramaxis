@@ -43,9 +43,9 @@ export function TopBar() {
   };
 
   return (
-    <header className="glass-panel relative z-50 flex h-[46px] w-full shrink-0 items-center justify-between border-x-0 border-t-0 px-3.5 [app-region:drag]">
+    <header className="glass-panel relative z-50 flex min-h-[46px] w-full shrink-0 items-center justify-between border-x-0 border-t-0 px-2.5 sm:px-3.5 pt-[env(safe-area-inset-top)] [app-region:drag]">
       {/* 左侧：精致品牌标识与版本号 */}
-      <div className="flex items-center gap-2.5 [app-region:no-drag]">
+      <div className="flex items-center gap-2 sm:gap-2.5 [app-region:no-drag]">
         <Link
           to="/"
           className="group flex items-center gap-2 rounded-lg px-1 py-0.5 transition-opacity hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
@@ -58,7 +58,7 @@ export function TopBar() {
             <span className="text-[13.5px] font-black tracking-tight text-text-primary">
               Dramaxis
             </span>
-            <span className="rounded-md border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-text-muted tabular-nums">
+            <span className="hidden xs:inline rounded-md border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-text-muted tabular-nums sm:inline">
               剧枢 · v{version ?? "1.3.0"}
             </span>
           </div>
@@ -149,7 +149,7 @@ export function TopBar() {
                 : "bg-red-400 shadow-[0_0_6px_rgba(248,113,113,0.7)]"
             }`}
           />
-          <span>
+          <span className="hidden sm:inline">
             {connected
               ? t("topbar.connected", locale)
               : t("topbar.disconnected", locale)}

@@ -72,12 +72,35 @@ impl<S> GraphNode<S> {
     }
 }
 
+impl<S> std::fmt::Debug for GraphNode<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GraphNode")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("role", &self.role)
+            .field("is_hitl_checkpoint", &self.is_hitl_checkpoint)
+            .field("status", &self.status)
+            .field("duration_ms", &self.duration_ms)
+            .finish_non_exhaustive()
+    }
+}
+
 /// 并发汇聚同步屏障
 pub struct SyncBarrier<S> {
     pub target_node: String,
     pub required_dependencies: Vec<String>,
     pub reducer: Option<StateReducer<S>>,
     pub reducer_applied: bool,
+}
+
+impl<S> std::fmt::Debug for SyncBarrier<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SyncBarrier")
+            .field("target_node", &self.target_node)
+            .field("required_dependencies", &self.required_dependencies)
+            .field("reducer_applied", &self.reducer_applied)
+            .finish_non_exhaustive()
+    }
 }
 
 /// 声明式动态状态图 (StateGraph)
@@ -87,6 +110,16 @@ pub struct StateGraph<S> {
     pub direct_edges: Vec<(String, String)>, // (from, to)
     pub conditional_edges: HashMap<String, (ConditionRouter<S>, Vec<String>)>, // from -> (router, possible_targets)
     pub barriers: HashMap<String, SyncBarrier<S>>, // target_node -> Barrier
+}
+
+impl<S> std::fmt::Debug for StateGraph<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StateGraph")
+            .field("order", &self.order)
+            .field("direct_edges", &self.direct_edges)
+            .field("barrier_count", &self.barriers.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<S: Send + Sync + 'static> Default for StateGraph<S> {

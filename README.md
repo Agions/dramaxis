@@ -37,13 +37,13 @@
 
 <div align="center">
 
-| 工坊 1: 控制台仪表盘 (Home Dashboard) | 工坊 2: 素材拆条工坊 (Asset Hub) |
+| 工坊 1: 控制台仪表盘 (Home Dashboard) | 工坊 2: 项目与资产中心 (Asset Hub) |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/public/branding/home.jpg" width="460" alt="Dramaxis 控制台仪表盘" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/asset.jpg" width="460" alt="Dramaxis 素材拆条工坊" style="border-radius: 8px; border: 1px solid #27272A;" /> |
+| <img src="docs/public/branding/home.jpg" width="460" alt="Dramaxis 控制台仪表盘" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/asset.jpg" width="460" alt="Dramaxis 项目与资产中心" style="border-radius: 8px; border: 1px solid #27272A;" /> |
 
-| 工坊 3: 剧本研磨工坊 (Script Studio) | 工坊 4: 音画剪辑工作台 (Workspace) |
+| 工坊 3: 剧本研磨工坊 (Script Studio) | 工坊 4: 三栏创作工作台 (Cinema Studio) |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/public/branding/script.jpg" width="460" alt="Dramaxis 剧本研磨工坊" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/work.jpg" width="460" alt="Dramaxis 音画剪辑工作台" style="border-radius: 8px; border: 1px solid #27272A;" /> |
+| <img src="docs/public/branding/script.jpg" width="460" alt="Dramaxis 剧本研磨工坊" style="border-radius: 8px; border: 1px solid #27272A;" /> | <img src="docs/public/branding/work.jpg" width="460" alt="Dramaxis 三栏创作工作台" style="border-radius: 8px; border: 1px solid #27272A;" /> |
 
 </div>
 

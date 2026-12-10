@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { HookEngineCard } from "./hook";
-import { scriptIpc } from "@dramaxis/ipc";
+import { scriptIpc, type HookCandidate } from "@dramaxis/ipc";
 import { toast } from "sonner";
 
 vi.mock("@dramaxis/ipc", () => ({
@@ -41,7 +41,7 @@ describe("HookEngineCard", () => {
   });
 
   it("点击推导按钮成功渲染候选卡片并支持采纳开场", async () => {
-    const mockHooks = [
+    const mockHooks: HookCandidate[] = [
       {
         formula: "result_first",
         formulaName: "结果前置型 (高潮前置)",
@@ -50,7 +50,7 @@ describe("HookEngineCard", () => {
         strategyReason: "极度吸引悬疑受众",
       },
     ];
-    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks as any);
+    vi.mocked(scriptIpc.generateHooks).mockResolvedValueOnce(mockHooks);
 
     render(
       <HookEngineCard

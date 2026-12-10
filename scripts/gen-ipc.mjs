@@ -242,7 +242,6 @@ function findRenameAll(source, startIdx) {
 const stripPathPrefix = (t) =>
   t
     .replace(/^dramaxis_[a-z_]+::/g, "")
-    .replace(/^scenefab_[a-z_]+::/g, "")
     .replace(/^tauri::/g, "")
     .replace(/^std::/g, "")
     .replace(/^chrono::/g, "")

@@ -7,6 +7,7 @@ use crate::types::{AgentRole, AgentStatus, QualityReport};
 use async_trait::async_trait;
 use dramaxis_core::error::DramaxisResult;
 
+#[derive(Debug)]
 pub struct QualityReviewerAgent;
 
 #[async_trait]

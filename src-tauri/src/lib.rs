@@ -60,7 +60,7 @@ pub fn run() {
         version = %ctx.version,
         debug = ctx.debug,
         services = services_count,
-        "dramaxis v1.1.0 starting"
+        "dramaxis starting"
     );
 
     tauri::Builder::default()

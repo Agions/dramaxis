@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use dramaxis_core::error::DramaxisResult;
 use dramaxis_script::LlmRequest;
 
+#[derive(Debug)]
 pub struct ScreenwriterAgent;
 
 impl ScreenwriterAgent {

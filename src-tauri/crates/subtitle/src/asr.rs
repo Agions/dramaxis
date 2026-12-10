@@ -257,7 +257,12 @@ impl AutoAsrEngine {
         media_path: &Path,
         cancel: &CancelToken,
     ) -> Option<TranscriptResult> {
-        let model_path = match self.config.whisper_model_path.as_ref().filter(|p| p.exists()) {
+        let model_path = match self
+            .config
+            .whisper_model_path
+            .as_ref()
+            .filter(|p| p.exists())
+        {
             Some(p) => p.clone(),
             None => dramaxis_core::tools::resolve_default_whisper_model()?,
         };

@@ -206,7 +206,10 @@ async fn probe_whisper_model_status(app_ctx: &AppContext) -> ToolEntryStatus {
                 ready: true,
                 managed,
                 path: Some(path.to_string_lossy().into_owned()),
-                version: path.file_name().and_then(|n| n.to_str()).map(str::to_string),
+                version: path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(str::to_string),
                 size_bytes,
             }
         }
@@ -432,7 +435,9 @@ async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), Dr
             .map_err(|e| DramaxisError::Io(format!("调用 unzip 解压失败: {e}")))?
             .success();
         if !ok {
-            return Err(DramaxisError::Updater("ZIP 解压失败，请确认压缩包完整".into()));
+            return Err(DramaxisError::Updater(
+                "ZIP 解压失败，请确认压缩包完整".into(),
+            ));
         }
     } else if lower.ends_with(".tar.gz")
         || lower.ends_with(".tgz")
@@ -448,7 +453,9 @@ async fn extract_archive(archive_path: &Path, stage_dir: &Path) -> Result<(), Dr
             .await
             .map_err(|e| DramaxisError::Io(format!("调用 tar 解压失败: {e}")))?;
         if !status.success() {
-            return Err(DramaxisError::Updater("归档解压失败，请确认文件完整".into()));
+            return Err(DramaxisError::Updater(
+                "归档解压失败，请确认文件完整".into(),
+            ));
         }
     } else {
         return Err(DramaxisError::InvalidInput(

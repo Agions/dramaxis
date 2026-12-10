@@ -213,9 +213,9 @@ impl ProjectAgentSession {
                     "DAG 智能体工作流正在执行中".to_string(),
                 ));
             }
-            let dag = lock.take().ok_or_else(|| {
-                DramaxisError::Pipeline("DAG 智能体调度器尚未初始化".to_string())
-            })?;
+            let dag = lock
+                .take()
+                .ok_or_else(|| DramaxisError::Pipeline("DAG 智能体调度器尚未初始化".to_string()))?;
             self.is_dag_running.store(true, Ordering::SeqCst);
             dag
         };
@@ -242,9 +242,9 @@ impl ProjectAgentSession {
                     "DAG 智能体工作流正在执行中".to_string(),
                 ));
             }
-            let dag = lock.take().ok_or_else(|| {
-                DramaxisError::Pipeline("DAG 智能体调度器尚未初始化".to_string())
-            })?;
+            let dag = lock
+                .take()
+                .ok_or_else(|| DramaxisError::Pipeline("DAG 智能体调度器尚未初始化".to_string()))?;
             self.is_dag_running.store(true, Ordering::SeqCst);
             dag
         };
@@ -271,7 +271,12 @@ impl ProjectAgentSession {
         }
     }
 
-    fn set_hitl_gate(&self, node_id: &str, enabled: bool, dag_opt: Option<&mut DagOrchestrator>) -> bool {
+    fn set_hitl_gate(
+        &self,
+        node_id: &str,
+        enabled: bool,
+        dag_opt: Option<&mut DagOrchestrator>,
+    ) -> bool {
         if let Some(dag) = dag_opt {
             return dag.set_node_hitl_gate(node_id, enabled);
         }
@@ -366,7 +371,10 @@ impl AgentServiceState {
         session
     }
 
-    pub async fn resolve_session(&self, project_id: Option<&str>) -> Option<Arc<ProjectAgentSession>> {
+    pub async fn resolve_session(
+        &self,
+        project_id: Option<&str>,
+    ) -> Option<Arc<ProjectAgentSession>> {
         let target_pid = match project_id {
             Some(pid) if !pid.trim().is_empty() => pid.to_string(),
             _ => self.active_project_id.read().await.clone()?,
@@ -610,14 +618,20 @@ pub async fn agent_list_checkpoints(
     bundle_path: Option<String>,
     state: State<'_, AgentServiceState>,
 ) -> Result<Vec<AgentCheckpointRecord>, DramaxisError> {
-    let (db_path, session) =
-        resolve_checkpoint_db(&app_handle, &state, project_id.as_deref(), bundle_path.as_deref())
-            .await?;
+    let (db_path, session) = resolve_checkpoint_db(
+        &app_handle,
+        &state,
+        project_id.as_deref(),
+        bundle_path.as_deref(),
+    )
+    .await?;
     if let Some(s) = session {
         s.checkpoint_writer.flush().await;
     }
     DbPool::global()
-        .exec(db_path, move |conn| list_agent_checkpoints(conn, &session_id))
+        .exec(db_path, move |conn| {
+            list_agent_checkpoints(conn, &session_id)
+        })
         .await
 }
 
@@ -631,9 +645,13 @@ pub async fn agent_rollback_to_checkpoint(
     bundle_path: Option<String>,
     state: State<'_, AgentServiceState>,
 ) -> Result<Option<AgentCheckpointRecord>, DramaxisError> {
-    let (db_path, session) =
-        resolve_checkpoint_db(&app_handle, &state, project_id.as_deref(), bundle_path.as_deref())
-            .await?;
+    let (db_path, session) = resolve_checkpoint_db(
+        &app_handle,
+        &state,
+        project_id.as_deref(),
+        bundle_path.as_deref(),
+    )
+    .await?;
     if let Some(ref s) = session {
         s.checkpoint_writer.flush().await;
     }
@@ -725,9 +743,14 @@ mod tests {
         assert!(!session_b.cancel_token.is_cancelled());
 
         // CheckpointWriter 无需 block_in_place 即可有序落盘到各自 .dramaxis/project.db
-        session_a
-            .checkpoint_writer
-            .enqueue(&sid_a, "proj-iso-a", "director_plan", "standard_drama", "{}", "{}") ;
+        session_a.checkpoint_writer.enqueue(
+            &sid_a,
+            "proj-iso-a",
+            "director_plan",
+            "standard_drama",
+            "{}",
+            "{}",
+        );
         session_a.checkpoint_writer.flush().await;
 
         let sid_a_copy = sid_a.clone();

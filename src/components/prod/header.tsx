@@ -111,9 +111,9 @@ export const ProductionHeader = memo(function ProductionHeader({
   const isW4Ready = Boolean(isW1Ready && (isW3Ready || isW2Ready));
 
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between border-b border-border bg-surface/90 px-3.5 z-20 backdrop-blur-md">
+    <header className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/90 px-3 py-1.5 z-20 backdrop-blur-md lg:h-11 lg:flex-nowrap lg:px-3.5 lg:py-0">
       {/* 左侧: 工程名 + SQLite 事务 Undo/Redo */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="flex h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
           <span className="truncate text-xs font-bold tracking-tight text-text-primary">
@@ -141,8 +141,8 @@ export const ProductionHeader = memo(function ProductionHeader({
         </div>
       </div>
 
-      {/* 中间: 4 大专业工坊分段步进器 (Workshop Stepper) */}
-      <div className="flex items-center gap-1 rounded-xl border border-border bg-bg/90 p-1 shadow-[var(--studio-inset-highlight)]">
+      {/* 中间: 4 大专业工坊分段步进器 (Workshop Stepper · 移动端可横向轻扫) */}
+      <div className="order-3 flex w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-border bg-bg/90 p-1 shadow-[var(--studio-inset-highlight)] lg:order-2 lg:w-auto">
         {WORKSHOP_STAGES.map((s) => {
           const isCurrent = activeWorkshop === s.id;
           const isReady =
@@ -169,7 +169,7 @@ export const ProductionHeader = memo(function ProductionHeader({
               key={s.id}
               type="button"
               onClick={() => handleSelectWorkshop(s.id)}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] transition-all duration-150 cursor-pointer ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11.5px] transition-all duration-150 cursor-pointer ${
                 isCurrent
                   ? "border border-gold/40 bg-surface-elevated text-gold font-bold shadow-[var(--studio-inset-highlight)]"
                   : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-muted"
@@ -194,13 +194,13 @@ export const ProductionHeader = memo(function ProductionHeader({
       </div>
 
       {/* 右侧: 工作流模式切换 + 启动 Multi-Agent 协作流水线 */}
-      <div className="flex items-center gap-2">
+      <div className="order-2 flex items-center gap-1.5 sm:gap-2 lg:order-3">
         <select
           value={workflowProfile}
           onChange={(e) => setWorkflowProfile(e.target.value as WorkflowProfile)}
           disabled={isAgentRunning}
           aria-label="选择工作流模式"
-          className="h-8 text-xs font-semibold"
+          className="h-8 max-w-[116px] sm:max-w-none text-xs font-semibold"
           title={WORKFLOW_PROFILES.find((p) => p.id === workflowProfile)?.desc}
         >
           {WORKFLOW_PROFILES.map((p) => (
@@ -218,7 +218,12 @@ export const ProductionHeader = memo(function ProductionHeader({
           disabled={isAgentRunning}
           loading={isAgentRunning}
         >
-          {isAgentRunning ? "智能体协同中..." : "启动 Multi-Agent 流水线"}
+          <span className="hidden sm:inline">
+            {isAgentRunning ? "智能体协同中..." : "启动 Multi-Agent 流水线"}
+          </span>
+          <span className="sm:hidden">
+            {isAgentRunning ? "协同中..." : "启动 AI"}
+          </span>
         </Button>
       </div>
     </header>

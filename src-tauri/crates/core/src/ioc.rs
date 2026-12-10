@@ -90,7 +90,7 @@ mod tests {
     }
 
     struct BarService {
-        name: String,
+        _name: String,
     }
 
     #[tokio::test]

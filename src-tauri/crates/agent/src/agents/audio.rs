@@ -9,6 +9,7 @@ use dramaxis_core::domain::{Clip, ScriptSegment, Timeline};
 use dramaxis_core::error::DramaxisResult;
 use std::path::PathBuf;
 
+#[derive(Debug)]
 pub struct SoundEngineerAgent;
 
 #[async_trait]

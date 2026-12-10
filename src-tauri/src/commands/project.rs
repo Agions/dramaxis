@@ -322,7 +322,9 @@ pub(crate) fn resolve_db_path(
         let p = PathBuf::from(bp);
         if p.file_name().and_then(|n| n.to_str()) == Some("project.dramaxis.json") {
             if let Some(parent) = p.parent() {
-                return Ok(dramaxis_storage::bundle::DramaxisBundle::new(parent.to_path_buf()).db_path());
+                return Ok(
+                    dramaxis_storage::bundle::DramaxisBundle::new(parent.to_path_buf()).db_path(),
+                );
             }
         }
         Ok(dramaxis_storage::bundle::DramaxisBundle::new(p).db_path())

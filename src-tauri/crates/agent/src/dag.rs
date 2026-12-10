@@ -26,7 +26,7 @@ pub type EventEmitter = Arc<dyn Fn(AgentEventPayload) + Send + Sync>;
 pub type CheckpointHook = Arc<dyn Fn(&str, &str, &str, &str, &str, &str) + Send + Sync>;
 
 /// DAG 节点实体（向后兼容视图层契约）
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct DagNode {
     pub id: &'static str,
     pub name: &'static str,
@@ -55,6 +55,17 @@ pub struct DagOrchestrator {
     pub deps: Arc<std::sync::RwLock<crate::deps::AgentRuntimeDeps>>,
 }
 
+impl std::fmt::Debug for DagOrchestrator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DagOrchestrator")
+            .field("profile", &self.profile)
+            .field("node_count", &self.nodes.len())
+            .field("critique_count", &self.critique_count)
+            .field("max_critique_rounds", &self.max_critique_rounds)
+            .finish_non_exhaustive()
+    }
+}
+
 impl DagOrchestrator {
     /// 构造标准微短剧工作流 (默认 9 节点)
     pub fn new(context: AgentContext) -> Self {
@@ -69,8 +80,8 @@ impl DagOrchestrator {
         let d = deps.clone();
         let ch = cancel_holder.clone();
         Arc::new(move |ctx| {
-            let current_deps = Arc::new(d.read().unwrap().clone());
-            let cancel = ch.read().unwrap().clone();
+            let current_deps = Arc::new(d.read().unwrap_or_else(|e| e.into_inner()).clone());
+            let cancel = ch.read().unwrap_or_else(|e| e.into_inner()).clone();
             Box::pin(Self::execute_static_node_logic_with_cancel(
                 ctx,
                 node_id,
@@ -934,9 +945,13 @@ impl DagOrchestrator {
             });
 
             if let Some(node_id) = hitl_id {
-                let (role, name) = {
-                    let node = self.graph.nodes.get(node_id).unwrap();
-                    (node.role, node.name.clone())
+                let Some((role, name)) = self
+                    .graph
+                    .nodes
+                    .get(node_id)
+                    .map(|n| (n.role, n.name.clone()))
+                else {
+                    continue;
                 };
 
                 if let Some(node) = self.graph.nodes.get_mut(node_id) {
@@ -996,13 +1011,14 @@ impl DagOrchestrator {
                     node.status = DagNodeStatus::Running;
                 }
                 if let Some(emitter) = &self.event_emitter {
-                    let node = self.graph.nodes.get(id).unwrap();
-                    let step_idx = self.nodes.iter().position(|n| n.id == id).unwrap_or(0);
-                    emitter(AgentEventPayload::StepStarted {
-                        step_idx,
-                        role: node.role,
-                        name: node.name.clone(),
-                    });
+                    if let Some(node) = self.graph.nodes.get(id) {
+                        let step_idx = self.nodes.iter().position(|n| n.id == id).unwrap_or(0);
+                        emitter(AgentEventPayload::StepStarted {
+                            step_idx,
+                            role: node.role,
+                            name: node.name.clone(),
+                        });
+                    }
                 }
             }
             self.sync_nodes_view();

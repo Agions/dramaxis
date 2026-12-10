@@ -11,6 +11,7 @@ use crate::types::AgentRole;
 use async_trait::async_trait;
 use dramaxis_core::error::DramaxisResult;
 
+#[derive(Debug)]
 pub struct RoughCutEditorAgent;
 
 #[async_trait]
